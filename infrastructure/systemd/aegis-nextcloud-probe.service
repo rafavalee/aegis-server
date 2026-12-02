@@ -1,0 +1,8 @@
+[Unit]
+Description=Aegis - sonda do Nextcloud
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker run --rm --network host --user 1000:1000 -v /home/aegis/probe-nextcloud.mjs:/app/probe-nextcloud.mjs:ro -v /home/aegis/aegis/monitoring/data:/data node:24-bookworm-slim node /app/probe-nextcloud.mjs /data/observations.sqlite

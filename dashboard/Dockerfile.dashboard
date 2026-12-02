@@ -1,0 +1,11 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY package.json tsconfig.json ./
+RUN npm install --no-audit --no-fund
+COPY dashboard ./dashboard
+COPY scripts/prepare-react-bits.mjs ./scripts/prepare-react-bits.mjs
+COPY analisar-ensaio.mjs experiment.mjs ./
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+ENV AEGIS_ENSAIOS=/ensaios AEGIS_BIND=0.0.0.0 AEGIS_OBSERVATIONS=/monitoring/observations.sqlite
+USER node
+CMD ["node", "dashboard/server.mjs"]

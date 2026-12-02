@@ -1,0 +1,11 @@
+[Unit]
+Description=Aegis - sonda da MariaDB
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=AEGIS_PROBE_HOME=/home/aegis
+Environment=AEGIS_PROBE_USER=1000:1000
+ExecStart=/bin/bash /usr/local/libexec/aegis/probe-mariadb.sh
+TimeoutStartSec=40s
