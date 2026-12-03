@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 670" role="img" aria-labelledby="title desc">
+  <title id="title">AEGIS Server system architecture</title>
+  <desc id="desc">A browser reaches the AEGIS dashboard over Tailscale. A Debian server runs Docker services, probes, SQLite and incident replay. A Windows observer runs independently. ESP32 and MQTT are planned.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="m0 0 9 5-9 5" fill="none" stroke="#b4a4d6" stroke-width="1.5"/></marker>
+  </defs>
+  <rect width="1120" height="670" rx="22" fill="#0d0e12"/>
+  <g font-family="Consolas,monospace" font-size="15" letter-spacing="1" fill="#b4a4d6">
+    <text x="36" y="45">AEGIS / SYSTEM ARCHITECTURE</text>
+  </g>
+  <g fill="#14151b" stroke="#343540">
+    <rect x="36" y="63" width="310" height="89" rx="11"/>
+    <rect x="375" y="63" width="347" height="89" rx="11"/>
+    <rect x="36" y="180" width="1048" height="372" rx="13"/>
+    <rect x="57" y="235" width="324" height="125" rx="9"/>
+    <rect x="410" y="235" width="312" height="125" rx="9"/>
+    <rect x="751" y="235" width="310" height="125" rx="9"/>
+    <rect x="57" y="400" width="324" height="125" rx="9"/>
+    <rect x="410" y="400" width="312" height="125" rx="9"/>
+    <rect x="751" y="400" width="310" height="125" rx="9"/>
+    <rect x="36" y="579" width="1048" height="62" rx="10" stroke="#8f79ba" stroke-dasharray="6 5"/>
+  </g>
+  <text x="57" y="212" fill="#b4a4d6" font-family="Consolas,monospace" font-size="15" letter-spacing="1">ASUS PHYSICAL HOST · DEBIAN 13</text>
+  <g fill="none" stroke="#b4a4d6" stroke-width="1.5" marker-end="url(#arrow)">
+    <path d="M346 106h25"/>
+    <path d="M548 152v79"/>
+    <path d="M220 360v37"/>
+    <path d="M381 463h25"/>
+    <path d="M565 400v-36"/>
+    <path d="M722 298h25"/>
+    <path d="M722 465h25"/>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="600" fill="#f1f0ee">
+    <text x="56" y="99">Browser</text><text x="395" y="99">Tailscale Serve</text>
+    <text x="77" y="273">Service containers</text><text x="429" y="273">AEGIS container</text><text x="770" y="273">Live dashboard</text>
+    <text x="77" y="438">Host collectors</text><text x="429" y="438">SQLite &amp; snapshots</text><text x="770" y="438">Incident replay</text>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" font-size="16" fill="#a8a7b4">
+    <text x="56" y="125">Authenticated access over HTTPS</text>
+    <text x="395" y="125">Private reverse proxy to loopback</text>
+    <text x="750" y="93" fill="#f1f0ee" font-weight="600">Independent Windows observer</text>
+    <text x="750" y="118">SSH over LAN + AEGIS login over HTTPS</text>
+    <text x="750" y="140">UTC logs persisted off the ASUS</text>
+    <text x="77" y="302">Nextcloud · MariaDB · Redis</text><text x="77" y="326">Pi-hole · Portainer</text>
+    <text x="429" y="302">Node.js · Express · sessions</text><text x="429" y="326">WebDAV, Pi-hole API and DNS</text>
+    <text x="770" y="302">React · TypeScript</text><text x="770" y="326">REST and authenticated WebSocket</text>
+    <text x="77" y="467">HTTP and SQL probes · systemd</text><text x="77" y="491">Docker, backup and tailnet inventory</text>
+    <text x="429" y="467">Probe observations · host telemetry</text><text x="429" y="491">Inventory and backup metadata</text>
+    <text x="770" y="467">Isolated Nextcloud restore</text><text x="770" y="491">Shared trace · two strategies</text>
+    <text x="56" y="617" fill="#b4a4d6" font-weight="600">PLANNED</text><text x="158" y="617">ESP32 SmartMail sensor → Mosquitto MQTT → AEGIS event ingestion</text>
+  </g>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 380" role="img" aria-labelledby="title desc">
+  <title id="title">AEGIS Server — Sovereign</title>
+  <desc id="desc">AEGIS mark and wordmark above a violet topographic field on an obsidian background.</desc>
+  <defs>
+    <linearGradient id="surface"><stop stop-color="#14151b"/><stop offset="1" stop-color="#201a2d"/></linearGradient>
+    <linearGradient id="field"><stop stop-color="#b4a4d6" stop-opacity="0"/><stop offset="1" stop-color="#b4a4d6" stop-opacity=".68"/></linearGradient>
+    <pattern id="grid" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0v35" fill="none" stroke="#b4a4d6" stroke-opacity=".09"/></pattern>
+    <clipPath id="frame"><rect width="1120" height="380" rx="22"/></clipPath>
+    <path id="contour" d="M-447-39C-401-153-227-245-99-233C4-223 6-155 79-154c95 1 148-103 247-65 119 46 192 179 145 278-46 97-169 126-257 105-101-25-134-72-217-41-116 42-236 140-349 85-78-38-137-164-95-247Z"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="#0d0e12" d="M0 0h1120v380H0z"/>
+    <path fill="url(#surface)" d="M565 0h555v380H565z"/>
+    <path fill="url(#grid)" d="M565 0h555v380H565z"/>
+    <g transform="translate(861 201) rotate(-18)" fill="none" stroke="url(#field)" stroke-width="1.1">
+      <use href="#contour" transform="scale(1.20)"/><use href="#contour" transform="scale(1.12)"/>
+      <use href="#contour" transform="scale(1.04)"/><use href="#contour" transform="scale(.96)"/>
+      <use href="#contour" transform="scale(.88)"/><use href="#contour" transform="scale(.80)"/>
+      <use href="#contour" transform="scale(.72)"/><use href="#contour" transform="scale(.64)"/>
+      <use href="#contour" transform="scale(.56)"/><use href="#contour" transform="scale(.48)"/>
+      <use href="#contour" transform="scale(.40)"/><use href="#contour" transform="scale(.32)"/>
+      <use href="#contour" transform="scale(.24)"/><use href="#contour" transform="scale(.16)"/>
+    </g>
+    <path d="M565 0v380M51 326h463" stroke="#343540"/>
+    <g transform="translate(51 45) scale(1.06)" fill="none">
+      <rect width="48" height="48" rx="9" fill="#14151b"/>
+      <g transform="rotate(-10 24 24)" stroke="#b4a4d6" stroke-width="1.7">
+        <path d="M8 27C8 15 17 8 29 8c8 0 11 3 11 11v4c0 12-7 17-19 17C12 40 8 35 8 27Z"/>
+        <path d="M13 26c0-8 6-13 15-13 5 0 7 2 7 7v3c0 8-5 12-13 12-6 0-9-3-9-9Z"/>
+        <path d="M18 26c0-5 4-8 9-8 3 0 3 2 3 5 0 5-3 7-7 7-3 0-5-1-5-4Z" fill="#b4a4d6"/>
+      </g>
+    </g>
+    <text x="117" y="77" fill="#b4a4d6" font-family="Consolas,monospace" font-size="16" letter-spacing="3">SOVEREIGN</text>
+    <text x="49" y="178" fill="#f1f0ee" font-family="Georgia,serif" font-size="79" letter-spacing="-3">AEGIS Server</text>
+    <text x="53" y="237" fill="#b4a4d6" font-family="Georgia,serif" font-style="italic" font-size="29">Private infrastructure, in view.</text>
+    <text x="53" y="351" fill="#a8a7b4" font-family="Consolas,monospace" font-size="14" letter-spacing="1">SELF-HOSTED OBSERVABILITY &amp; RESILIENCE</text>
+    <g fill="none" stroke="#b4a4d6" stroke-opacity=".55"><path d="M1001 68h20m-10-10v20M660 295h20m-10-10v20M981 299h20m-10-10v20"/></g>
+  </g>
+</svg>
