@@ -37,3 +37,18 @@ __pycache__/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Production data and credentials
+*.sql
+*.sql.gz
+*.dump
+*.p12
+*.pfx
+credentials.json
+credentials-*.json
+cloudflared/
+**/uploads/
+**/pgdata/
+**/mysql-data/
+**/cherie-studio/
+**/*-backup/

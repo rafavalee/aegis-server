@@ -165,3 +165,33 @@ AEGIS is being developed for **Advanced Topics in Computing** (*Tópicos Avança
 **AEGIS Server · Sovereign**
 
 *Own the infrastructure. Keep the evidence.*
+
+---
+
+## Infrastructure Evolution
+
+AEGIS now supports real-world application hosting
+alongside its private cloud and infrastructure dashboard.
+
+### Hosted Applications
+
+| Application | Purpose | Status |
+|---|---|---|
+| Rafaelvale.dev | Professional portfolio | Operational |
+| Cherie Studio | Private business management | Operational |
+| Nextcloud | Private cloud | Operational |
+
+The hosting infrastructure combines Docker, Caddy,
+Cloudflare Tunnel and layered security controls.
+
+Private application data and production credentials
+are intentionally excluded from this public repository.
+
+### Next Development Milestone
+
+The immediate priority is automated data protection
+and validated disaster recovery, followed by advanced
+security monitoring and centralized application management.
+
+- [Web Hosting Infrastructure](infrastructure/web-hosting/README.md)
+- [Development Roadmap](ROADMAP.md)
