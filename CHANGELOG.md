@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — Infrastructure Expansion
+## 2026-12-11 — Infrastructure Expansion
 
 ### Added
 
@@ -29,3 +29,43 @@
 - Independent backup storage.
 - Disaster recovery validation.
 - Centralized security monitoring.
+
+## V10 — Recovery & Infrastructure Resilience
+
+Released: 2026-12-16
+
+### Added
+
+- RECOVERY dashboard module.
+- Recovery status backend.
+- Automated infrastructure backups.
+- Automated Cherie Studio backup scheduling.
+- Restic integration.
+- Systemd backup and recovery automation.
+- Portainer backup and recovery mechanisms.
+- Pi-hole configuration exports.
+- Debian configuration exports.
+- Experimental dashboard isolation.
+- Recovery unit tests.
+
+### Security
+
+- Privacy-aware recovery status reporting.
+- External backup receipt validation.
+- Archive integrity and freshness checks.
+- Source code secret scanning.
+
+### Validation
+
+- Four recovery unit tests passed.
+- Gitleaks reported no detected secrets.
+- Backup services reported successful results.
+- V10 dashboard container operational.
+
+### Pending
+
+- Complete disaster recovery validation.
+- Recurring independent backup verification.
+- Complete Nextcloud backup coverage verification.
+- Production isolation validation.
+- Retention policy verification.

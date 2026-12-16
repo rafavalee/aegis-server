@@ -1,0 +1,14 @@
+[Unit]
+Description=AEGIS Chérie recovery status
+After=aegis-cherie-backup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/aegis-recovery/publish-recovery.py
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/home/aegis/aegis/telemetry
+PrivateTmp=yes
+PrivateNetwork=yes
+TimeoutStartSec=3min

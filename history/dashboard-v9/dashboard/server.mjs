@@ -1,0 +1,166 @@
+import express from 'express';
+import { installAuth } from './auth.mjs';
+import { vaultRoutes } from './vault.mjs';
+import { piDashboard } from './pihole.mjs';
+import { hostSampler } from './host.mjs';
+import { createHostHistory, historyWindows } from './host-history.mjs';
+import { readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocket, WebSocketServer } from 'ws';
+import { analisarEnsaio } from '../analisar-ensaio.mjs';
+import { readLive } from './live.mjs';
+
+const root = realpathSync(process.env.AEGIS_ENSAIOS ?? './ensaios');
+const app = express();
+app.disable('x-powered-by');
+const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 1 }),
+  process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash');
+app.use('/api', (_request, response, next) => {
+  response.set('Cache-Control', 'no-store');
+  next();
+});
+
+vaultRoutes(app);
+app.get('/api/link/dispositivos', (_request, response) => {
+  try {
+    const path = join(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'), 'link.json');
+    const { measuredAt, status } = JSON.parse(readFileSync(path, 'utf8'));
+    const device = item => ({
+      name: item?.HostName ?? '—', address: item?.TailscaleIPs?.[0] ?? '—',
+      online: typeof item?.Online === 'boolean' ? item.Online : null,
+    });
+    return response.json({ measuredAt, state: status.BackendState,
+      self: status.Self ? device(status.Self) : null,
+      peers: Object.values(status.Peer ?? {}).map(device) });
+  } catch { return response.json(null); }
+});
+const piData = piDashboard();
+app.get('/api/pihole', async (_request, response) => {
+  const value = await piData();
+  response.status(value.error ? 503 : 200).json(value);
+});
+
+const dnsBlockStates = new Set(['GRAVITY', 'REGEX', 'DENYLIST', 'GRAVITY_CNAME', 'REGEX_CNAME', 'DENYLIST_CNAME']);
+app.get('/api/pihole/eventos', async (_request, response) => {
+  const value = await piData();
+  const queries = value.data?.log?.queries;
+  if (!Array.isArray(queries)) return response.status(503).json({ error: 'Eventos DNS indisponíveis.' });
+  const events = queries.filter(row => dnsBlockStates.has(row.status) && Number.isFinite(row.time) && typeof row.domain === 'string')
+    .map(row => ({ id: row.id, time: row.time * 1000, domain: row.domain, status: row.status }));
+  return response.json(events);
+});
+function available() {
+  return readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^(mariadb|independentes)-[\w-]+$/.test(entry.name))
+    .filter(entry => {
+      const directory = join(root, entry.name);
+      return ['observations.sqlite', 'actions.tsv'].every(name => {
+        try { return realpathSync(join(directory, name)) === join(directory, name); }
+        catch { return false; }
+      });
+    })
+    .map(entry => entry.name).sort().reverse();
+}
+
+app.get('/api/ensaios', (_request, response) => response.json(available()));
+app.get('/api/ensaios/:id', (request, response) => {
+  const { id } = request.params;
+  if (!available().includes(id)) return response.status(404).json({ error: 'Ensaio indisponível.' });
+  try {
+    response.json(analisarEnsaio(resolve(root, id)));
+  } catch {
+    response.status(422).json({ error: 'O ensaio está incompleto ou os dados não puderam ser lidos.' });
+  }
+});
+app.use(express.static(fileURLToPath(new URL('./dist/', import.meta.url))));
+
+const server = app.listen(Number(process.env.AEGIS_PORT ?? 8090), process.env.AEGIS_BIND ?? '127.0.0.1');
+const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+const socketRequests = new WeakMap();
+const databasePath = process.env.AEGIS_OBSERVATIONS ?? './observations.sqlite';
+
+let history;
+if (process.env.AEGIS_HOST_HISTORY) {
+  try { history = createHostHistory(process.env.AEGIS_HOST_HISTORY); }
+  catch { console.error('Não foi possível abrir a base de histórico do ASUS.'); }
+}
+app.get('/api/servidor/historico', (request, response) => {
+  const range = request.query.range ?? '1h';
+  if (typeof range !== 'string' || !Object.hasOwn(historyWindows, range)) {
+    return response.status(400).json({ error: 'Intervalo inválido.' });
+  }
+  try {
+    if (history) return response.json(history.read(range));
+  } catch {
+    // Live telemetry remains available independently of the historical store.
+  }
+  return response.status(503).json({ error: 'Histórico do ASUS indisponível.' });
+});
+
+app.get('/api/servidor/inventario', (_request, response) => {
+  try {
+    const path = join(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'), 'inventory.tsv');
+    const [measuredAt, ...lines] = readFileSync(path, 'utf8').trimEnd().split('\n');
+    const separator = lines.indexOf('');
+    const containers = (separator === -1 ? lines : lines.slice(0, separator)).filter(Boolean)
+      .map(line => line.split('\t')).map(([name, image, state, status]) => ({ name, image, state, status }));
+    const backups = (separator === -1 ? [] : lines.slice(separator + 1)).filter(Boolean)
+      .map(line => line.split('\t')).map(([time, size, name]) => ({ time: Number(time) * 1000, size: Number(size), name }));
+    return response.json({ measuredAt, containers, backups });
+  } catch {
+    return response.json(null);
+  }
+});
+
+let host = null;
+const sample = hostSampler('/aegis-host', process.env.AEGIS_PIHOLE);
+async function refreshHost() {
+  try { host = await sample(); }
+  catch { host = null; }
+  if (host && history) {
+    try { history.record(host); }
+    catch { console.error('Não foi possível gravar a leitura do ASUS.'); }
+  }
+  setTimeout(refreshHost, 15000).unref();
+}
+refreshHost();
+app.get('/api/servidor', (_request, response) => response.json(host));
+
+function snapshot() {
+  let live;
+  try { live = readLive(databasePath); }
+  catch { live = { available: false, services: [], timeline: [] }; }
+  return JSON.stringify({ ...live, host });
+}
+server.on('upgrade', (request, socket, head) => {
+  const { origin } = request.headers;
+  if (request.url !== '/live' || origin !== auth.origin || !auth.sessionId(request)) {
+    socket.destroy();
+    return;
+  }
+  sockets.handleUpgrade(request, socket, head, connection => {
+    socketRequests.set(connection, request);
+    connection.on('error', () => connection.terminate());
+    connection.send(snapshot());
+  });
+});
+
+let previous;
+setInterval(() => {
+  if (!sockets.clients.size) return;
+  const current = snapshot();
+  const changed = current !== previous;
+  previous = current;
+  for (const connection of sockets.clients) {
+    if (!auth.sessionId(socketRequests.get(connection))) { connection.close(1008); continue; }
+    if (changed && connection.readyState === WebSocket.OPEN && !connection.bufferedAmount) connection.send(current);
+  }
+}, 2000).unref();
+
+
+
+
+
+
+

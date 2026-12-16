@@ -4,7 +4,7 @@
 
 **Private infrastructure, in view.** A self-hosted dashboard for observing a private server, accessing its services and investigating how failures propagate across them.
 
-**V9 · Active development** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
+**V10 · Active development** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
 
 [Overview](#project-overview) · [Capabilities](#platform-capabilities) · [Showcase](#dashboard-showcase) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Getting started](#getting-started)
 
@@ -195,3 +195,57 @@ security monitoring and centralized application management.
 
 - [Web Hosting Infrastructure](infrastructure/web-hosting/README.md)
 - [Development Roadmap](ROADMAP.md)
+
+---
+
+## V10 — Recovery & Infrastructure Resilience
+
+AEGIS V10 expands the platform beyond infrastructure
+monitoring into automated data protection and recovery.
+
+### Recovery Control Center
+
+- Dedicated RECOVERY dashboard module.
+- Recovery status collection and publication.
+- Backup freshness validation.
+- Archive integrity status.
+- External backup receipt validation.
+- Failed backup detection.
+- Privacy-aware recovery reports.
+
+### Automated Data Protection
+
+| Component | Schedule |
+|---|---|
+| Cherie Studio backup | Daily at 03:00 |
+| Infrastructure backup | Daily at 04:00 |
+| Recovery status publication | Every 15 minutes |
+
+The recovery infrastructure includes Restic repositories,
+systemd automation and backup mechanisms for:
+
+- Application databases
+- Infrastructure configurations
+- Portainer
+- Pi-hole
+- Debian configuration
+
+### Security and Isolation
+
+V10 introduces an experimental dashboard isolation
+implementation maintained separately from the main release.
+
+Production credentials, backup archives, Restic repositories
+and private application data are excluded from this repository.
+
+### Validation
+
+- Recovery unit tests: 4/4 passed.
+- Gitleaks source scan: no leaks detected.
+- Automated backup service results: successful.
+- Dashboard V10: running on Debian 13.
+
+Validation performed on December 16, 2026.
+
+Complete disaster recovery coverage, independent storage
+and periodic restore verification remain development priorities.

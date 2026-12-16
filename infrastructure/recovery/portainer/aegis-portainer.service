@@ -1,0 +1,14 @@
+[Unit]
+Description=AEGIS Portainer weekly volume capture
+After=docker.service
+Requires=docker.service
+Before=aegis-infrastructure-backup.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 -I /usr/local/lib/aegis-portainer/portainer.py
+ExecStopPost=/usr/bin/python3 -I /usr/local/lib/aegis-portainer/portainer.py recover
+TimeoutStartSec=25min
+TimeoutStopSec=150s
+PrivateTmp=yes

@@ -6,6 +6,7 @@ import Topography from './react-bits/Topography';
 import PiHole from './PiHole';
 import HostHistory from './HostHistory';
 import CoreInventory from './CoreInventory';
+import Recovery from './Recovery';
 import AccessDetails from './AccessDetails';
 import { Command, modules, Symbol } from './Sovereign';
 import type { Theme, View } from './Sovereign';
@@ -196,6 +197,7 @@ function Live({ overview, navigate }: { overview: boolean; navigate: (view: View
       {connection === 'online' && snapshot?.host?.disk && snapshot.host.disk.free / snapshot.host.disk.total < 0.1 &&
         <p className="notice" role="status">A partição principal tem menos de 10% de espaço livre.</p>}
       <HostHistory/>
+      <Recovery/>
       <CoreInventory/>
     </>}
     {snapshot && !snapshot.available && <p className="notice" role="status">As leituras automáticas estão temporariamente indisponíveis.</p>}

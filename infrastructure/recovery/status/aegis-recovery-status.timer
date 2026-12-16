@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh AEGIS Chérie status every 15 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=15min
+AccuracySec=15s
+Unit=aegis-recovery-status.service
+
+[Install]
+WantedBy=timers.target

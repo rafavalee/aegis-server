@@ -1,0 +1,10 @@
+[Unit]
+Description=AEGIS infrastructure daily capture
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

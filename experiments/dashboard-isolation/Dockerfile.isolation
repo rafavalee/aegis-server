@@ -1,0 +1,2 @@
+FROM aegis-dashboard:v10
+COPY --chmod=0644 dashboard/server.mjs /app/dashboard/server.mjs

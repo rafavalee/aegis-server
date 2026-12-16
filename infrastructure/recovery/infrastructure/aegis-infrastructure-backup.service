@@ -1,0 +1,16 @@
+[Unit]
+Description=AEGIS infrastructure backup and isolated restore check
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=aegis
+UMask=0077
+LoadCredential=restic.key:/etc/aegis-recovery/infrastructure.key
+ExecStart=/usr/bin/python3 -I /usr/local/lib/aegis-infrastructure/daily.py
+TimeoutStartSec=45min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectSystem=full
+Nice=10

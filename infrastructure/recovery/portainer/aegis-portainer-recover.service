@@ -1,0 +1,13 @@
+[Unit]
+Description=Recover Portainer after interrupted AEGIS capture
+After=docker.service
+Requires=docker.service
+ConditionPathExists=/var/lib/aegis-portainer/restart
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/aegis-portainer/portainer.py recover
+TimeoutStartSec=150s
+
+[Install]
+WantedBy=multi-user.target

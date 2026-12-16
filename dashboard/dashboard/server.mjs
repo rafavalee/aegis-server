@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { analisarEnsaio } from '../analisar-ensaio.mjs';
 import { readLive } from './live.mjs';
+import { recovery } from './recovery.mjs';
 
 const root = realpathSync(process.env.AEGIS_ENSAIOS ?? './ensaios');
 const app = express();
@@ -22,6 +23,10 @@ app.use('/api', (_request, response, next) => {
 });
 
 vaultRoutes(app);
+app.get('/api/servidor/recovery', (_request, response) => {
+  try { response.json(recovery(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite','..'))); }
+  catch { response.status(503).json({error:'Recolha indisponível'}); }
+});
 app.get('/api/link/dispositivos', (_request, response) => {
   try {
     const path = join(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'), 'link.json');
