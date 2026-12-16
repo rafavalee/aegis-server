@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assess} from './dashboard/shield.ts';
+const now=1800000000;
+const time=new Date(now*1000).toISOString();
+const ok={measured:now,published:now,verified:true,timer:true,result:'success',history:[{full:true}]};
+const ids=(dns='enabled',patch={},at=time)=>assess(dns,at,{...ok,...patch},now).map(i=>i.id);
+test('fresh readings',()=>assert.deepEqual(ids(),[]));
+test('pause is a review signal',()=>assert.deepEqual(ids('disabled'),['dns.disabled']));
+test('missing feeds',()=>assert.deepEqual(assess(undefined,undefined,null,now).map(i=>i.id),['dns.unknown','backup.unknown']));
+test('expired readings cannot claim a current failure',()=>assert.deepEqual(ids('disabled',{measured:now-3601,result:'failed'},'invalid'),['dns.unknown','backup.unknown']));
+test('urgent first',()=>assert.deepEqual(ids('disabled',{verified:false,result:'failed',timer:false}),['backup.hash','backup.failed','dns.disabled','backup.timer']));
+test('30h boundary',()=>{assert.deepEqual(ids('enabled',{published:now-108000}),[]);assert.deepEqual(ids('enabled',{published:now-108001}),['backup.age']);});
+test('incomplete snapshot and unknown result',()=>assert.deepEqual(ids('enabled',{history:[],result:'unknown'}),['backup.coverage','backup.result']));
+test('future measurement',()=>assert.deepEqual(ids('enabled',{measured:now+61}),['backup.unknown']));
+test('no arbitrary source text in output',()=>assert.ok(!JSON.stringify(assess('secret',time,{...ok,result:'secret'},now)).includes('secret')));

@@ -1,110 +1,59 @@
-# AEGIS — Development Roadmap
+# AEGIS · Development roadmap
 
-Sovereign Infrastructure Platform
+**16 December 2026** · V10 deployed · Shield preview in source · [Evidence and limitations](docs/STATUS.md)
 
-## Current Foundation
+The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope.
 
-- [x] Debian infrastructure
-- [x] Docker and Docker Compose
-- [x] Private cloud with Nextcloud
-- [x] Remote administration
-- [x] AEGIS Sovereign Dashboard V10
-- [x] Web application hosting
-- [x] Professional portfolio deployment
-- [x] Cherie Studio production deployment
-- [x] Cloudflare Tunnel integration
-- [x] HTTP security controls
-- [x] SmartMail standalone prototype
+## Submission priorities
 
-## P0 — Recovery and Data Protection
+| Priority | Deliverable | Acceptance evidence |
+| --- | --- | --- |
+| P0 | Verify scheduled backups after the changes | Both systemd results, retained snapshot IDs, protected milestones, repository checks and matching PC receipts |
+| P1 | Close the service review | Test Wi-Fi delay on a planned reboot, review elevated export steps and decide whether to retain the six-hour legacy job |
+| P2 | Validate the Shield preview | Run tests and build, then verify both themes, stale sources, DNS pause and recovery warnings on an isolated instance |
+| Research | Measure incorrect grouping | Replay the overlapping HTTP 500 trial, label causes from the intervention log and report counted errors |
+| Submission | Freeze evidence | Record revision, reproducible commands, test date, limitations and a private copy of the demo data |
 
-- [x] Automated Cherie Studio backups
-- [ ] Automated Nextcloud backups
-- [ ] Independent backup storage
-- [ ] Backup integrity verification
-- [ ] Retention policies
-- [ ] Disaster recovery testing
-- [x] Recovery dashboard
+## 01 · Foundation
+- [x] Debian 13, Docker, Compose, Nextcloud, Pi-hole, Portainer and private Tailscale access.
+- [x] Deploy V10 with separate writable history and read-only reports.
+- [ ] Record disk health, persistent storage and a full cold-start check after hardening.
 
-## P1 — Security Hardening
+## 02 · Recovery and data protection · P0
+- [x] Schedule encrypted Chérie and infrastructure backups and independent Windows transfers.
+- [x] Restore Studio and catalogue from PC data. Test V3 roles and database from one server snapshot separately.
+- [x] Verify Pi-hole configuration import, manual Portainer restore and V10 rebuild on the original host.
+- [x] Install retention with protected milestones. See [policy](docs/RECOVERY.md).
+- [ ] Verify first live cleanup and V3 off-host restoration, including application login.
+- [ ] Rebuild on a clean host and measure recovery time and data age.
+- [ ] Automate complete Nextcloud backup and restore after external storage is available.
+- [ ] Evaluate six-hour encrypted V4 before retiring legacy copies. Test credential recreation and global settings.
 
-- [ ] Infrastructure security audit
-- [ ] Container isolation audit
-- [ ] Secrets management audit
-- [ ] Vulnerability scanning
-- [ ] Security update automation
-- [ ] Service health checks
+## 03 · Security hardening · P1
+- [x] Review eight host services and record individual outcomes in [SECURITY.md](SECURITY.md).
+- [x] Test rollback and deploy sharp 0.35.6 in Studio and catalogue.
+- [ ] Triage remaining image findings, check dashboard dependencies and verify patch automation.
+- [ ] Review application database privileges, rotation procedures and limited service accounts.
 
-## P2 — AEGIS SHIELD
+## 04 · Shield · P2
+- [x] Deliver Pi-hole analytics in production.
+- [x] Prepare read-only DNS and recovery findings with regression tests in this candidate.
+- [ ] Validate the [preview](docs/SHIELD.md) before deployment.
+- [ ] Add persistent incident state, deduplication, acknowledgement and resolution history.
+- [ ] Assess read-only Cloudflare logs and opt-in notifications after privacy review.
 
-- [ ] Cloudflare API integration
-- [ ] Centralized security logs
-- [ ] Security event correlation
-- [ ] Incident management
-- [ ] Vulnerability monitoring
-- [ ] Telegram security alerts
-- [ ] Personal Mini-SOC
+## Longer-term programme
 
-## P3 — Control Plane
+| Phase | Existing foundation | Next acceptance gate |
+| --- | --- | --- |
+| 05 · Hosting | Portfolio, Studio and public catalogue behind Cloudflare Tunnel | Read-only health, version and deployment history |
+| 06 · Portfolio | Public site | Preview changes and generate a consistent CV from reviewed content |
+| 07 · Nexus | DNS filtering and tailnet inventory | Distinguish observed devices from configured topology |
+| 08 · Pulse | Standalone SmartMail prototype paused | Evaluate an indoor temperature and humidity sensor before authenticated MQTT enrolment |
+| 09 · Private ecosystem | Nextcloud and single-password dashboard | Evaluate Immich, per-user access, recovery and second factors |
+| 10 · Observability | Host history, probes and offline replay | Track coverage gaps and quantify false grouping in repeated trials |
+| 11 · Automation | systemd jobs and manual deployment rollback | Test a controlled release, rollback and opt-in rules with audit history |
 
-- [ ] Web Hosting Control Center
-- [ ] Application health monitoring
-- [ ] Deployment history
-- [ ] Portfolio Manager
-- [ ] Certificate and experience management
-- [ ] Automatic CV synchronization
+## January demonstration
 
-## P4 — Network and IoT
-
-- [ ] DNS filtering validation and expansion
-- [ ] Network intelligence
-- [ ] Device inventory
-- [ ] Network topology
-- [ ] SmartMail integration
-- [ ] MQTT infrastructure
-
-## P5 — Digital Ecosystem
-
-- [ ] Immich evaluation
-- [ ] Centralized identity management
-- [ ] Advanced observability
-- [ ] Automation Engine
-- [ ] CI/CD pipelines
-- [ ] Controlled deployments and rollback
-
-## Development Principles
-
-- Security by Design
-- Privacy by Design
-- Least Privilege
-- Modular Architecture
-- Data Sovereignty
-- Self-hosted first
-- Production reliability
-
-Build infrastructure that deserves to be trusted.
-
-## V10 — Completed Development Milestone
-
-- [x] RECOVERY dashboard module
-- [x] Recovery backend integration
-- [x] Automated Cherie Studio backup scheduling
-- [x] Automated infrastructure backups
-- [x] Restic integration
-- [x] Recovery status automation
-- [x] Portainer backup implementation
-- [x] Pi-hole configuration export
-- [x] Debian configuration export
-- [x] Recovery unit tests (4/4)
-- [x] Source secret scanning
-- [x] Dashboard isolation experiment
-
-## Remaining Recovery Priorities
-
-- [ ] Verify complete Nextcloud backup coverage
-- [ ] Validate recurring independent backup copies
-- [ ] Verify retention policies
-- [ ] Validate full infrastructure restoration
-- [ ] Verify recovery objectives (RPO/RTO)
-- [ ] Validate production dashboard isolation
-- [ ] Review privileged service permissions
+Use synthetic events and redacted screenshots. Show an authenticated dashboard, a restored service, a missed or stale signal and an overlapping incident. Keep live customer records, credentials and network identifiers outside the presentation.

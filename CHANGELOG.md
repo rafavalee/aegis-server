@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-16 · V10 hardening and Shield preview · Unreleased
+
+- Added a read-only Shield panel, nine rules and tests for missing, stale and failed signals.
+- Aligned report isolation with the deployed server and separated candidate history.
+- Added a new npm lockfile, verified visual inputs and explicit component imports for Windows.
+- Updated recovery examples with Chérie V3, a same-snapshot rehearsal and active history capture.
+- Recorded the eight-service audit, protected retention design, remaining verification and research milestones.
+- Replaced deployment-specific addresses in tracked text with documentation examples.
+
 ## 2026-12-11 — Infrastructure Expansion
 
 ### Added

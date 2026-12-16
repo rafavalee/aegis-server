@@ -1,3 +1,4 @@
+import ShieldPanel from './ShieldPanel';
 import { useEffect, useState } from 'react';
 
 type Counts = Record<string, number>;
@@ -69,6 +70,7 @@ export default function PiHole() {
   return <article className="pi-view">
     <header className="heading"><div><span className="eyebrow">Proteção da rede</span><h1>Shield</h1><p>Pi-hole · Atividade DNS das últimas 24 horas</p></div>
       {snapshot && <small>Última consulta às {utc(Date.parse(snapshot.measuredAt)/1000)} UTC</small>}</header>
+    <ShieldPanel blocking={error ? undefined : blocking} measuredAt={snapshot?.measuredAt}/>
     {error && <p className="notice" role="alert">{error}</p>}
     {!snapshot && !error && <p role="status">A consultar o Pi-hole…</p>}
     {snapshot && d && <>
@@ -95,5 +97,3 @@ export default function PiHole() {
     </>}
   </article>;
 }
-
-

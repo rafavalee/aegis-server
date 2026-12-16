@@ -22,14 +22,15 @@ app.use('/api', (_request, response, next) => {
   next();
 });
 
+const reportDir = resolve(process.env.AEGIS_REPORT_DIR ?? resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'));
 vaultRoutes(app);
 app.get('/api/servidor/recovery', (_request, response) => {
-  try { response.json(recovery(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite','..'))); }
+  try { response.json(recovery(reportDir)); }
   catch { response.status(503).json({error:'Recolha indisponível'}); }
 });
 app.get('/api/link/dispositivos', (_request, response) => {
   try {
-    const path = join(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'), 'link.json');
+    const path = join(reportDir, 'link.json');
     const { measuredAt, status } = JSON.parse(readFileSync(path, 'utf8'));
     const device = item => ({
       name: item?.HostName ?? '—', address: item?.TailscaleIPs?.[0] ?? '—',
@@ -105,7 +106,7 @@ app.get('/api/servidor/historico', (request, response) => {
 
 app.get('/api/servidor/inventario', (_request, response) => {
   try {
-    const path = join(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'), 'inventory.tsv');
+    const path = join(reportDir, 'inventory.tsv');
     const [measuredAt, ...lines] = readFileSync(path, 'utf8').trimEnd().split('\n');
     const separator = lines.indexOf('');
     const containers = (separator === -1 ? lines : lines.slice(0, separator)).filter(Boolean)

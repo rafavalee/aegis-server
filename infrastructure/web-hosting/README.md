@@ -63,8 +63,7 @@ These tests do not constitute a complete security audit.
 Automatic container restart policies are configured
 for critical business services.
 
-Automated backups, independent backup storage and
-validated disaster recovery remain development priorities.
+Chérie V3 backs up PostgreSQL, roles and deployment files. The PC receives encrypted copies. See [recovery evidence](../../docs/RECOVERY.md) for the scope of each rehearsal.
 
 ## Repository Policy
 

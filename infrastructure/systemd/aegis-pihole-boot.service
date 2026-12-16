@@ -6,7 +6,7 @@ After=docker.service
 [Service]
 Type=oneshot
 TimeoutStartSec=150
-ExecStartPre=/bin/sh -c 'until ip -o -4 address show dev wlp3s0 | grep -Fq " inet 192.168.1.108/"; do sleep 2; done'
+ExecStartPre=/bin/sh -c 'until ip -o -4 address show dev wlp3s0 | grep -Fq " inet 192.0.2.108/"; do sleep 2; done'
 ExecStart=/usr/bin/docker start pihole-pihole-1
 RemainAfterExit=yes
 

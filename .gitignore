@@ -52,3 +52,14 @@ cloudflared/
 **/mysql-data/
 **/cherie-studio/
 **/*-backup/
+
+/dashboard/dashboard/react-bits/
+/dashboard/dashboard/public/react-bits-license.txt
+*.sha256
+*.tar
+*.encrypted
+recovery.json
+cherie-pc.json
+*.csv
+*.credentials
+*.password

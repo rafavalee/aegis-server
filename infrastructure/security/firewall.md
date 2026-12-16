@@ -13,7 +13,7 @@ Firewall: UFW
 
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
-sudo ufw allow from 192.168.1.0/24 to any port 22 proto tcp
+sudo ufw allow from 192.0.2.0/24 to any port 22 proto tcp
 sudo ufw enable
 
 Adapt the subnet to the deployment environment.

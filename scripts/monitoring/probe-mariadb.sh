@@ -32,10 +32,12 @@ fi
 
 duration_ms=$(( $(date +%s%3N) - started_ms ))
 docker_args=(
+  --pull never --cap-drop ALL --security-opt no-new-privileges --read-only
+  --tmpfs /tmp:rw,noexec,nosuid,size=16m
   --rm
   --network none
   --user "$probe_user"
-  --mount "type=bind,src=$aegis_home/probe-nextcloud.mjs,dst=/app/probe-nextcloud.mjs,readonly"
+  --mount "type=bind,src=${AEGIS_RECORDER:-$aegis_home/probe-nextcloud.mjs},dst=/app/probe-nextcloud.mjs,readonly"
   --mount "type=bind,src=$aegis_home/aegis/monitoring/data,dst=/data"
 )
 "${admin[@]}" timeout -k 2s 20s docker run "${docker_args[@]}" node:24-bookworm-slim node /app/probe-nextcloud.mjs /data/observations.sqlite --record-mariadb "$reason" "$observed_at" "$duration_ms" </dev/null

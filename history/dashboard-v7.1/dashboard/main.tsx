@@ -281,7 +281,7 @@ function Ensaios() {
   </>;
 }
 
-const cloud = 'https://aegis-server.taila6380e.ts.net';
+const cloud = 'https://your-host.example.ts.net';
 
 function Access({view}:{view:'vault'|'link'}) {
   return <section className="access-view">
