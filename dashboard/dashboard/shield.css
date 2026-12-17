@@ -4,3 +4,8 @@
 .shield-check [data-level=review] {border-color:#d19a3f}
 .shield-check small {display:block;margin-top:5px;line-height:1.55}
 @media(max-width:620px){.shield-check [data-level]{grid-template-columns:1fr}}
+.shield-history {border-top:1px solid var(--rule);margin-top:16px;padding-top:14px;overflow-wrap:anywhere}
+.shield-history summary {cursor:pointer;font-weight:600;color:var(--accent)}
+.shield-history summary:focus-visible {outline:2px solid currentColor;outline-offset:4px}
+.shield-history strong small {font-weight:400}
+.shield-history [data-level=unknown] {border-color:var(--soft)}

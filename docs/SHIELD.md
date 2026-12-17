@@ -23,3 +23,9 @@ Run the dashboard tests. On an isolated instance, verify both themes and narrow 
 ## Next increment
 
 Keep incident history separate from raw observations. Start with a stable source and rule key, first and last observation times, count, severity, state and resolution note. Deduplicate consecutive failures. A missing reading should remain unknown until a valid reading arrives. Require explicit evidence before linking independent events. Replay the overlapping-failure trial before enabling automatic grouping or notifications.
+
+## V11.1 preview · session history
+
+The panel now tracks active and uncertain findings plus the 20 most recent closures in memory. Counts use distinct source timestamps, not browser ticks. Source loss is displayed in the live summary. It cannot close an existing episode, and an unknown backup result cannot clear a failed execution. A closure records when the rule stopped firing, not proof of recovery. The timeline resets when the panel unmounts. No browser storage, new endpoint, socket access or automatic correlation. Persistent history remains pending.
+
+Run npm test and npm run build in dashboard with Node 24. Test the preview before promoting it.

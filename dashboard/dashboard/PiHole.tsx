@@ -75,7 +75,7 @@ export default function PiHole() {
     {!snapshot && !error && <p role="status">A consultar o Pi-hole…</p>}
     {snapshot && d && <>
       {snapshot.missing.length > 0 && <p className="notice">Dados indisponíveis · {snapshot.missing.map(k=>panels[k] ?? k).join(', ')}</p>}
-      <p>Filtragem · <strong>{blocking === 'enabled' ? 'Ativa' : blocking === 'disabled' ? 'Desativada' : 'Desconhecida'}</strong></p>
+      <p>Filtragem na última leitura · <strong>{blocking === 'enabled' ? 'Ativa' : blocking === 'disabled' ? 'Desativada' : 'Desconhecida'}</strong></p>
       <dl className="host-grid pi-metrics">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <div className="section-heading"><h2>Tráfego DNS</h2><label>Intervalo <select value={hours} onChange={e=>setHours(Number(e.target.value))}><option value={1}>1 hora</option><option value={6}>6 horas</option><option value={24}>24 horas</option></select></label><label>Cliente <select value={selected} onChange={e=>setClient(e.target.value)}>
         <option value="">Toda a rede</option>{Object.entries(clients).map(([ip,c])=><option key={ip} value={ip}>{c.name ? c.name+' · ' : ''}{ip}</option>)}</select></label></div>
