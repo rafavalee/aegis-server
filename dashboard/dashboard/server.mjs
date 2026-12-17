@@ -42,6 +42,18 @@ app.get('/api/link/dispositivos', (_request, response) => {
   } catch { return response.json(null); }
 });
 const piData = piDashboard();
+let shield;
+if(process.env.AEGIS_SHIELD_DB){
+  try{
+    const {startShield}=await import('./shield-store.mjs');
+    shield=startShield({file:process.env.AEGIS_SHIELD_DB,dns:piData.filterState,backup:()=>recovery(reportDir)});
+  }catch{console.error('Shield: armazenamento indisponivel.');}
+}
+app.get('/api/shield/incidents',(_request,response)=>{
+  const view=shield?.read();
+  if(!view)return response.status(503).json({error:'Shield unavailable'});
+  return response.json(view);
+});
 app.get('/api/pihole', async (_request, response) => {
   const value = await piData();
   response.status(value.error ? 503 : 200).json(value);

@@ -1,3 +1,4 @@
+import {dnsSample,slotUTC} from './shield';
 import ShieldPanel from './ShieldPanel';
 import { useEffect, useState } from 'react';
 
@@ -56,7 +57,9 @@ export default function PiHole() {
   const slots = allSlots?.filter(slot => end === undefined || slot.timestamp > end - hours * 3600);
   const periodTotal = slots?.reduce((total,slot) => total + slot.total,0);
   const periodBlocked = selected ? undefined : slots?.reduce((total,slot) => total + slot.blocked,0);
-  const max = Math.max(1,...(slots ?? []).map(s => s.total));
+  const peak = Math.max(0,...(slots ?? []).map(s => s.total));
+  const max = Math.max(1,peak);
+  const sample = dnsSample(q?.total,d?.clients?.clients);
   const metrics = [
     ['Consultas',format(q?.total)],['Bloqueadas',format(q?.blocked)],['Percentagem bloqueada',q ? format(q.percent_blocked)+' %' : '—'],
     ['Domínios na lista de bloqueio',format(d?.summary?.gravity.domains_being_blocked)],['Clientes ativos',format(d?.summary?.clients.active)],
@@ -76,14 +79,16 @@ export default function PiHole() {
     {snapshot && d && <>
       {snapshot.missing.length > 0 && <p className="notice">Dados indisponíveis · {snapshot.missing.map(k=>panels[k] ?? k).join(', ')}</p>}
       <p>Filtragem na última leitura · <strong>{blocking === 'enabled' ? 'Ativa' : blocking === 'disabled' ? 'Desativada' : 'Desconhecida'}</strong></p>
+      {!error && sample==='local' && <p className="notice">Na última leitura, todas as consultas das 24 horas anteriores vieram do próprio Pi-hole. Ainda não há evidência de tráfego DNS de outros dispositivos.</p>}
+      {!error && sample==='empty' && <p className="notice">Sem consultas DNS nas 24 horas anteriores à última leitura.</p>}
       <dl className="host-grid pi-metrics">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <div className="section-heading"><h2>Tráfego DNS</h2><label>Intervalo <select value={hours} onChange={e=>setHours(Number(e.target.value))}><option value={1}>1 hora</option><option value={6}>6 horas</option><option value={24}>24 horas</option></select></label><label>Cliente <select value={selected} onChange={e=>setClient(e.target.value)}>
         <option value="">Toda a rede</option>{Object.entries(clients).map(([ip,c])=><option key={ip} value={ip}>{c.name ? c.name+' · ' : ''}{ip}</option>)}</select></label></div>
-      {slots?.length ? <figure><div className="pi-chart">{slots.map(s=><div key={s.timestamp} title={utc(s.timestamp)+' UTC · '+s.total+' consultas'+(selected ? '' : ' · '+s.blocked+' bloqueadas')}
+      {slots?.length ? <figure><div className="pi-chart">{slots.map(s=><div key={s.timestamp} title={slotUTC(s.timestamp)+' UTC · '+s.total+' consultas'+(selected ? '' : ' · '+s.blocked+' bloqueadas')}
         style={{height:(100*s.total/max)+'%'}}>{s.total>0 && <i style={{height:(100*s.blocked/s.total)+'%'}}/>}</div>)}</div>
-        <figcaption>{utc(slots[0].timestamp)} – {utc(slots[slots.length-1].timestamp)} UTC · {format(periodTotal)} consultas{periodBlocked !== undefined && ` · ${format(periodBlocked)} bloqueadas`} · Pico de {format(max === 1 ? Math.max(...slots.map(s=>s.total)) : max)} consultas por intervalo{!selected && ' · Bloqueadas a terracota'}</figcaption>
+        <figcaption>{slotUTC(slots[0].timestamp)} – {slotUTC(slots[slots.length-1].timestamp)} UTC · {format(periodTotal)} consultas{periodBlocked !== undefined && ` · ${format(periodBlocked)} bloqueadas`} · Pico de {format(peak)} {peak===1?'consulta':'consultas'} por intervalo{!selected && ' · Bloqueadas a terracota'}</figcaption>
         <details><summary>Valores por intervalo</summary><div className="table-wrap"><table><thead><tr><th>Hora UTC</th><th>Total</th>{!selected && <th>Bloqueadas</th>}</tr></thead><tbody>
-          {slots.map(s=><tr key={s.timestamp}><td>{utc(s.timestamp)}</td><td>{s.total}</td>{!selected && <td>{s.blocked}</td>}</tr>)}</tbody></table></div></details>
+          {slots.map(s=><tr key={s.timestamp}><td>{slotUTC(s.timestamp)}</td><td>{s.total}</td>{!selected && <td>{s.blocked}</td>}</tr>)}</tbody></table></div></details>
       </figure> : <p>Sem histórico disponível.</p>}
       <div className="pi-ranks">
         <Ranking title="Domínios permitidos" rows={d.allowed?.domains}/><Ranking title="Domínios bloqueados" rows={d.blocked?.domains}/>

@@ -33,3 +33,27 @@ export function assess(blocking:string|undefined, measuredAt:string|undefined,
   const rank={urgent:0,review:1,unknown:2};
   return findings.sort((a,b)=>rank[a.level]-rank[b.level]);
 }
+
+// A top-ten ranking alone cannot establish that all traffic was local.
+export function dnsSample(total?:number, clients?:{ip?:string;count:number}[]){
+  if(total===undefined || !Number.isSafeInteger(total) || total<0) return 'unknown';
+  if(total===0) return 'empty';
+  if(!Array.isArray(clients) || !clients.length) return 'unknown';
+  let local=0, sum=0;
+  const seen=new Set<string>();
+  for(const client of clients){
+    const ip=client?.ip?.toLowerCase();
+    if(!ip || seen.has(ip) || !Number.isSafeInteger(client.count) || client.count<=0) return 'unknown';
+    seen.add(ip);
+    sum+=client.count;
+    if(ip==='::1' || ip==='0:0:0:0:0:0:0:1' ||
+       /^(?:::ffff:)?127(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(ip)) local+=client.count;
+  }
+  if(sum>total) return 'unknown';
+  return local===total?'local':sum>local?'other':'unknown';
+}
+
+export function slotUTC(seconds:number){
+  const iso=new Date(seconds*1000).toISOString();
+  return iso.slice(8,10)+'/'+iso.slice(5,7)+' '+iso.slice(11,16);
+}

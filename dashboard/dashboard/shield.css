@@ -9,3 +9,9 @@
 .shield-history summary:focus-visible {outline:2px solid currentColor;outline-offset:4px}
 .shield-history strong small {font-weight:400}
 .shield-history [data-level=unknown] {border-color:var(--soft)}
+.pi-view .heading {padding-block:16px 8px}
+.pi-view .heading p {max-width:48ch}
+.shield-stats {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border-block:1px solid var(--rule);padding:16px 0;margin:18px 0}
+.shield-stats span {font: .8rem/1.5 var(--mono);color:var(--soft)}
+.shield-stats b {display:block;font:1.75rem/1.45 var(--mono);color:var(--ink)}
+@media(max-width:620px){.shield-stats{grid-template-columns:1fr;gap:6px}.shield-stats span{display:flex;align-items:center;justify-content:space-between}.shield-stats b{font-size:1.2rem}}

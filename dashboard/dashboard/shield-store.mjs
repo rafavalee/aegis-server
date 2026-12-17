@@ -1,0 +1,61 @@
+import {DatabaseSync} from 'node:sqlite';
+import {initial,observe} from './incidents.ts';
+import {assess} from './shield.ts';
+
+// One writer per directory. The bounded ledger and both watermarks commit together.
+export function openShield(file){
+  const db=new DatabaseSync(file);
+  try{
+    db.exec(`PRAGMA busy_timeout=2000;
+      CREATE TABLE IF NOT EXISTS shield_v1 (
+        id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL CHECK(json_valid(body))
+      ) STRICT;`);
+    const get=db.prepare('SELECT body FROM shield_v1 WHERE id=1');
+    const save=db.prepare('INSERT OR REPLACE INTO shield_v1 VALUES (1,?)');
+    const raw=get.get()?.body;
+    let ledger=raw ? JSON.parse(raw) : initial;
+    if(!Array.isArray(ledger.rows) || !['dns','backup'].every(k=>Number.isFinite(ledger.latest?.[k])))
+      throw Error('Invalid ledger');
+    let view=null;
+    return {
+      read:()=>view,
+      record(input){
+        const {blocking,measuredAt,backup,now}=input;
+        const dnsTime=Date.parse(measuredAt??'')/1000;
+        const issues=assess(dnsTime>=ledger.latest.dns?blocking:undefined,measuredAt,
+          backup && backup.measured>=ledger.latest.backup?backup:null,now);
+        const next=observe(ledger,input);
+        if(JSON.stringify(next)!==JSON.stringify(ledger)) save.run(JSON.stringify(next));
+        ledger=next;
+        view={at:now,issues,rows:ledger.rows};
+      },
+      close:()=>db.close()
+    };
+  }catch(error){db.close();throw error;}
+}
+
+export function startShield({file,dns,backup,interval=30000,clock=()=>Date.now()/1000}){
+  const store=openShield(file);
+  let timer,closed=false,failed=false;
+  async function poll(){
+    try{
+      const [d,b]=await Promise.allSettled([Promise.resolve().then(dns),Promise.resolve().then(backup)]);
+      if(closed)return;
+      const value=d.status==='fulfilled'?d.value:null;
+      store.record({now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
+        backup:b.status==='fulfilled'?b.value:null});
+      failed=false;
+    }catch{
+      if(!failed) console.error('Shield: gravação indisponível.');
+      failed=true;
+    }finally{
+      if(!closed)timer=setTimeout(poll,interval).unref();
+    }
+  }
+  const ready=poll();
+  return {ready,read(){
+    const view=store.read();
+    const age=clock()-(view?.at??0);
+    return failed || age<0 || age>90 ? null:view;
+  },close(){closed=true;clearTimeout(timer);store.close();}};
+}

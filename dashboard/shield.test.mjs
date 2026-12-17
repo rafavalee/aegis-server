@@ -53,3 +53,70 @@ test('retains the last 20 closed episodes and all open episodes',()=>{
 test('no private fields retained',()=>{
   assert.ok(!JSON.stringify(read(initial,0,'disabled',{...ok,verified:false,secret:'PRIVATE'})).includes('PRIVATE'));
 });
+
+import {dnsSample,slotUTC} from './dashboard/shield.ts';
+const localRows=[{ip:'127.0.0.1',count:24}];
+test('local-only screenshot',()=>assert.equal(dnsSample(24,localRows),'local'));
+test('mixed client list',()=>assert.equal(dnsSample(25,[...localRows,{ip:'192.0.2.1',count:1}]),'other'));
+test('incomplete or inconsistent rankings stay inconclusive',()=>{
+  for(const total of [23,25,undefined]) assert.equal(dnsSample(total,localRows),'unknown');
+  assert.equal(dnsSample(48,[...localRows,...localRows]),'unknown');
+});
+test('IPv6 loopback',()=>assert.equal(dnsSample(1,[{ip:'::1',count:1}]),'local'));
+test('zero queries',()=>assert.equal(dnsSample(0,[]),'empty'));
+test('UTC date visible across midnight',()=>assert.equal(slotUTC(Date.UTC(2026,11,17,0,5)/1000),'17/12 00:05'));
+
+import {openShield,startShield} from './dashboard/shield-store.mjs';
+import {piDashboard} from './dashboard/pihole.mjs';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+function dbPath(t){
+  const dir=mkdtempSync(join(tmpdir(),'shield-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  return join(dir,'shield.sqlite');
+}
+const reading={now,blocking:'disabled',measuredAt:time,backup:ok};
+test('SQLite persists across reopen, deduplicates and resolves once',t=>{
+  const file=dbPath(t);
+  let db=openShield(file);
+  db.record(reading); db.close();
+  db=openShield(file);db.record(reading);
+  assert.equal(db.read().rows[0].count,1);
+  db.record({...reading,now:now+5,blocking:'enabled',measuredAt:new Date((now+5)*1000).toISOString()});
+  db.close(); db=openShield(file);db.record({...reading,now:now+10,blocking:undefined});
+  assert.equal(db.read().rows[0].resolved,now+5);
+  db.close();
+});
+test('disk and endpoint omit source payload',t=>{
+  const file=dbPath(t),db=openShield(file);
+  db.record({...reading,backup:{...ok,result:'failed',token:'PRIVATE_SYNTHETIC_VALUE'}});
+  assert.ok(!JSON.stringify(db.read()).includes('PRIVATE_SYNTHETIC_VALUE'));
+  db.close();assert.ok(!readFileSync(file).includes('PRIVATE_SYNTHETIC_VALUE'));
+});
+test('background collector runs without any HTTP client',async t=>{
+  let samples=0;
+  const service=startShield({file:dbPath(t),interval:10,clock:()=>now,dns:()=>{
+    samples++;return {measuredAt:time,data:{blocking:{blocking:'disabled'}}};
+  },backup:()=>ok});
+  t.after(()=>service.close());
+  await service.ready;
+  for(let n=0;n<40 && samples<2;n++)await new Promise(r=>setTimeout(r,10));
+  assert.ok(samples>=2);assert.equal(service.read().rows[0].count,1);
+});
+test('DNS outage does not block backup detection, stale collector fails closed',async t=>{
+  let ts=now;
+  const service=startShield({file:dbPath(t),clock:()=>ts,dns:()=>{throw Error('offline')},backup:()=>({...ok,result:'failed'})});
+  t.after(()=>service.close());await service.ready;
+  assert.deepEqual(service.read().issues.map(f=>f.id),['backup.failed','dns.unknown']);
+  ts+=91; assert.equal(service.read(),null);
+});
+test('background DNS polling only requests authentication and blocking state',async()=>{
+  const paths=[];
+  const pi=piDashboard({password:async()=>'fixture',request:async url=>{
+    paths.push(new URL(url).pathname);
+    return Response.json(url.endsWith('/auth')?{session:{valid:true,sid:'test'}}:{blocking:'enabled'});
+  }});
+  await pi.filterState();await pi.filterState();
+  assert.deepEqual(paths,['/api/auth','/api/dns/blocking','/api/dns/blocking']);
+});

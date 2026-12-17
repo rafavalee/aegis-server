@@ -16,26 +16,28 @@ export function piDashboard({ base = 'http://127.0.0.1:8082/api/', request = fet
     if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { status: response.status });
     return response.json();
   }
+  let signingIn;
   async function login() {
     const auth = await call('auth', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: await password() }) });
     if (!auth.session?.valid || !auth.session.sid) throw Object.assign(new Error('Autenticação recusada'), {status:401});
     sid = auth.session.sid;
   }
-  async function collect(retry = true) {
-    if (!sid) await login();
-    const entries = await Promise.all(Object.entries(routes).map(async ([key, path]) => {
-      try { return [key, await call(path, { headers: { 'X-FTL-SID': sid } }), null]; }
+  async function collect(retry = true, selection = routes) {
+    if (!sid) await (signingIn ??= login().finally(()=>{signingIn=undefined;}));
+    const active=sid;
+    const entries = await Promise.all(Object.entries(selection).map(async ([key, path]) => {
+      try { return [key, await call(path, { headers: { 'X-FTL-SID': active } }), null]; }
       catch (error) { return [key, null, error.status ?? 503]; }
     }));
     if (entries.some(([, , code]) => code === 401)) {
-      sid = undefined;
-      if (retry) return collect(false);
+      if(active===sid) sid = undefined;
+      if (retry) return collect(false,selection);
     }
     return { measuredAt: new Date().toISOString(), data: Object.fromEntries(entries.map(([k,v]) => [k,v])),
       missing: entries.filter(([, , code]) => code).map(([key]) => key) };
   }
-  return async () => {
+  const dashboard = async () => {
     if (Date.now() < expires) return cached;
     pending ??= collect().catch(error => ({error: error.status === 401 || error.status === 403
       ? 'O Pi-hole recusou a credencial da aplicação.' : 'Não foi possível consultar a API do Pi-hole.'}))
@@ -43,4 +45,7 @@ export function piDashboard({ base = 'http://127.0.0.1:8082/api/', request = fet
       .finally(() => { pending = undefined; });
     return pending;
   };
+  // Reuse authentication without fetching clients, domains or the query log in the background.
+  dashboard.filterState=()=>collect(true,{blocking:routes.blocking});
+  return dashboard;
 }
