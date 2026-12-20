@@ -1,84 +1,118 @@
-import {useEffect,useState,useReducer} from 'react';
-import {assess,type Backup,type Finding} from './shield';
-import {initial,observe,type Ledger} from './incidents';
+import {useEffect,useRef,useState} from 'react';
+import type {Ledger} from './incidents';
+import type {Finding} from './shield';
 import './shield.css';
 
-const names={active:'Ativo',uncertain:'Sem confirmação',resolved:'Encerrado'};
+type Entry={kind:string;at:number;text?:string};
+type Row=Ledger['rows'][number]&{uid:string;events:Entry[];actions:Entry[]};
+type Snapshot={at:number;rows:Row[];issues:Finding[]};
+const sources={dns:'Pi-hole',backup:'Chérie'};
+const levels={urgent:'Alta',review:'Revisão',unknown:'Indefinida'};
+const states={active:'Ativo',uncertain:'Por confirmar',resolved:'Encerrado'};
+const labels:Record<string,string>={...states,opened:'Aberto',note:'Nota',ack:'Reconhecido'};
 const time=(t:number)=>new Date(t*1000).toLocaleString('pt-PT',{timeZone:'UTC'});
-type Snapshot={at:number;issues:Finding[];rows:Ledger['rows']};
-function duration(seconds:number){
-  const n=Math.max(0,Math.floor(seconds));
+const short=(r:Row)=>'INC-'+r.uid.slice(0,8).toUpperCase();
+function duration(s:number){
+  const n=Math.max(0,Math.round(s));
   return n<60?n+' s':n<3600?Math.floor(n/60)+' min':Math.floor(n/3600)+' h '+Math.floor(n%3600/60)+' min';
 }
+function exportRows(rows:Row[]){
+  const clean=rows.map(({uid,id,source,state,level,first,last,resolved,count,events,actions})=>
+    ({uid,id,source,state,level,first,last,resolved,count,events,actions:actions.map(({kind,at})=>({kind,at}))}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify({exported:new Date(),rows:clean},null,2)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;link.download='AEGIS-Shield.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
 
-const label={urgent:'Prioridade alta',review:'Rever',unknown:'Sem confirmação'};
-export default function ShieldPanel({blocking,measuredAt}:{blocking?:string;measuredAt?:string}){
-  const [remote,setRemote]=useState<Snapshot|null|undefined>();
-  const [backup,setBackup]=useState<Backup|null|undefined>();
-  const [now,setNow]=useState(()=>Date.now()/1000);
+export default function ShieldPanel({incidents,open}:{incidents:boolean;open:()=>void}){
+  const [data,setData]=useState<Snapshot|null>();
+  const [failed,setFailed]=useState(false);
+  const [filters,setFilters]=useState<Record<string,string>>({});
+  const [draft,setDraft]=useState<Record<string,string>>({});
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const sequence=useRef(0);
   useEffect(()=>{
-    const controller=new AbortController();
     let timer:number;
+    const controller=new AbortController();
     async function read(){
+      const n=sequence.current;
       try{
-        const res=await fetch('/api/shield/incidents',{
-          cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])
-        });
-        if(res.ok){
-          const snapshot=await res.json();
-          if(!controller.signal.aborted)setRemote(snapshot);
-          return;
-        }
-        if(!controller.signal.aborted)setRemote(null);
-        const r=await fetch('/api/servidor/recovery',{
-          cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])
-        });
-        const value=r.ok?await r.json():null;
-        if(!controller.signal.aborted) setBackup(value);
-      }catch{if(!controller.signal.aborted){setRemote(null);setBackup(null);}}
-      finally{if(!controller.signal.aborted) timer=window.setTimeout(read,15000);}
+        const res=await fetch('/api/shield/incidents',{cache:'no-store',
+          signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])});
+        if(!res.ok)throw Error();
+        const value=await res.json();
+        if(n===sequence.current&&!controller.signal.aborted){setData(value);setFailed(false);}
+      }catch{if(n===sequence.current&&!controller.signal.aborted)setFailed(true);}
+      finally{if(!controller.signal.aborted)timer=window.setTimeout(read,15000);}
     }
-    read();
-    const clock=window.setInterval(()=>setNow(Date.now()/1000),15000);
-    return ()=>{controller.abort();window.clearTimeout(timer);window.clearInterval(clock);};
+    read();return ()=>{controller.abort();window.clearTimeout(timer);};
   },[]);
-  const [ledger,record]=useReducer(observe,initial);
-  useEffect(()=>{
-    if(backup!==undefined) record({blocking,measuredAt,backup,now});
-  },[blocking,measuredAt,backup,now]);
-  const recentDNS=Date.parse(measuredAt??'')/1000>=ledger.latest.dns;
-  const recentBackup=backup && backup.measured>=ledger.latest.backup ? backup : null;
-  const rows=remote?.rows??ledger.rows;
-  const loading=remote===undefined || (remote===null && backup===undefined);
-  const issues=remote?.issues??assess(recentDNS?blocking:undefined,measuredAt,recentBackup,now);
-  const pending=rows.filter(r=>r.state==='uncertain').length;
-  return <section className="shield-check" aria-labelledby="shield-heading">
-    <span className="eyebrow">Pi-hole · Backup da Chérie</span>
-    <h2 id="shield-heading">Estado das proteções</h2>
-    <p role="status">{loading?'A consultar as fontes…':issues.length===0?
-      (pending?'Há ocorrências por confirmar.':'Sem avisos nas verificações atuais.'):issues.length===1?'1 aviso ativo':issues.length+' avisos ativos'}</p>
-    {!loading && issues.map(item=><div key={item.id} data-level={item.level}>
-      <strong>{label[item.level]}</strong><span>{item.title}<small>{item.action}</small></span>
-    </div>)}
-    {remote ? <>
-      <div className="shield-stats">
-        <span>Ativos<b>{rows.filter(r=>r.state==='active').length}</b></span>
-        <span>Por confirmar<b>{pending}</b></span>
-        <span>Encerrados guardados<b>{rows.filter(r=>r.state==='resolved').length}</b></span>
-      </div>
-      <small>Recolha no servidor · {time(remote.at)} UTC · Continua com o navegador fechado.</small>
-    </> : remote===null && <p role="alert">Histórico do servidor indisponível. Apenas a sessão local está visível.</p>}
-    <details className="shield-history">
-      <summary>{remote?'Histórico do servidor':'Histórico desta sessão'} ({rows.length})</summary>
-      <small>Horas UTC · Até 20 avisos encerrados</small>
-      {!rows.length && <p>Ainda não há ocorrências registadas.</p>}
-      {rows.map(row=><div key={row.id+':'+row.first} data-level={row.state==='active'?row.level:'unknown'}>
-        <strong>{names[row.state]}<small>{label[row.level]}</small></strong>
-        <span>{row.title}
-          <small>{row.source==='dns'?'Pi-hole':'Chérie'} · {row.count} {row.count===1?'leitura':'leituras'} · Início {time(row.first)} · Última {time(row.last)}</small>
-          {row.resolved && <small>{time(row.resolved)} · Duração observada {duration(row.resolved-row.first)} · {row.note}</small>}
-        </span>
-      </div>)}
-    </details>
+  async function change(r:Row,kind:'note'|'ack'){
+    if(busy||failed)return;
+    setBusy(true);setMessage('');sequence.current++;
+    try{
+      const res=await fetch('/api/shield/incidents/'+r.uid+'/actions',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Aegis-Action':'shield'},
+        signal:AbortSignal.timeout(8000),
+        body:JSON.stringify({kind,revision:r.actions.length,text:kind==='note'?draft[r.uid]:undefined})});
+      if(!res.ok){setMessage(res.status===409?'O incidente mudou ou atingiu o limite. Confirma o histórico.':'Não foi possível guardar a alteração.');return;}
+      setData(await res.json());
+      if(kind==='note')setDraft(d=>({...d,[r.uid]:''}));
+      setMessage(short(r)+' · '+(kind==='note'?'Nota guardada.':'Reconhecimento registado.'));
+    }catch{setMessage('Sem confirmação. Verifica o histórico antes de repetir.');}
+    finally{sequence.current++;setBusy(false);}
+  }
+  if(!data)return <p role="status">{failed?'Recolha indisponível. A tentar novamente…':'A consultar o servidor…'}</p>;
+  const {rows,issues}=data;
+  const closed=rows.filter(r=>r.state==='resolved');
+  const pending=rows.filter(r=>r.state==='uncertain');
+  const visible=rows.filter(r=>(!filters.source||r.source===filters.source)&&
+    (!filters.level||r.level===filters.level)&&(!filters.state||r.state===filters.state));
+  const stream=rows.flatMap(r=>[...r.events,...r.actions].map(e=>({...e,row:r}))).sort((a,b)=>b.at-a.at);
+  function filter(key:string,name:string,map:Record<string,string>){
+    return <label>{name}<select value={filters[key]??''} onChange={e=>setFilters({...filters,[key]:e.target.value})}>
+      <option value="">Todos</option>{Object.entries(map).map(([v,l])=><option key={v} value={v}>{l}</option>)}
+    </select></label>;
+  }
+  return <section className="shield-check">
+    {failed&&<p role="alert" className="notice">Ligação interrompida. Últimos dados guardados, ações suspensas.</p>}
+    <span className="eyebrow">Pi-hole · Chérie · {time(data.at)} UTC</span>
+    <h2>{incidents?'Incidentes':'Estado das proteções'}</h2>
+    {!incidents?<><p role="status">{failed?'Estado atual desconhecido.':issues.length?
+      'Avisos na última recolha: '+issues.length:pending.length?'Há ocorrências por confirmar.':'Sem avisos nas verificações atuais.'}</p>
+    <div className="shield-stats">
+      <span>Ativos<b>{rows.filter(r=>r.state==='active').length}</b></span>
+      <span>Por confirmar<b>{pending.length}</b></span>
+      <span>Encerrados guardados<b>{closed.length}</b></span>
+      <span>Duração média observada<b>{closed.length?duration(closed.reduce((n,r)=>n+r.resolved!-r.first,0)/closed.length):'—'}</b></span>
+    </div>
+    {issues.map(i=><div key={i.id} data-level={i.level}><strong>{levels[i.level]}</strong><span>{i.title}<small>{i.action}</small></span></div>)}
+    <button onClick={open}>Consultar incidentes →</button>
+    <h3>Atividade recente</h3>
+    {!stream.length&&<p>Ainda não há alterações registadas.</p>}
+    {stream.slice(0,6).map((e,i)=><p className="shield-line" key={i}><time>{time(e.at)}</time> {short(e.row)} · {labels[e.kind]} · {e.row.title}</p>)}
+    <small>Recolha no servidor · A média considera apenas os incidentes encerrados guardados e inclui períodos sem observações.</small>
+    </>:<>
+    <div className="shield-filters">{filter('source','Origem',sources)}{filter('state','Estado',states)}{filter('level','Prioridade',levels)}
+      <button disabled={!visible.length} onClick={()=>exportRows(visible)}>Exportar JSON sem notas</button>
+    </div>
+    <small>{visible.length} de {rows.length} · Até 20 encerrados · As notas são eliminadas com o incidente. Não introduzas credenciais nem dados pessoais.</small>
+    <p role="status">{message}</p>
+    {!visible.length&&<p>{rows.length?'Nenhum resultado para estes filtros.':'Ainda não há incidentes registados.'}</p>}
+    {visible.map(r=>{
+      const ack=r.actions.some(a=>a.kind==='ack');
+      const count=r.actions.filter(a=>a.kind==='note').length;
+      return <details className="shield-case" key={r.uid}>
+        <summary><span>{short(r)} · {sources[r.source]} · {states[r.state]} · Prioridade {levels[r.level]}{ack?' · Reconhecido':''}</span><strong>{r.title}</strong></summary>
+        <p>{r.resolved?r.note:r.action}</p>
+        <small>{r.count} {r.count===1?'leitura':'leituras'} · Última deteção {time(r.last)} UTC {r.resolved?'· Duração '+duration(r.resolved-r.first):''}</small>
+        {[...r.events,...r.actions].sort((a,b)=>a.at-b.at).map((e,i)=><p className="shield-line" key={i}><time>{time(e.at)}</time> {labels[e.kind]} {e.text}</p>)}
+        {!ack&&!r.resolved&&<button disabled={busy||failed} onClick={()=>change(r,'ack')}>Reconhecer incidente</button>}
+        <label>Nota de investigação ({count}/12)<textarea maxLength={500} rows={2} disabled={busy||count>=12}
+          value={draft[r.uid]??''} onChange={e=>setDraft({...draft,[r.uid]:e.target.value})}/></label>
+        <button disabled={busy||failed||count>=12||!draft[r.uid]?.trim()} onClick={()=>change(r,'note')}>Guardar nota</button>
+      </details>;
+    })}</>}
   </section>;
 }

@@ -120,3 +120,44 @@ test('background DNS polling only requests authentication and blocking state',as
   await pi.filterState();await pi.filterState();
   assert.deepEqual(paths,['/api/auth','/api/dns/blocking','/api/dns/blocking']);
 });
+
+test('stable identifier, notes and acknowledgement survive restart',t=>{
+  const file=dbPath(t);
+  let db=openShield(file);
+  db.record(reading);
+  const id=db.read().rows[0].uid;
+  assert.equal(db.change(id,{kind:'ack',revision:0},now+1),200);
+  assert.equal(db.change(id,{kind:'note',revision:1,text:' teste '},now+2),200);
+  db.close();db=openShield(file);db.record(reading);
+  const r=db.read().rows[0];
+  assert.equal(r.uid,id);assert.equal(r.state,'active');
+  assert.equal(r.actions[1].text,'teste');assert.equal(r.actions[0].kind,'ack');
+  db.close();
+});
+test('stale write and repeat acknowledgement rejected',t=>{
+  const db=openShield(dbPath(t));t.after(()=>db.close());
+  db.record(reading);const id=db.read().rows[0].uid;
+  assert.equal(db.change(id,{kind:'ack',revision:0},now),200);
+  assert.equal(db.change(id,{kind:'note',revision:0,text:'lost'},now),409);
+  assert.equal(db.change(id,{kind:'ack',revision:1},now),409);
+  assert.equal(db.change('missing',{kind:'ack',revision:0},now),404);
+});
+test('note limits and action validation',t=>{
+  const db=openShield(dbPath(t));t.after(()=>db.close());db.record(reading);
+  const id=db.read().rows[0].uid;
+  for(const text of [' ','a'.repeat(501),null,42])assert.equal(db.change(id,{kind:'note',text,revision:0},now),400);
+  assert.equal(db.change(id,{kind:'resolve',revision:0},now),400);
+  for(let i=0;i<13;i++)assert.equal(db.change(id,{kind:'note',text:'ok',revision:i},now),i===12?409:200);
+});
+test('state changes recorded, recurrence gets new identity',t=>{
+  const db=openShield(dbPath(t));t.after(()=>db.close());db.record(reading);
+  const id=db.read().rows[0].uid;
+  for(const [i,blocking] of [undefined,'enabled','disabled'].entries()){
+    const n=now+i+1;
+    db.record({...reading,now:n,blocking,measuredAt:new Date(n*1000).toISOString()});
+  }
+  const [fresh,closed]=db.read().rows;
+  assert.equal(closed.uid,id);assert.notEqual(fresh.uid,id);
+  assert.deepEqual(closed.events.map(e=>e.kind),['opened','uncertain','resolved']);
+  assert.equal(db.change(id,{kind:'ack',revision:0},now+5),409);
+});

@@ -15,3 +15,15 @@
 .shield-stats span {font: .8rem/1.5 var(--mono);color:var(--soft)}
 .shield-stats b {display:block;font:1.75rem/1.45 var(--mono);color:var(--ink)}
 @media(max-width:620px){.shield-stats{grid-template-columns:1fr;gap:6px}.shield-stats span{display:flex;align-items:center;justify-content:space-between}.shield-stats b{font-size:1.2rem}}
+.shield-nav,.shield-filters {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.shield-nav button,.shield-check button,.shield-filters select,.shield-case textarea {background:var(--surface);color:var(--ink);border:1px solid var(--rule);padding:10px 14px;border-radius:9px;font:inherit;max-width:100%}
+.shield-nav button,.shield-check button {cursor:pointer}
+.shield-nav button[aria-pressed=true],.shield-check button:hover:not(:disabled) {background:var(--accent);color:var(--paper)}
+.shield-check button:disabled {opacity:.55;cursor:default}
+.shield-case,.shield-line {border-top:1px solid var(--rule);padding-block:14px;overflow-wrap:anywhere}
+.shield-line time,.shield-case summary span {font: .84rem var(--mono);color:var(--accent)}
+.shield-case summary {cursor:pointer}
+.shield-case strong {display:block;margin:10px 0}
+.shield-filters label,.shield-case label {display:grid;gap:6px;min-width:0;margin-top:12px}
+.shield-case textarea {width:100%;margin-bottom:10px;box-sizing:border-box}
+@media(min-width:900px){.shield-stats{grid-template-columns:repeat(4,1fr)}}

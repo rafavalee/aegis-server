@@ -54,6 +54,20 @@ app.get('/api/shield/incidents',(_request,response)=>{
   if(!view)return response.status(503).json({error:'Shield unavailable'});
   return response.json(view);
 });
+app.post('/api/shield/incidents/:uid/actions',(req,res,next)=>{
+  if(req.headers.origin!==auth.origin || req.headers['x-aegis-action']!=='shield')return res.sendStatus(403);
+  if(!req.is('application/json'))return res.sendStatus(415);
+  next();
+},(req,res)=>{
+  express.json({limit:'4kb',inflate:false})(req,res,error=>{
+    if(error)return res.sendStatus(400);
+    try{
+      const status=shield?.change(req.params.uid,req.body)??503;
+      if(status!==200)return res.sendStatus(status);
+      return res.json(shield.read());
+    }catch{return res.sendStatus(503);}
+  });
+});
 app.get('/api/pihole', async (_request, response) => {
   const value = await piData();
   response.status(value.error ? 503 : 200).json(value);

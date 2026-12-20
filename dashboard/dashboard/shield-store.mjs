@@ -1,3 +1,4 @@
+import {track,amend} from './cases.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {initial,observe} from './incidents.ts';
 import {assess} from './shield.ts';
@@ -19,12 +20,22 @@ export function openShield(file){
     let view=null;
     return {
       read:()=>view,
+      change(uid,command,at){
+        if(!view)return 503;
+        const {status,next}=amend(ledger,uid,command,at);
+        if(next){
+          save.run(JSON.stringify(next));
+          ledger=next;
+          view={...view,rows:next.rows};
+        }
+        return status;
+      },
       record(input){
         const {blocking,measuredAt,backup,now}=input;
         const dnsTime=Date.parse(measuredAt??'')/1000;
         const issues=assess(dnsTime>=ledger.latest.dns?blocking:undefined,measuredAt,
           backup && backup.measured>=ledger.latest.backup?backup:null,now);
-        const next=observe(ledger,input);
+        const next=track(ledger,observe(ledger,input),now);
         if(JSON.stringify(next)!==JSON.stringify(ledger)) save.run(JSON.stringify(next));
         ledger=next;
         view={at:now,issues,rows:ledger.rows};
@@ -53,7 +64,9 @@ export function startShield({file,dns,backup,interval=30000,clock=()=>Date.now()
     }
   }
   const ready=poll();
-  return {ready,read(){
+  return {ready,change(uid,command){
+    return this.read()?store.change(uid,command,clock()):503;
+  },read(){
     const view=store.read();
     const age=clock()-(view?.at??0);
     return failed || age<0 || age>90 ? null:view;

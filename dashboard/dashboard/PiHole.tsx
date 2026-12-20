@@ -28,6 +28,17 @@ function Ranking({title, rows}:{title:string; rows?:Rank[]}) {
 }
 
 export default function PiHole() {
+  const [tab,setTab]=useState('Overview');
+  return <article className="pi-view">
+    <header className="heading"><div><span className="eyebrow">Proteção da rede</span><h1>Shield</h1></div></header>
+    <div className="shield-nav" role="group" aria-label="Secções do Shield">
+      {['Overview','Incidentes','DNS'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}
+    </div>
+    {tab==='DNS'?<DNS/>:<ShieldPanel incidents={tab==='Incidentes'} open={()=>setTab('Incidentes')}/>}
+  </article>;
+}
+
+function DNS() {
   const [snapshot,setSnapshot] = useState<Snapshot>();
   const [error,setError] = useState('');
   const [client,setClient] = useState('');
@@ -70,10 +81,9 @@ export default function PiHole() {
     return counts && Object.entries(counts).filter(([,count])=>count>0).sort((a,b)=>b[1]-a[1]).map(([domain,count])=>({domain,count}));
   }
   const blocking = d?.blocking?.blocking;
-  return <article className="pi-view">
-    <header className="heading"><div><span className="eyebrow">Proteção da rede</span><h1>Shield</h1><p>Pi-hole · Atividade DNS das últimas 24 horas</p></div>
-      {snapshot && <small>Última consulta às {utc(Date.parse(snapshot.measuredAt)/1000)} UTC</small>}</header>
-    <ShieldPanel blocking={error ? undefined : blocking} measuredAt={snapshot?.measuredAt}/>
+  return <section>
+    <h2>Atividade DNS · 24 horas</h2>
+    {snapshot && <small>Última consulta às {utc(Date.parse(snapshot.measuredAt)/1000)} UTC</small>}
     {error && <p className="notice" role="alert">{error}</p>}
     {!snapshot && !error && <p role="status">A consultar o Pi-hole…</p>}
     {snapshot && d && <>
@@ -100,5 +110,5 @@ export default function PiHole() {
         <tbody>{d.log.queries.map(r=><tr key={r.id}><td>{utc(r.time)}</td><td>{r.type}</td><td>{r.domain}</td><td>{r.client.name || r.client.ip}</td>
           <td>{r.status}</td><td>{r.reply?.type ?? '—'}</td><td>{typeof r.reply?.time === 'number' ? format(r.reply.time*1000)+' ms' : '—'}</td></tr>)}</tbody></table></div> : <p>Sem consultas disponíveis.</p>}
     </>}
-  </article>;
+  </section>;
 }
