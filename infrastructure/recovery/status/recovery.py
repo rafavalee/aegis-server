@@ -47,6 +47,63 @@ def inspect_export(folder):
                 verified=bool(after.st_size and actual == expected))
 
 
+FINISHED = "39f53479d3a045ac8e11786248231fbf"
+ACCOUNTING = "ae8f7b866b0347b9af31fe1c80b127c0"
+
+
+def previous_success(events, boot, archive, snapshots, now):
+    """Newest first. Never search past a later job or ambiguous event."""
+    if not snapshots or not archive["verified"] or not snapshots[0]["full"]:
+        return None
+    if not re.fullmatch("[0-9a-f]{32}", boot):
+        return None
+    last = now * 1_000_000
+    previous = None
+    for event in events:
+        if event.get("_PID") != "1" or event.get("UNIT") != UNIT + ".service":
+            return None
+        other = event.get("_BOOT_ID")
+        if not isinstance(other, str) or not re.fullmatch("[0-9a-f]{32}", other):
+            return None
+        if other == boot or (previous and previous != other):
+            return None
+        previous = other
+        stamp = int(event["__REALTIME_TIMESTAMP"])
+        if stamp > last:
+            return None
+        last = stamp
+        if event.get("MESSAGE_ID") == ACCOUNTING and not event.get("JOB_TYPE") and not event.get("JOB_RESULT"):
+            continue
+        if (event.get("MESSAGE_ID"), event.get("JOB_TYPE"), event.get("JOB_RESULT")) != (FINISHED, "start", "done"):
+            return None
+        end = stamp // 1_000_000
+        # The reference daily job runs at 03:00 local time. Revert to unknown
+        # after a 15-minute grace period for the next scheduled execution.
+        due = dt.datetime.fromtimestamp(now - 900).replace(hour=3, minute=0, second=0, microsecond=0)
+        if due.timestamp() > now - 900:
+            due -= dt.timedelta(days=1)
+        if not due.timestamp() <= snapshots[0]["at"] <= archive["published"] <= end:
+            return None
+        if now - archive["published"] > 30 * 3600 or end - snapshots[0]["at"] > 900:
+            return None
+        return end
+    return None
+
+
+def journal_success(archive, snapshots):
+    try:
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip().replace("-", "")
+        raw = subprocess.check_output([
+            "/usr/bin/journalctl", "--no-pager", "-r", "-n", "40", "-o", "json",
+            "--output-fields=MESSAGE_ID,UNIT,JOB_RESULT,JOB_TYPE,_PID,_BOOT_ID",
+            "_PID=1", "UNIT=" + UNIT + ".service"
+        ], text=True, timeout=5, stderr=subprocess.DEVNULL)
+        return previous_success((json.loads(line) for line in raw.splitlines()),
+                                boot, archive, snapshots, time.time())
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.SubprocessError):
+        return None
+
+
 def collect():
     service = unit("service", "ActiveState,Result,ExecMainExitTimestampMonotonic")
     timer = unit("timer", "ActiveState")
@@ -64,7 +121,15 @@ def collect():
         result = "failed"
     elif int(service.get("ExecMainExitTimestampMonotonic") or 0) > 0:
         result = "success"
-    return dict(measured=int(time.time()), timer=timer["ActiveState"] == "active",
+    evidence = "systemd" if result != "unknown" else "none"
+    finished = None
+    if result == "unknown" and service["ActiveState"] == "inactive":
+        finished = journal_success(archive, snapshots)
+        if finished:
+            if unit("service", "ActiveState,Result,ExecMainExitTimestampMonotonic") != service:
+                raise ValueError("Backup state changed during journal check")
+            result, evidence = "success", "journal_previous_boot"
+    return dict(resultEvidence=evidence, previousFinished=finished, measured=int(time.time()), timer=timer["ActiveState"] == "active",
                 result=result, archive=archive, count=len(snapshots), snapshots=snapshots[:20])
 
 
