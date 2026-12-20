@@ -10,6 +10,14 @@ def stage(home, payload):
     destination = payload / "services" / "debian"
     destination.mkdir(parents=True)
     shutil.copyfile("/run/aegis-debian-export/debian.tar.gz", destination / "debian.tar.gz")
+    relative = Path("aegis/telemetry-isolation-test/host.sqlite")
+    active_history = home / relative
+    if not active_history.is_file():
+        raise FileNotFoundError(active_history)
+    recovered_history = payload / "home" / relative
+    recovered_history.parent.mkdir(parents=True, exist_ok=True)
+    pihole["daily"]["pilot"]["sqlite_copy"](active_history, recovered_history)
+    databases.append(relative)
     return databases
 
 if __name__ == "__main__":

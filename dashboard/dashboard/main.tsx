@@ -3,10 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { useReducedMotion } from 'motion/react';
 import Topography from './react-bits/Topography';
 
-import PiHole from './PiHole';
+import PiHole from './PiHole.tsx';
 import HostHistory from './HostHistory';
 import CoreInventory from './CoreInventory';
-import Recovery from './Recovery';
+import Recovery from './Recovery.tsx';
 import AccessDetails from './AccessDetails';
 import { Command, modules, Symbol } from './Sovereign';
 import type { Theme, View } from './Sovereign';
@@ -329,7 +329,7 @@ function Ensaios() {
   </>;
 }
 
-const cloud = 'https://aegis-server.taila6380e.ts.net';
+const cloud = 'https://' + window.location.hostname;
 
 function Access({view}:{view:'vault'|'link'}) {
   return <section className="access-view">
@@ -402,15 +402,3 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
-
-
-
-
-
-
-
-
-
-
-
-

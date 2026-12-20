@@ -1,0 +1,17 @@
+[Unit]
+Description=AEGIS Cloudflare managed routes
+After=network-online.target
+[Service]
+Type=oneshot
+User=aegis
+Group=aegis
+LoadCredential=cf:/etc/aegis-perimeter/cf
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-shield/perimeter.py
+StateDirectory=aegis-perimeter
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+TimeoutStartSec=90

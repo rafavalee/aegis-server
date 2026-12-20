@@ -35,7 +35,7 @@ sudo docker build -f Dockerfile.dashboard -t aegis-dashboard:v8 . &&
 sudo docker run -d --name aegis-dashboard-v8 --restart unless-stopped \
   --network host --cap-drop ALL --security-opt no-new-privileges \
   --user "$(id -u):$(id -g)" \
-  -e AEGIS_BIND=127.0.0.1 -e AEGIS_PORT=8099 -e "AEGIS_PIHOLE=${AEGIS_PIHOLE:-192.168.1.108}" \
+  -e AEGIS_BIND=127.0.0.1 -e AEGIS_PORT=8099 -e "AEGIS_PIHOLE=${AEGIS_PIHOLE:-192.0.2.108}" \
   --mount "type=bind,src=$secret,dst=/run/secrets/pihole,readonly" \
   -e AEGIS_HOST_HISTORY=/telemetry/host.sqlite --mount "type=bind,src=$history,dst=/telemetry" \
   "${vault[@]}" --mount type=bind,src=/proc/uptime,dst=/aegis-host/uptime,readonly \

@@ -19,7 +19,7 @@ export function summarize(data, receipt, now = Date.now()/1000) {
   if (result === 'failed') alerts.push('A última execução do serviço falhou.');
   if (!archive.verified) alerts.push('Falha na verificação SHA-256 do arquivo.');
   if (now-archive.published > 30*3600) alerts.push('Arquivo com mais de 30 horas.');
-  if (!history[0]?.full) alerts.push('Sem cópia V2 no snapshot mais recente.');
+  if (!history[0]?.full) alerts.push('Sem cópia completa no snapshot mais recente.');
   if (history[0]?.at > archive.published+1) alerts.push('Existe um snapshot posterior ao arquivo publicado.');
   const pc = time(receipt?.at) && archive.verified && receipt.digest === archive.digest ? receipt.at : null;
   return {measured,result,alerts,count,history,pc,bytes:archive.bytes,published:archive.published,verified:archive.verified,timer};

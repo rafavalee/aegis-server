@@ -19,7 +19,7 @@ sudo docker build -f Dockerfile.dashboard -t aegis-dashboard:v5 . &&
 sudo docker run -d --name aegis-dashboard-v5 --restart unless-stopped \
   --network host --cap-drop ALL --security-opt no-new-privileges \
   --user "$(id -u):$(id -g)" \
-  -e AEGIS_BIND=127.0.0.1 -e AEGIS_PORT=8095 -e "AEGIS_PIHOLE=${AEGIS_PIHOLE:-192.168.1.108}" \
+  -e AEGIS_BIND=127.0.0.1 -e AEGIS_PORT=8095 -e "AEGIS_PIHOLE=${AEGIS_PIHOLE:-192.0.2.108}" \
   --mount type=bind,src=/proc/stat,dst=/aegis-host/stat,readonly \
   --mount type=bind,src=/proc/meminfo,dst=/aegis-host/meminfo,readonly \
   --mount type=bind,src=/etc/debian_version,dst=/aegis-host/rootfs,readonly "${sensor[@]}" \

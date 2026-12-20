@@ -1,0 +1,15 @@
+[Unit]
+Description=AEGIS filtered container inventory
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-shield/docker-report.py
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=/var/lib/aegis-shield
+TimeoutStartSec=50

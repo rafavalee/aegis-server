@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test experiment.test.mjs recovery.test.mjs shield.test.mjs",
     "prebuild": "node scripts/prepare-react-bits.mjs",
     "build": "tsc --noEmit && vite build dashboard",
     "start": "node dashboard/server.mjs"

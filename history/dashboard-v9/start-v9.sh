@@ -32,7 +32,7 @@ for label in /sys/class/hwmon/hwmon*/temp*_label; do
   fi
 done
 auth_file="$secret_dir/aegis.hash"
-origin="${AEGIS_ORIGIN:-https://aegis-server.taila6380e.ts.net:8443}"
+origin="${AEGIS_ORIGIN:-https://your-host.example.ts.net:8443}"
 sudo docker build -f Dockerfile.dashboard -t aegis-dashboard:v9 .
 if [ ! -s "$auth_file" ]; then
   read -rsp 'Cria a palavra-passe do Aegis (mínimo 16 caracteres): ' aegis_password
@@ -60,7 +60,7 @@ fi
 sudo docker run -d --name aegis-dashboard-v9 --restart unless-stopped \
   --network host --cap-drop ALL --security-opt no-new-privileges \
   --user "$(id -u):$(id -g)" \
-  -e AEGIS_BIND=127.0.0.1 -e AEGIS_PORT=8100 -e "AEGIS_PIHOLE=${AEGIS_PIHOLE:-192.168.1.108}" \
+  -e AEGIS_BIND=127.0.0.1 -e AEGIS_PORT=8100 -e "AEGIS_PIHOLE=${AEGIS_PIHOLE:-192.0.2.108}" \
   --mount "type=bind,src=$secret,dst=/run/secrets/pihole,readonly" \
   -e "AEGIS_ORIGIN=$origin" --mount "type=bind,src=$auth_file,dst=/run/secrets/aegis.hash,readonly" \
   -e AEGIS_HOST_HISTORY=/telemetry/host.sqlite --mount "type=bind,src=$history,dst=/telemetry" \

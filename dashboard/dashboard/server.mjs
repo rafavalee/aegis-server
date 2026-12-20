@@ -22,14 +22,15 @@ app.use('/api', (_request, response, next) => {
   next();
 });
 
+const reportDir = resolve(process.env.AEGIS_REPORT_DIR ?? resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'));
 vaultRoutes(app);
 app.get('/api/servidor/recovery', (_request, response) => {
-  try { response.json(recovery(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite','..'))); }
+  try { response.json(recovery(reportDir)); }
   catch { response.status(503).json({error:'Recolha indisponível'}); }
 });
 app.get('/api/link/dispositivos', (_request, response) => {
   try {
-    const path = join(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'), 'link.json');
+    const path = join(reportDir, 'link.json');
     const { measuredAt, status } = JSON.parse(readFileSync(path, 'utf8'));
     const device = item => ({
       name: item?.HostName ?? '—', address: item?.TailscaleIPs?.[0] ?? '—',
@@ -41,6 +42,35 @@ app.get('/api/link/dispositivos', (_request, response) => {
   } catch { return response.json(null); }
 });
 const piData = piDashboard();
+let shield;
+if(process.env.AEGIS_SHIELD_DB){
+  try{
+    const {startShield}=await import('./shield-store.mjs');
+    shield=startShield({file:process.env.AEGIS_SHIELD_DB,dns:piData.filterState,backup:()=>recovery(reportDir),
+      edgeData:()=>JSON.parse(readFileSync('/edge/report.json','utf8')),
+      cloud:()=>JSON.parse(readFileSync('/perimeter/report.json','utf8')),
+      containers:()=>JSON.parse(readFileSync('/shield/docker.json','utf8'))});
+  }catch{console.error('Shield: armazenamento indisponivel.');}
+}
+app.get('/api/shield/incidents',(_request,response)=>{
+  const view=shield?.read();
+  if(!view)return response.status(503).json({error:'Shield unavailable'});
+  return response.json(view);
+});
+app.post('/api/shield/incidents/:uid/actions',(req,res,next)=>{
+  if(req.headers.origin!==auth.origin || req.headers['x-aegis-action']!=='shield')return res.sendStatus(403);
+  if(!req.is('application/json'))return res.sendStatus(415);
+  next();
+},(req,res)=>{
+  express.json({limit:'4kb',inflate:false})(req,res,error=>{
+    if(error)return res.sendStatus(400);
+    try{
+      const status=shield?.change(req.params.uid,req.body)??503;
+      if(status!==200)return res.sendStatus(status);
+      return res.json(shield.read());
+    }catch{return res.sendStatus(503);}
+  });
+});
 app.get('/api/pihole', async (_request, response) => {
   const value = await piData();
   response.status(value.error ? 503 : 200).json(value);
@@ -105,7 +135,7 @@ app.get('/api/servidor/historico', (request, response) => {
 
 app.get('/api/servidor/inventario', (_request, response) => {
   try {
-    const path = join(resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'), 'inventory.tsv');
+    const path = join(reportDir, 'inventory.tsv');
     const [measuredAt, ...lines] = readFileSync(path, 'utf8').trimEnd().split('\n');
     const separator = lines.indexOf('');
     const containers = (separator === -1 ? lines : lines.slice(0, separator)).filter(Boolean)
@@ -118,16 +148,19 @@ app.get('/api/servidor/inventario', (_request, response) => {
   }
 });
 
+let stopping = false;
+let hostTimer;
 let host = null;
 const sample = hostSampler('/aegis-host', process.env.AEGIS_PIHOLE);
 async function refreshHost() {
   try { host = await sample(); }
   catch { host = null; }
+  if (stopping) return;
   if (host && history) {
     try { history.record(host); }
     catch { console.error('Não foi possível gravar a leitura do ASUS.'); }
   }
-  setTimeout(refreshHost, 15000).unref();
+  hostTimer = setTimeout(refreshHost, 15000).unref();
 }
 refreshHost();
 app.get('/api/servidor', (_request, response) => response.json(host));
@@ -140,7 +173,7 @@ function snapshot() {
 }
 server.on('upgrade', (request, socket, head) => {
   const { origin } = request.headers;
-  if (request.url !== '/live' || origin !== auth.origin || !auth.sessionId(request)) {
+  if (stopping || request.url !== '/live' || origin !== auth.origin || !auth.sessionId(request)) {
     socket.destroy();
     return;
   }
@@ -152,7 +185,7 @@ server.on('upgrade', (request, socket, head) => {
 });
 
 let previous;
-setInterval(() => {
+const liveTimer = setInterval(() => {
   if (!sockets.clients.size) return;
   const current = snapshot();
   const changed = current !== previous;
@@ -162,6 +195,31 @@ setInterval(() => {
     if (changed && connection.readyState === WebSocket.OPEN && !connection.bufferedAmount) connection.send(current);
   }
 }, 2000).unref();
+
+function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  clearTimeout(hostTimer);
+  clearInterval(liveTimer);
+  const deadline = setTimeout(() => process.exit(1), 12000);
+  const drain = setTimeout(() => {
+    for (const client of sockets.clients) client.terminate();
+    server.closeAllConnections();
+  }, 4000);
+  server.close(error => {
+    clearTimeout(drain);
+    clearTimeout(deadline);
+    let status = error ? 1 : 0;
+    for (const resource of [shield, history]) {
+      try { resource?.close(); } catch { status = 1; }
+    }
+    process.exit(status);
+  });
+  for (const client of sockets.clients) client.close(1001, 'Server shutdown');
+  sockets.close();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 
 

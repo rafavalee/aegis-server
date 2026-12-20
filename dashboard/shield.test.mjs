@@ -1,0 +1,246 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assess} from './dashboard/shield.ts';
+const now=1800000000;
+const time=new Date(now*1000).toISOString();
+const ok={measured:now,published:now,verified:true,timer:true,result:'success',history:[{full:true}]};
+const ids=(dns='enabled',patch={},at=time)=>assess(dns,at,{...ok,...patch},now).map(i=>i.id);
+test('fresh readings',()=>assert.deepEqual(ids(),[]));
+test('pause is a review signal',()=>assert.deepEqual(ids('disabled'),['dns.disabled']));
+test('missing feeds',()=>assert.deepEqual(assess(undefined,undefined,null,now).map(i=>i.id),['dns.unknown','backup.unknown']));
+test('expired readings cannot claim a current failure',()=>assert.deepEqual(ids('disabled',{measured:now-3601,result:'failed'},'invalid'),['dns.unknown','backup.unknown']));
+test('urgent first',()=>assert.deepEqual(ids('disabled',{verified:false,result:'failed',timer:false}),['backup.hash','backup.failed','dns.disabled','backup.timer']));
+test('30h boundary',()=>{assert.deepEqual(ids('enabled',{published:now-108000}),[]);assert.deepEqual(ids('enabled',{published:now-108001}),['backup.age']);});
+test('incomplete snapshot and unknown result',()=>assert.deepEqual(ids('enabled',{history:[],result:'unknown'}),['backup.coverage','backup.result']));
+test('future measurement',()=>assert.deepEqual(ids('enabled',{measured:now+61}),['backup.unknown']));
+test('no arbitrary source text in output',()=>assert.ok(!JSON.stringify(assess('secret',time,{...ok,result:'secret'},now)).includes('secret')));
+
+import {initial,observe} from './dashboard/incidents.ts';
+const read=(ledger,n=0,blocking='disabled',backup=ok)=>observe(ledger,{
+  now:now+n,measuredAt:new Date((now+n)*1000).toISOString(),blocking,
+  backup:backup && {...backup,measured:now+n}});
+test('polling the same observation is idempotent',()=>{
+  const a=read(initial);
+  assert.deepEqual(read(a),a);
+  assert.equal(read(a,15).rows[0].count,2);
+});
+test('missing DNS is not a resolution',()=>{
+  const a=read(read(initial),15,'');
+  assert.equal(a.rows[0].state,'uncertain');
+  assert.equal(read(a,30,'enabled').rows[0].resolved,now+30);
+});
+test('old samples cannot resolve a more recent alert',()=>{
+  assert.equal(read(read(initial,30),15,'enabled').rows[0].state,'uncertain');
+});
+test('unknown job result keeps failure pending',()=>{
+  const a=read(initial,0,'enabled',{...ok,result:'failed'});
+  const b=read(a,15,'enabled',{...ok,result:'unknown'});
+  assert.equal(b.rows.find(r=>r.id==='backup.failed').state,'uncertain');
+  assert.ok(read(b,30,'enabled').rows.every(r=>r.state==='resolved'));
+});
+test('parallel failures remain independent',()=>{
+  const a=read(initial,0,'disabled',{...ok,verified:false});
+  assert.equal(a.rows[0].id,'backup.hash');
+  const b=read(a,15,'enabled',null);
+  assert.deepEqual(b.rows.map(r=>r.state),['uncertain','resolved']);
+});
+test('retains the last 20 closed episodes and all open episodes',()=>{
+  let a=initial;
+  for(let n=0;n<51;n++)a=read(a,n,n%2?'enabled':'disabled');
+  assert.equal(a.rows.length,21);
+  assert.equal(a.rows[0].first,now+50);
+});
+test('no private fields retained',()=>{
+  assert.ok(!JSON.stringify(read(initial,0,'disabled',{...ok,verified:false,secret:'PRIVATE'})).includes('PRIVATE'));
+});
+
+import {dnsSample,slotUTC} from './dashboard/shield.ts';
+const localRows=[{ip:'127.0.0.1',count:24}];
+test('local-only screenshot',()=>assert.equal(dnsSample(24,localRows),'local'));
+test('mixed client list',()=>assert.equal(dnsSample(25,[...localRows,{ip:'192.0.2.1',count:1}]),'other'));
+test('incomplete or inconsistent rankings stay inconclusive',()=>{
+  for(const total of [23,25,undefined]) assert.equal(dnsSample(total,localRows),'unknown');
+  assert.equal(dnsSample(48,[...localRows,...localRows]),'unknown');
+});
+test('IPv6 loopback',()=>assert.equal(dnsSample(1,[{ip:'::1',count:1}]),'local'));
+test('zero queries',()=>assert.equal(dnsSample(0,[]),'empty'));
+test('UTC date visible across midnight',()=>assert.equal(slotUTC(Date.UTC(2026,11,17,0,5)/1000),'17/12 00:05'));
+
+import {openShield,startShield} from './dashboard/shield-store.mjs';
+import {piDashboard} from './dashboard/pihole.mjs';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+function dbPath(t){
+  const dir=mkdtempSync(join(tmpdir(),'shield-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  return join(dir,'shield.sqlite');
+}
+const reading={now,blocking:'disabled',measuredAt:time,backup:ok};
+test('SQLite persists across reopen, deduplicates and resolves once',t=>{
+  const file=dbPath(t);
+  let db=openShield(file);
+  db.record(reading); db.close();
+  db=openShield(file);db.record(reading);
+  assert.equal(db.read().rows[0].count,1);
+  db.record({...reading,now:now+5,blocking:'enabled',measuredAt:new Date((now+5)*1000).toISOString()});
+  db.close(); db=openShield(file);db.record({...reading,now:now+10,blocking:undefined});
+  assert.equal(db.read().rows[0].resolved,now+5);
+  db.close();
+});
+test('disk and endpoint omit source payload',t=>{
+  const file=dbPath(t),db=openShield(file);
+  db.record({...reading,backup:{...ok,result:'failed',token:'PRIVATE_SYNTHETIC_VALUE'}});
+  assert.ok(!JSON.stringify(db.read()).includes('PRIVATE_SYNTHETIC_VALUE'));
+  db.close();assert.ok(!readFileSync(file).includes('PRIVATE_SYNTHETIC_VALUE'));
+});
+test('background collector runs without any HTTP client',async t=>{
+  let samples=0;
+  const service=startShield({file:dbPath(t),interval:10,clock:()=>now,dns:()=>{
+    samples++;return {measuredAt:time,data:{blocking:{blocking:'disabled'}}};
+  },backup:()=>ok});
+  t.after(()=>service.close());
+  await service.ready;
+  for(let n=0;n<40 && samples<2;n++)await new Promise(r=>setTimeout(r,10));
+  assert.ok(samples>=2);assert.equal(service.read().rows[0].count,1);
+});
+test('DNS outage does not block backup detection, stale collector fails closed',async t=>{
+  let ts=now;
+  const service=startShield({file:dbPath(t),clock:()=>ts,dns:()=>{throw Error('offline')},backup:()=>({...ok,result:'failed'})});
+  t.after(()=>service.close());await service.ready;
+  assert.deepEqual(service.read().issues.map(f=>f.id),['backup.failed','dns.unknown']);
+  ts+=91; assert.equal(service.read(),null);
+});
+test('background DNS polling only requests authentication and blocking state',async()=>{
+  const paths=[];
+  const pi=piDashboard({password:async()=>'fixture',request:async url=>{
+    paths.push(new URL(url).pathname);
+    return Response.json(url.endsWith('/auth')?{session:{valid:true,sid:'test'}}:{blocking:'enabled'});
+  }});
+  await pi.filterState();await pi.filterState();
+  assert.deepEqual(paths,['/api/auth','/api/dns/blocking','/api/dns/blocking']);
+});
+
+test('stable identifier, notes and acknowledgement survive restart',t=>{
+  const file=dbPath(t);
+  let db=openShield(file);
+  db.record(reading);
+  const id=db.read().rows[0].uid;
+  assert.equal(db.change(id,{kind:'ack',revision:0},now+1),200);
+  assert.equal(db.change(id,{kind:'note',revision:1,text:' teste '},now+2),200);
+  db.close();db=openShield(file);db.record(reading);
+  const r=db.read().rows[0];
+  assert.equal(r.uid,id);assert.equal(r.state,'active');
+  assert.equal(r.actions[1].text,'teste');assert.equal(r.actions[0].kind,'ack');
+  db.close();
+});
+test('stale write and repeat acknowledgement rejected',t=>{
+  const db=openShield(dbPath(t));t.after(()=>db.close());
+  db.record(reading);const id=db.read().rows[0].uid;
+  assert.equal(db.change(id,{kind:'ack',revision:0},now),200);
+  assert.equal(db.change(id,{kind:'note',revision:0,text:'lost'},now),409);
+  assert.equal(db.change(id,{kind:'ack',revision:1},now),409);
+  assert.equal(db.change('missing',{kind:'ack',revision:0},now),404);
+});
+test('note limits and action validation',t=>{
+  const db=openShield(dbPath(t));t.after(()=>db.close());db.record(reading);
+  const id=db.read().rows[0].uid;
+  for(const text of [' ','a'.repeat(501),null,42])assert.equal(db.change(id,{kind:'note',text,revision:0},now),400);
+  assert.equal(db.change(id,{kind:'resolve',revision:0},now),400);
+  for(let i=0;i<13;i++)assert.equal(db.change(id,{kind:'note',text:'ok',revision:i},now),i===12?409:200);
+});
+test('state changes recorded, recurrence gets new identity',t=>{
+  const db=openShield(dbPath(t));t.after(()=>db.close());db.record(reading);
+  const id=db.read().rows[0].uid;
+  for(const [i,blocking] of [undefined,'enabled','disabled'].entries()){
+    const n=now+i+1;
+    db.record({...reading,now:n,blocking,measuredAt:new Date(n*1000).toISOString()});
+  }
+  const [fresh,closed]=db.read().rows;
+  assert.equal(closed.uid,id);assert.notEqual(fresh.uid,id);
+  assert.deepEqual(closed.events.map(e=>e.kind),['opened','uncertain','resolved']);
+  assert.equal(db.change(id,{kind:'ack',revision:0},now+5),409);
+});
+
+import {inventory} from './dashboard/containers.ts';
+const app={name:'example',socket:false,privileged:false,readonly:true,network:'other',user:'custom',restart:'no'};
+test('container allowlist and normal state',()=>{
+ const r=inventory({at:now,items:[{...app,Env:['PRIVATE']}]},now);
+ assert.equal(r.findings.length,0);assert.ok(!JSON.stringify(r).includes('PRIVATE'));
+});
+test('incomplete or stale input is unknown',()=>{
+ for(const v of [null,{at:now,items:[]},{at:now,items:[app,app]},{at:now-181,items:[app]}])
+   assert.equal(inventory(v,now).findings[0].id,'docker.unknown');
+});
+test('configuration change is recorded only once',()=>{
+ const a=inventory({at:now,items:[app]},now);
+ const b={at:now+1,items:[{...app,readonly:false,network:'host'}]};
+ const c=inventory(b,now+1,a.history);
+ assert.match(c.history.changes[0].detail,/readonly/);
+ assert.equal(inventory(b,now+1,c.history).history.changes.length,1);
+});
+test('Docker failure preserves acknowledgement and recovery closes episode',t=>{
+ const db=openShield(dbPath(t)); t.after(()=>db.close());
+ const feed=(time,items)=>db.record({...reading,blocking:'enabled',now:time,containers:items?{at:time,items}:null});
+ feed(now,[{...app,socket:true}]);
+ const uid=db.read().rows[0].uid;
+ assert.equal(db.change(uid,{kind:'ack',revision:0},now),200);
+ feed(now+1,null);assert.equal(db.read().rows[0].state,'uncertain');
+ feed(now+2,[app]);const r=db.read().rows[0];
+ assert.equal(r.uid,uid);assert.equal(r.state,'resolved');assert.equal(r.actions.length,1);
+});
+test('privileged container generates urgent finding',()=>{
+ assert.equal(inventory({at:now,items:[{...app,privileged:true}]},now).findings[0].level,'urgent');
+});
+
+import {hosts,perimeter} from './dashboard/perimeter.ts';
+const cloud=(status='healthy',at=now)=>({at,local:0,routes:Object.fromEntries(hosts.map(h=>[h,[{ref:'0123456789ab',status}]]))});
+test('shared tunnel down creates one alert',()=>assert.equal(perimeter(cloud('down'),now).findings.length,1));
+test('separate tunnels',()=>{
+ const r=cloud('degraded');r.routes[hosts[2]][0].ref='aaaaaaaaaaaa';
+ assert.equal(perimeter(r,now).findings.length,2);
+});
+test('old report and missing routes are unknown',()=>{
+ const r=cloud();delete r.routes[hosts[1]];
+ for(const v of [r,null,cloud('healthy',now-721)])assert.equal(perimeter(v,now).findings[0].id,'cf.unknown');
+});
+test('cloud failure stays uncertain during missing data',t=>{
+ const db=openShield(dbPath(t)); t.after(()=>db.close());
+ const feed=(time,cloud)=>db.record({...reading,blocking:'enabled',now:time,cloud});
+ feed(now,cloud('down'));feed(now+1,null);assert.equal(db.read().rows[0].state,'uncertain');
+ feed(now+2,cloud('healthy',now+2));assert.equal(db.read().rows[0].state,'resolved');
+});
+test('rejects unexpected status and removes API data',()=>{
+ assert.equal(perimeter(cloud('invalid'),now).report,null);
+ const r=cloud();r.routes[hosts[0]][0].origin='private';
+ assert.ok(!JSON.stringify(perimeter(r,now)).includes('private'));
+});
+
+import {evaluateEdge} from './dashboard/edge.ts';
+function edgeExample(at=now){
+  return {at,end:at-300,probes:[200,404,200].map(expected=>({expected,code:expected,ms:20,series:[expected],failures:0})),
+    traffic:[0,1,2].map(()=>({day:{requests:60,bytes:400,e4:0,e5:0},recent:{requests:50,bytes:300,e4:0,e5:0},spike:false,baseline:50,trend:[]})),
+    waf:[{total:0,actions:{}},{total:0,actions:{}}]};
+}
+test('HTTP accepts gateway 404 and requires two misses',()=>{
+  const r=edgeExample();
+  assert.deepEqual(evaluateEdge(r,now).findings,[]);
+  Object.assign(r.probes[0],{code:502,failures:1});
+  assert.deepEqual(evaluateEdge(r,now).uncertain,['edge.http0']);
+  r.probes[0].failures++;
+  assert.equal(evaluateEdge(r,now).findings[0].level,'urgent');
+  assert.equal(evaluateEdge(r,now+721).report,null);
+});
+test('Analytics outage cannot resolve spikes or 5xx',()=>{
+  const r=edgeExample();
+  r.traffic[2].recent.e5=5;
+  r.traffic[2].spike=true;
+  const step=(prev,x)=>observe(prev,{now:x.at,backup:ok,blocking:'enabled',measuredAt:time,edge:evaluateEdge(x,x.at)});
+  const first=step(initial,r);
+  assert.equal(first.rows.filter(x=>x.source==='edge').length,2);
+  const partial=edgeExample(now+300);
+  partial.traffic[2]={error:'indisponível'};
+  const second=step(first,partial);
+  assert.equal(second.rows.filter(x=>x.state==='uncertain').length,2);
+  assert.equal(step(second,edgeExample(now+600)).rows.filter(x=>x.source==='edge'&&x.state==='resolved').length,3);
+});

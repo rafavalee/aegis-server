@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-20 · Sovereign V11.5.5 and CLI 1.1.0
+
+- Added persistent Shield incidents, acknowledgement, notes and post-reboot backup evidence.
+- Added Docker inventory, Cloudflare tunnel mapping, HTTP checks, sampled security actions and traffic anomaly detection.
+- Introduced isolated builds, SQLite snapshots, graceful shutdown, deployment history and manual rollback.
+- Recorded [the two-way rollback trial and remaining limitations](docs/DEPLOYMENT.md).
+
+## 2026-12-16 · V10 hardening and Shield preview · Unreleased
+
+- Added a read-only Shield panel, nine rules and tests for missing, stale and failed signals.
+- Aligned report isolation with the deployed server and separated candidate history.
+- Added a new npm lockfile, verified visual inputs and explicit component imports for Windows.
+- Updated recovery examples with Chérie V3, a same-snapshot rehearsal and active history capture.
+- Recorded the eight-service audit, protected retention design, remaining verification and research milestones.
+- Replaced deployment-specific addresses in tracked text with documentation examples.
+
 ## 2026-12-11 — Infrastructure Expansion
 
 ### Added

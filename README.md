@@ -4,9 +4,11 @@
 
 **Private infrastructure, in view.** A self-hosted dashboard for observing a private server, accessing its services and investigating how failures propagate across them.
 
-**V10 · Active development** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
+**V11.5.5 deployed · CLI 1.1.0** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
 
 [Overview](#project-overview) · [Capabilities](#platform-capabilities) · [Showcase](#dashboard-showcase) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Getting started](#getting-started)
+
+[Engineering review](docs/STATUS.md) · [Roadmap](ROADMAP.md) · [Shield rules](docs/SHIELD.md) · [Recovery](docs/RECOVERY.md) · [Service audit](SECURITY.md)
 
 ## Project Overview
 
@@ -23,9 +25,17 @@ The project runs on a repurposed ASUS laptop with an Intel Core i5, 8 GB of RAM 
 | **Network security** | Shield combines Pi-hole DNS statistics, query history and rankings. Local blocks present in the 50 most recent queries also appear in the Core chronology. |
 | **Private cloud** | Vault lists Nextcloud directories via WebDAV and requests recent activity through the Activity API. Files are opened in Nextcloud. Directory browsing has been verified in V9. |
 | **Incident detection and correlation** | Ensaios replays stored laboratory observations using independent detection and dependency-based correlation. It shows incident counts, evidence and recovery observations. |
-| **Access control** | V9 uses a password-protected dashboard, authenticated API and WebSocket, and private HTTPS access through Tailscale Serve. |
+| **Access control** | The dashboard uses a password-protected dashboard, authenticated API and WebSocket, and private HTTPS access through Tailscale Serve. |
 | **Infrastructure automation** | systemd schedules host-side service probes. Docker restart policies and a host-specific Pi-hole startup unit support recovery after reboot. Inventory collection currently runs on demand. |
-| **IoT and SmartMail** | Planned ESP32 mailbox sensor and Mosquitto MQTT integration. |
+| **IoT and SmartMail** | SmartMail is paused. Indoor sensing and MQTT remain proposals. |
+
+## Shield and Perimeter
+
+Shield tracks DNS filtering, backup results, container configuration changes and Cloudflare tunnel status. A background collector records incidents in SQLite. Operators can acknowledge an incident and add investigation notes.
+
+Perimeter checks each public service separately. The sharing gateway deliberately returns 404 at its root. A successful root check leaves document delivery untested. Cloudflare security events are sampled by zone and can include subdomains.
+
+[Deployment and rollback evidence](docs/DEPLOYMENT.md) · [Shield history](docs/SHIELD.md)
 
 ## Dashboard Showcase
 
@@ -69,7 +79,7 @@ Both strategies replay the same observations. The live-trial analyser confirms c
 
 The reboot durations are measured between completed probes. The observer samples sequentially at roughly five-second intervals, so the timings describe when recovery was observed. AEGIS has also verified Nextcloud backup extraction and an isolated restore with an accessible Nextcloud instance.
 
-**Current limitation.** The trial adapter treats a Nextcloud HTTP 500 as a possible dependency symptom. HTTP 500 alone cannot establish cause. A live trial with an unrelated Nextcloud HTTP 500 overlapping a MariaDB outage is still pending. The unit suite covers an explicitly labelled local failure in a synthetic trace. Precision, false-grouping rates and analysis effort still require repeated trials.
+**Current limitation.** The trial adapter treats a Nextcloud HTTP 500 as a possible dependency symptom. HTTP 500 alone cannot establish cause. An independent HTTP 500 overlapped a MariaDB outage in the 3 December lab trial. Scoring that trace against the intervention log is pending. The unit suite covers an explicitly labelled local failure in a synthetic trace. Precision, false-grouping rates and analysis effort still require repeated trials.
 
 ## Security Architecture
 
@@ -80,7 +90,7 @@ The reboot durations are measured between completed probes. The observer samples
 | **Service integrations** | Nextcloud and Pi-hole credentials are mounted read-only from private host files. The dashboard container runs as a non-root UID with dropped capabilities and reads exported Docker inventory. |
 | **Recovery** | A Nextcloud archive was restored into a separate test stack. The Windows observer logs independently of the server. Automatic Pi-hole recovery was verified after reboot. |
 
-The current application is a private, single-password prototype. Per-user permissions and an off-host backup workflow are planned.
+The current application is a private, single-password prototype. Encrypted backups reach a separate PC. Per-user access and off-site recovery remain open.
 
 ## Technology Stack
 
@@ -92,160 +102,42 @@ The current application is a private, single-password prototype. Per-user permis
 | Connectivity and observation | Tailscale Serve, SSH, PowerShell |
 | Planned integration | ESP32, MQTT, Mosquitto |
 
-## Repository Structure
-
-| Path or pattern | Role |
-| --- | --- |
-| `dashboard/` | React frontend, Express backend, integration modules and original brand asset. |
-| `Dockerfile.dashboard`, `package.json`, `tsconfig.json` | Dashboard build and runtime configuration. |
-| `start-v9.sh`, `start-v*.sh` | V9 deployment and earlier dashboard launch scripts. |
-| `probe-nextcloud.mjs`, `probe-mariadb.sh`, `aegis-mariadb-probe.*` | Probes and MariaDB systemd unit definitions. |
-| `snapshot-core.sh`, `observador-externo.ps1` | Host inventory export and independent Windows observer. |
-| `experiment.mjs`, `experiment.test.mjs`, `analisar-ensaio.mjs`, `ensaio-mariadb.sh` | Experiment engine, tests, trace analyser and laboratory workflow. |
-| `SOVEREIGN.md`, `V8.md`, `V9.md`, `AI-LOG.md` | Design notes, release notes and the record of AI-assisted work. |
-| `docs/assets/` | Publication assets and privacy-cropped capture. |
-
-Live databases, logs, archives and deployment secrets belong to the host environment.
 
 ## Getting Started
 
-### Run the reproducible experiment
-
-Run this from the repository root with **Node.js 24**. No running services are required.
+From the repository root, use Node.js 24 and npm. The tests and replay run locally with synthetic inputs.
 
 ```bash
-node --test experiment.test.mjs
+cd dashboard
+npm test
 node experiment.mjs
+npm ci --no-audit --no-fund
+npm run build
 ```
 
-The second command replays a synthetic trace. For a recorded laboratory run with `observations.sqlite` and `actions.tsv` in the same directory, pass that directory to the analyser.
+The first build fetches React Bits Topography and its licence. SHA-256 checks cover all three inputs. Keep verified local copies to rebuild without fetching those files again. If upstream changes, review the source and licence before updating hashes. Node dependencies and the base image also need to be available.
 
-```bash
-node analisar-ensaio.mjs /path/to/trial-directory
-```
+For a recorded trial, run `node analisar-ensaio.mjs /path/to/trial-directory` from dashboard with the SQLite observations and action log together. Never commit live traces.
 
-### Deploy the dashboard on a prepared host
+### Prepared host only
 
-The V9 launcher expects the Debian and Docker host layout used by AEGIS. It consumes the existing experiment directory and live probe data under `$HOME/aegis`. It also expects Nextcloud on host loopback port `8080` and the Pi-hole web API on loopback port `8082` for those integrations. It can prompt for the Pi-hole application password and the dashboard password. Vault credentials are optional.
+Read the [CLI operator guide](docs/DEPLOYMENT.md) before launching anything. See also the [V10 deployment notes](dashboard/V10.md). Production data, host credentials, deployment archives, the private Chérie application and the Windows observer logs are excluded. The build alone does not provision a server.
 
-Before running the script, check its host-specific paths and network defaults. Replace the example origin with your own tailnet URL and the example IP with the LAN address where Pi-hole listens.
+## Repository map
 
-```bash
-AEGIS_ORIGIN='https://your-host.example.ts.net:8443' \
-AEGIS_PIHOLE='192.0.2.10' \
-bash start-v9.sh
-```
-
-With HTTPS enabled in your tailnet, forward the dashboard's loopback listener and verify the resulting private URL.
-
-```bash
-sudo tailscale serve --bg --https=8443 http://127.0.0.1:8100
-tailscale serve status
-```
-
-Open that URL from a device on the same tailnet and sign in. The Docker build retrieves npm dependencies and React Bits source. Docker inventory, backup archives and tailnet peers can be refreshed from the prepared host with `bash snapshot-core.sh`.
-
-## Development Roadmap
-
-| Status | Scope |
+| Path | Purpose |
 | --- | --- |
-| **Implemented** | Sovereign V9 UI, authenticated dashboard and live channel, Core history, Shield DNS analytics, Vault file and activity endpoints, Link inventory and experiment replay. |
-| **Validated** | Private V9 login and live data, Vault directory listing, Docker and tailnet inventory, Pi-hole filtering and reboot recovery, isolated Nextcloud restore, two controlled laboratory trials and the reboot observer. |
-| **In development** | Repeated fault trials, independently caused HTTP 500 overlap, reproducible evidence package and clearer attribution metrics. |
-| **Planned** | SmartMail via ESP32 and authenticated MQTT, multi-user access controls, automated inventory collection and off-host backup validation. |
+| dashboard/ | React and Express application, replay engine, lockfile and tests |
+| infrastructure/ | Host-specific examples, unit definitions and recovery tools |
+| scripts/monitoring/ | Host probes |
+| experiments/ | Earlier isolation and controlled fault exercises |
+| docs/ | Engineering evidence, operational limits and Shield specification |
+| history/ | Archived dashboard versions, excluded from current release validation |
 
-## Academic and Professional Context
+## Development roadmap
 
-AEGIS is being developed for **Advanced Topics in Computing** (*Tópicos Avançados de Computação*) in the Informatics degree at the **University of Maia (UMAIA)**, with a specialisation in Cybersecurity. It is also an independent engineering project intended to evolve as a long-term platform and portfolio beyond the course.
-
----
-
-<img src="docs/assets/aegis-logo.svg" width="40" alt="Original AEGIS contour mark">
+The next release gate is an isolated browser rehearsal and a verified post-retention backup cycle. The [eleven-phase plan](ROADMAP.md) separates submission evidence from long-term work. See the [changelog](CHANGELOG.md) for the release history.
 
 **AEGIS Server · Sovereign**
 
 *Own the infrastructure. Keep the evidence.*
-
----
-
-## Infrastructure Evolution
-
-AEGIS now supports real-world application hosting
-alongside its private cloud and infrastructure dashboard.
-
-### Hosted Applications
-
-| Application | Purpose | Status |
-|---|---|---|
-| Rafaelvale.dev | Professional portfolio | Operational |
-| Cherie Studio | Private business management | Operational |
-| Nextcloud | Private cloud | Operational |
-
-The hosting infrastructure combines Docker, Caddy,
-Cloudflare Tunnel and layered security controls.
-
-Private application data and production credentials
-are intentionally excluded from this public repository.
-
-### Next Development Milestone
-
-The immediate priority is automated data protection
-and validated disaster recovery, followed by advanced
-security monitoring and centralized application management.
-
-- [Web Hosting Infrastructure](infrastructure/web-hosting/README.md)
-- [Development Roadmap](ROADMAP.md)
-
----
-
-## V10 — Recovery & Infrastructure Resilience
-
-AEGIS V10 expands the platform beyond infrastructure
-monitoring into automated data protection and recovery.
-
-### Recovery Control Center
-
-- Dedicated RECOVERY dashboard module.
-- Recovery status collection and publication.
-- Backup freshness validation.
-- Archive integrity status.
-- External backup receipt validation.
-- Failed backup detection.
-- Privacy-aware recovery reports.
-
-### Automated Data Protection
-
-| Component | Schedule |
-|---|---|
-| Cherie Studio backup | Daily at 03:00 |
-| Infrastructure backup | Daily at 04:00 |
-| Recovery status publication | Every 15 minutes |
-
-The recovery infrastructure includes Restic repositories,
-systemd automation and backup mechanisms for:
-
-- Application databases
-- Infrastructure configurations
-- Portainer
-- Pi-hole
-- Debian configuration
-
-### Security and Isolation
-
-V10 introduces an experimental dashboard isolation
-implementation maintained separately from the main release.
-
-Production credentials, backup archives, Restic repositories
-and private application data are excluded from this repository.
-
-### Validation
-
-- Recovery unit tests: 4/4 passed.
-- Gitleaks source scan: no leaks detected.
-- Automated backup service results: successful.
-- Dashboard V10: running on Debian 13.
-
-Validation performed on December 16, 2026.
-
-Complete disaster recovery coverage, independent storage
-and periodic restore verification remain development priorities.
