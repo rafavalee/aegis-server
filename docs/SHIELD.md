@@ -1,4 +1,8 @@
-# Shield · First increment
+# Shield
+
+See [V11.5.5 deployment evidence](DEPLOYMENT.md) for the current host. The sections below document successive increments.
+
+## First increment · Historical behaviour
 
 The existing Shield page shows Pi-hole statistics. The new panel evaluates aggregate DNS and Chérie recovery signals while the page is open. It adds no privileged endpoint, external notifications, Docker access or persistent event store.
 

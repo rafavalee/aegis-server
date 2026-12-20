@@ -4,7 +4,7 @@
 
 **Private infrastructure, in view.** A self-hosted dashboard for observing a private server, accessing its services and investigating how failures propagate across them.
 
-**V10 deployed · Shield preview** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
+**V11.5.5 deployed · CLI 1.1.0** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
 
 [Overview](#project-overview) · [Capabilities](#platform-capabilities) · [Showcase](#dashboard-showcase) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Getting started](#getting-started)
 
@@ -25,13 +25,17 @@ The project runs on a repurposed ASUS laptop with an Intel Core i5, 8 GB of RAM 
 | **Network security** | Shield combines Pi-hole DNS statistics, query history and rankings. Local blocks present in the 50 most recent queries also appear in the Core chronology. |
 | **Private cloud** | Vault lists Nextcloud directories via WebDAV and requests recent activity through the Activity API. Files are opened in Nextcloud. Directory browsing has been verified in V9. |
 | **Incident detection and correlation** | Ensaios replays stored laboratory observations using independent detection and dependency-based correlation. It shows incident counts, evidence and recovery observations. |
-| **Access control** | V10 uses a password-protected dashboard, authenticated API and WebSocket, and private HTTPS access through Tailscale Serve. |
+| **Access control** | The dashboard uses a password-protected dashboard, authenticated API and WebSocket, and private HTTPS access through Tailscale Serve. |
 | **Infrastructure automation** | systemd schedules host-side service probes. Docker restart policies and a host-specific Pi-hole startup unit support recovery after reboot. Inventory collection currently runs on demand. |
 | **IoT and SmartMail** | SmartMail is paused. Indoor sensing and MQTT remain proposals. |
 
-## Shield preview
+## Shield and Perimeter
 
-Open **Shield → Estado das proteções** to review DNS filtering and Chérie backup warnings. The candidate prioritises failed backups and integrity issues, distinguishes stale data and suggests a manual check. It uses two existing authenticated endpoints. The deployed dashboard still shows the earlier DNS view.
+Shield tracks DNS filtering, backup results, container configuration changes and Cloudflare tunnel status. A background collector records incidents in SQLite. Operators can acknowledge an incident and add investigation notes.
+
+Perimeter checks each public service separately. The sharing gateway deliberately returns 404 at its root. A successful root check leaves document delivery untested. Cloudflare security events are sampled by zone and can include subdomains.
+
+[Deployment and rollback evidence](docs/DEPLOYMENT.md) · [Shield history](docs/SHIELD.md)
 
 ## Dashboard Showcase
 
@@ -117,7 +121,7 @@ For a recorded trial, run `node analisar-ensaio.mjs /path/to/trial-directory` fr
 
 ### Prepared host only
 
-Read [V10 deployment notes](dashboard/V10.md) before launching anything. Production data, host credentials, deployment archives, the private Chérie application and the Windows observer logs are excluded. The build alone does not provision a server.
+Read the [CLI operator guide](docs/DEPLOYMENT.md) before launching anything. See also the [V10 deployment notes](dashboard/V10.md). Production data, host credentials, deployment archives, the private Chérie application and the Windows observer logs are excluded. The build alone does not provision a server.
 
 ## Repository map
 
@@ -132,7 +136,7 @@ Read [V10 deployment notes](dashboard/V10.md) before launching anything. Product
 
 ## Development roadmap
 
-The next release gate is an isolated browser rehearsal and a verified post-retention backup cycle. The [eleven-phase plan](ROADMAP.md) separates submission evidence from long-term work. See the [changelog](CHANGELOG.md) for the candidate changes.
+The next release gate is an isolated browser rehearsal and a verified post-retention backup cycle. The [eleven-phase plan](ROADMAP.md) separates submission evidence from long-term work. See the [changelog](CHANGELOG.md) for the release history.
 
 **AEGIS Server · Sovereign**
 

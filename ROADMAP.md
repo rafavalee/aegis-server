@@ -1,6 +1,6 @@
 # AEGIS · Development roadmap
 
-**16 December 2026** · V10 deployed · Shield preview in source · [Evidence and limitations](docs/STATUS.md)
+**20 December 2026** · V11.5.5 deployed · [CLI 1.1.0](docs/DEPLOYMENT.md) · [Evidence and limitations](docs/STATUS.md)
 
 The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope.
 
@@ -10,7 +10,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 | --- | --- | --- |
 | P0 | Verify scheduled backups after the changes | Both systemd results, retained snapshot IDs, protected milestones, repository checks and matching PC receipts |
 | P1 | Close the service review | Test Wi-Fi delay on a planned reboot, review elevated export steps and decide whether to retain the six-hour legacy job |
-| P2 | Validate the Shield preview | Run tests and build, then verify both themes, stale sources, DNS pause and recovery warnings on an isolated instance |
+| P2 | Complete Shield browser acceptance | Run tests and build, then verify both themes, stale sources, DNS pause and recovery warnings on an isolated instance |
 | Research | Measure incorrect grouping | Replay the overlapping HTTP 500 trial, label causes from the intervention log and report counted errors |
 | Submission | Freeze evidence | Record revision, reproducible commands, test date, limitations and a private copy of the demo data |
 
@@ -38,9 +38,12 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 ## 04 · Shield · P2
 - [x] Deliver Pi-hole analytics in production.
 - [x] Prepare read-only DNS and recovery findings with regression tests in this candidate.
-- [ ] Validate the [preview](docs/SHIELD.md) before deployment.
-- [ ] Add persistent incident state, deduplication, acknowledgement and resolution history.
-- [ ] Assess read-only Cloudflare logs and opt-in notifications after privacy review.
+- [x] Deploy V11.5.5 and exercise both directions of manual rollback.
+- [x] Validate Docker inventory, shared tunnel mapping, individual HTTP probes and sampled security events on the host.
+- [ ] Verify both themes, stale sources, DNS pause and recovery in isolation. Test automated failure recovery separately.
+- [x] Add persistent incident state, deduplication, acknowledgement and resolution history.
+- [ ] Review privacy before enabling opt-in notifications.
+- [ ] Proposed V11.6 work includes status code breakdowns, availability and latency history, alert correlation and daily summaries.
 
 ## Longer-term programme
 
@@ -52,7 +55,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 | 08 · Pulse | Standalone SmartMail prototype paused | Evaluate an indoor temperature and humidity sensor before authenticated MQTT enrolment |
 | 09 · Private ecosystem | Nextcloud and single-password dashboard | Evaluate Immich, per-user access, recovery and second factors |
 | 10 · Observability | Host history, probes and offline replay | Track coverage gaps and quantify false grouping in repeated trials |
-| 11 · Automation | systemd jobs and manual deployment rollback | Test a controlled release, rollback and opt-in rules with audit history |
+| 11 · Automation | systemd jobs, CLI deployment and manual rollback history | Rehearse interrupted deployment and review opt-in automation |
 
 ## January demonstration
 

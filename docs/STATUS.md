@@ -1,4 +1,10 @@
-# Engineering review · 16 December 2026
+# Engineering review
+
+## 20 December 2026
+
+[Deployment and rollback record](DEPLOYMENT.md) · The host returned to revision `31bd9c9` after two manual switches. The following review describes the earlier baseline.
+
+## Historical baseline · 16 December 2026
 
 **Scope.** The operator supplied terminal results and browser checks from one Debian host and a Windows PC. This review distinguishes deployed behaviour from the candidate in this repository. Evidence is sample-based.
 
