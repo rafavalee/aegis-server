@@ -11,7 +11,7 @@ cat > "$tmp/aegis" <<'CLI'
 """AEGIS deployment CLI. Single host, fixed loopback ports."""
 import argparse,fcntl,http.client,json,os,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
 from pathlib import Path
-V='1.0.0'
+V='1.0.1'
 H=Path.home()
 R=H/'aegis-deployment'
 G=H/'aegis-github'
@@ -99,11 +99,21 @@ def build(base,ref):
             tar.seek(0)
             sp.run(['tar','-x','-C',tmp],stdin=tar,check=True)
         need(not any(x.is_symlink() for x in src.rglob('*')),'Rever ligações simbólicas')
+        # tar inherits 077. Docker COPY assigns root ownership, runtime is UID 1000.
+        # Only the three public top-level runtime files need additional read access.
+        for item in ('package.json','experiment.mjs','analisar-ensaio.mjs'):
+            (src/item).chmod(0o644)
         print('Testes Node',docker('run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges:true','--user','1000:1000','--tmpfs','/tmp:rw,noexec,nosuid,size=32m,mode=1777','--mount',f'type=bind,src={src},dst=/src,readonly','-w','/src',base['Image'],'node','--test','experiment.test.mjs','recovery.test.mjs','shield.test.mjs').split('ℹ tests')[-1])
         sp.run(['/usr/bin/python3','-I','-B','-c',"import sys,unittest;sys.path.insert(0,'.');unittest.main(module='test_edge')"],cwd=src,check=True)
         image='aegis-release:'+sha[:12]+'-'+secrets.token_hex(3)
         docker('build','--quiet','--label','org.opencontainers.image.revision='+sha,'--label',LABEL+'=build','-t',image,'-f',str(src/'Dockerfile.dashboard'),str(src))
-        return docker('image','inspect','--format','{{.Id}}',image)
+        iid=docker('image','inspect','--format','{{.Id}}',image)
+        js='''const fs=require("node:fs");
+for (const name of ["package.json","experiment.mjs","analisar-ensaio.mjs","dashboard/server.mjs"])
+  fs.accessSync("/app/"+name,fs.constants.R_OK);
+import("./analisar-ensaio.mjs").then(()=>console.log("Módulos de arranque legíveis pelo UID 1000"));'''
+        print(docker('run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges:true','--user','1000:1000','--entrypoint','node',iid,'-e',js))
+        return iid
 def create(base,image,path,role):
     preview=role=='preview'
     port=8111 if preview else 8110
@@ -156,9 +166,22 @@ def switch(s,image=None):
         ready(target,8110,at)
         save(dict(active=target,previous=old))
     except BaseException:
+        if target:diagnostic(target)
         recover(tx)
         raise
     print('Versão ativa',get(target)['Name'],env(base,'AEGIS_ORIGIN'))
+def diagnostic(key):
+    try:
+        info=inspect(key)
+        st=info['State']
+        dest=R/('failure-'+uid()+'.log')
+        with dest.open('xb') as f:
+            sp.run(['sudo','-n','docker','--host=unix:///var/run/docker.sock','logs','--tail','80',key],stdout=f,stderr=sp.STDOUT,timeout=10)
+        text=dest.read_text(errors='replace')
+        codes=[x for x in ('EACCES','ENOENT','EADDRINUSE','ERR_MODULE_NOT_FOUND','ERR_INVALID_PACKAGE_CONFIG','ERR_SQLITE_ERROR','EROFS','Shield:','SyntaxError','TypeError') if x in text]
+        print('Diagnóstico',info['Name'],'estado',st['Status'],'exit',st['ExitCode'],'OOM',st['OOMKilled'],'sinais',codes)
+        print('Log privado',dest,'(não partilhar sem rever)')
+    except Exception:print('Não foi possível recolher o diagnóstico.')
 def preview(base,image,keep):
     free(8111)
     path=R/('preview-'+uid())
@@ -170,8 +193,10 @@ def preview(base,image,keep):
         ready(key,8111,at)
         print('Preview validada em 127.0.0.1:8111')
     except BaseException:
+        diagnostic(key)
         stop(key);raise
     if not keep:stop(key)
+    return key
 def managed():
     return docker('ps','-aq','--no-trunc','--filter','label='+LABEL).split()
 def cleanup(s,close=False):
@@ -194,7 +219,7 @@ def cleanup(s,close=False):
 
 def main():
     parser=argparse.ArgumentParser(description='AEGIS • Debian / dashboard')
-    parser.add_argument('action',choices='status doctor deploy rollback backup logs cleanup version preview close recover'.split())
+    parser.add_argument('action',choices='status doctor deploy rollback backup logs cleanup version preview close recover test'.split())
     parser.add_argument('ref',nargs='?',default='HEAD')
     parser.add_argument('--confirm',action='store_true')
     a=parser.parse_args();op=a.action
@@ -232,7 +257,11 @@ def main():
     else:
         ready(c['Id'],8110);free(8111)
         image=build(c,a.ref)
-        preview(c,image,op=='preview')
+        test_key=preview(c,image,op=='preview')
+        if op=='test':
+            docker('rm',test_key)
+            ready(c['Id'],8110)
+            print('Teste concluído. Produção preservada.')
         if op=='preview':print('Para acesso privado opcional, verifica se 8453 está livre com sudo tailscale serve status.')
         if op=='deploy':
             sp.run(['sudo','-v'],check=True)
@@ -248,7 +277,14 @@ CLI
 /usr/bin/python3 -I -B "$tmp/aegis" version
 sudo -v
 if [[ -e "$target" || -L "$target" ]]; then
-  cmp -s "$tmp/aegis" "$target" || { echo "Já existe outra versão em $target. Preservada."; exit 1; }
+  if ! cmp -s "$tmp/aegis" "$target"; then
+    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "690437fbd3017d97806fba48f10d6bb0726ea1b219b42534909566abecf7b979" ]] || { echo "CLI diferente da 1.0.0 original. Preservada."; exit 1; }
+    mkdir -p "$HOME/aegis-deployment"
+    cp -n "$target" "$HOME/aegis-deployment/aegis-1.0.0.bak"
+    staged=$(sudo mktemp /usr/local/bin/.aegis.XXXXXXXX)
+    sudo install -o root -g root -m 755 "$tmp/aegis" "$staged"
+    sudo mv -T "$staged" "$target"
+  fi
 elif command -v aegis >/dev/null; then
   echo "Já existe outro comando aegis. Preservado."; exit 1
 else
@@ -258,8 +294,7 @@ fi
 "$target" backup
 echo 'Instalação verificada. Nenhuma troca de produção foi pedida.'
 if [[ ${1:-} == --test ]]; then
-  "$target" preview
-  "$target" close
+  "$target" test
   "$target" doctor
-  echo "Teste concluído. Produção preservada."
+  "$target" version
 fi
