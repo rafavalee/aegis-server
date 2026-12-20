@@ -148,16 +148,19 @@ app.get('/api/servidor/inventario', (_request, response) => {
   }
 });
 
+let stopping = false;
+let hostTimer;
 let host = null;
 const sample = hostSampler('/aegis-host', process.env.AEGIS_PIHOLE);
 async function refreshHost() {
   try { host = await sample(); }
   catch { host = null; }
+  if (stopping) return;
   if (host && history) {
     try { history.record(host); }
     catch { console.error('Não foi possível gravar a leitura do ASUS.'); }
   }
-  setTimeout(refreshHost, 15000).unref();
+  hostTimer = setTimeout(refreshHost, 15000).unref();
 }
 refreshHost();
 app.get('/api/servidor', (_request, response) => response.json(host));
@@ -170,7 +173,7 @@ function snapshot() {
 }
 server.on('upgrade', (request, socket, head) => {
   const { origin } = request.headers;
-  if (request.url !== '/live' || origin !== auth.origin || !auth.sessionId(request)) {
+  if (stopping || request.url !== '/live' || origin !== auth.origin || !auth.sessionId(request)) {
     socket.destroy();
     return;
   }
@@ -182,7 +185,7 @@ server.on('upgrade', (request, socket, head) => {
 });
 
 let previous;
-setInterval(() => {
+const liveTimer = setInterval(() => {
   if (!sockets.clients.size) return;
   const current = snapshot();
   const changed = current !== previous;
@@ -192,6 +195,31 @@ setInterval(() => {
     if (changed && connection.readyState === WebSocket.OPEN && !connection.bufferedAmount) connection.send(current);
   }
 }, 2000).unref();
+
+function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  clearTimeout(hostTimer);
+  clearInterval(liveTimer);
+  const deadline = setTimeout(() => process.exit(1), 12000);
+  const drain = setTimeout(() => {
+    for (const client of sockets.clients) client.terminate();
+    server.closeAllConnections();
+  }, 4000);
+  server.close(error => {
+    clearTimeout(drain);
+    clearTimeout(deadline);
+    let status = error ? 1 : 0;
+    for (const resource of [shield, history]) {
+      try { resource?.close(); } catch { status = 1; }
+    }
+    process.exit(status);
+  });
+  for (const client of sockets.clients) client.close(1001, 'Server shutdown');
+  sockets.close();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 
 

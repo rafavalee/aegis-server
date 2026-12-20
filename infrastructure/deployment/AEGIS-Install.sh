@@ -11,7 +11,7 @@ cat > "$tmp/aegis" <<'CLI'
 """AEGIS deployment CLI. Single host, fixed loopback ports."""
 import argparse,fcntl,http.client,json,os,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
 from pathlib import Path
-V='1.0.1'
+V='1.1.0'
 H=Path.home()
 R=H/'aegis-deployment'
 G=H/'aegis-github'
@@ -127,8 +127,30 @@ def create(base,image,path,role):
     for k,v in dict(BIND='127.0.0.1',PORT=port,ORIGIN=origin,HOST_HISTORY='/history/host.sqlite',SHIELD_DB='/history/shield.sqlite',REPORT_DIR='/reports',PIHOLE=env(base,'AEGIS_PIHOLE')).items():
         args+=['-e',f'AEGIS_{k}={v}']
     return docker(*args,image)
+def revision(c):
+    return ((c['Config'].get('Labels') or {}).get('org.opencontainers.image.revision') or c.get('Image','?'))[:12]
+def event(action,key):
+    try:
+        c=inspect(key)
+        with (R/'history.jsonl').open('a') as f:
+            print(json.dumps(dict(utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),action=action,container=c['Name'],revision=revision(c))),file=f)
+    except Exception:print('Histórico de operações indisponível.',file=sys.stderr)
+def retain():
+    # Only complete deployment snapshots created by 1.1+. Keep manual backups forever.
+    copies=sorted((p for p in R.glob('auto-*') if p.is_dir() and not p.is_symlink() and (p/'.complete').is_file()),reverse=True)
+    for path in copies[7:]:
+        if time.time()-(path/'.complete').stat().st_mtime<14*86400:continue
+        files=list(path.iterdir())
+        if any(f.is_symlink() or not f.is_file() or f.name not in (*FILES,'.complete') for f in files):continue
+        for f in files:f.unlink()
+        path.rmdir()
+        print('Cópia automática expirada',path.name)
 def stop(key):
-    if inspect(key)['State']['Running']:docker('stop','-t','30',key)
+    if inspect(key)['State']['Running']:
+        docker('stop','-t','30',key)
+    state=inspect(key)['State']
+    print('Paragem',key[:12],'exit',state['ExitCode'],'OOM',state['OOMKilled'])
+    return state['Status']=='exited' and state['ExitCode']==0 and not state['OOMKilled']
 def start(key):
     if not inspect(key)['State']['Running']:
         free(8110);docker('start',key)
@@ -140,6 +162,7 @@ def recover(s):
     start(old)
     need(any(probe(8110) or time.sleep(1) for _ in range(25)),'Verifica a reposição da versão anterior')
     save(dict(active=old,previous=s.get('previous')))
+    event('recuperação',old)
     print('Versão anterior reposta. Verifica aegis doctor.')
 def switch(s,image=None):
     old=s['active'];base=get(old)
@@ -152,9 +175,14 @@ def switch(s,image=None):
     tx=dict(s,pending=True,next=target)
     save(tx)
     try:
-        stop(old)
-        dst=R/('snapshot-'+uid())
+        event('início de rollback' if rollback else 'início de deploy',old)
+        clean=stop(old)
+        if not clean:
+            need(not inspect(old)['State']['OOMKilled'],'OOM ao parar produção')
+            print('Aviso de paragem não limpa. A verificar as bases antes de prosseguir.')
+        dst=R/('auto-'+uid())
         snapshot(hist(base),dst)
+        (dst/'.complete').touch()
         print('Cópia anterior',dst)
         if not rollback:
             live=R/('history-'+uid())
@@ -167,8 +195,10 @@ def switch(s,image=None):
         save(dict(active=target,previous=old))
     except BaseException:
         if target:diagnostic(target)
+        event('transição falhou',old)
         recover(tx)
         raise
+    event('rollback' if rollback else 'deploy',target)
     print('Versão ativa',get(target)['Name'],env(base,'AEGIS_ORIGIN'))
 def diagnostic(key):
     try:
@@ -195,7 +225,17 @@ def preview(base,image,keep):
     except BaseException:
         diagnostic(key)
         stop(key);raise
-    if not keep:stop(key)
+    if not keep:
+        if not stop(key):
+            diagnostic(key)
+            raise RuntimeError('Preview sem encerramento limpo. Produção preservada.')
+        # Read both files again after shutdown, without modifying their contents.
+        for name in FILES:
+            db=sqlite3.connect((path/name).as_uri()+'?mode=ro',uri=True)
+            try:need(db.execute('pragma quick_check').fetchall()==[('ok',)],'SQLite da preview inválido')
+            finally:db.close()
+        event('preview verificada',key)
+        print('Preview encerrada com exit 0 e SQLite íntegro.')
     return key
 def managed():
     return docker('ps','-aq','--no-trunc','--filter','label='+LABEL).split()
@@ -208,6 +248,7 @@ def cleanup(s,close=False):
         if not inspect(k)['State']['Running']:
             docker('rm',k);print('Retirado',c['Name'])
     if close:return
+    retain()
     tags=docker('image','ls','--filter','label='+LABEL+'=build','--format','{{.Repository}}:{{.Tag}}').split()
     ids=docker('ps','-aq','--no-trunc').split()
     used=set(docker('inspect','--format','{{.Image}}',*ids).split())
@@ -219,10 +260,18 @@ def cleanup(s,close=False):
 
 def main():
     parser=argparse.ArgumentParser(description='AEGIS • Debian / dashboard')
-    parser.add_argument('action',choices='status doctor deploy rollback backup logs cleanup version preview close recover test'.split())
+    parser.add_argument('action',choices='status doctor deploy rollback backup logs cleanup version preview close recover test history'.split())
     parser.add_argument('ref',nargs='?',default='HEAD')
     parser.add_argument('--confirm',action='store_true')
     a=parser.parse_args();op=a.action
+    if op=='history':
+        file=R/'history.jsonl'
+        if not file.exists():print('Sem operações registadas desde a instalação da v1.1.')
+        else:
+            for line in file.read_text().splitlines()[-20:]:
+                entry=json.loads(line)
+                print(entry['utc'],entry['action'],entry['revision'],entry['container'])
+        return
     if op=='version':print('AEGIS CLI',V);return
     need(os.getuid()==1000 and os.getgid()==1000 and socket.gethostname().split('.')[0]=='aegis-server','Executar como aegis no servidor original')
     os.umask(0o077);R.mkdir(exist_ok=True)
@@ -239,6 +288,7 @@ def main():
         recover(s);return
     c=get(s['active'])
     if op in ('status','doctor'):
+        print('CLI',V,'| revisão ou imagem',revision(c))
         print('Ativa',c['Name'],c['State']['Status'],env(c,'AEGIS_ORIGIN'))
         print('Reserva',get(s['previous'])['Name'] if s.get('previous') else 'disponível após primeiro deploy')
         if op=='doctor':
@@ -278,9 +328,9 @@ CLI
 sudo -v
 if [[ -e "$target" || -L "$target" ]]; then
   if ! cmp -s "$tmp/aegis" "$target"; then
-    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "690437fbd3017d97806fba48f10d6bb0726ea1b219b42534909566abecf7b979" ]] || { echo "CLI diferente da 1.0.0 original. Preservada."; exit 1; }
+    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "032270a0daca2874d7f6fb5cb180f986fc0dfcf04463a4ce61d72b11e8be062f" ]] || { echo "CLI diferente da 1.0.1 original. Preservada."; exit 1; }
     mkdir -p "$HOME/aegis-deployment"
-    cp -n "$target" "$HOME/aegis-deployment/aegis-1.0.0.bak"
+    cp -n "$target" "$HOME/aegis-deployment/aegis-1.0.1.bak"
     staged=$(sudo mktemp /usr/local/bin/.aegis.XXXXXXXX)
     sudo install -o root -g root -m 755 "$tmp/aegis" "$staged"
     sudo mv -T "$staged" "$target"
