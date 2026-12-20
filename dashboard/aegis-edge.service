@@ -1,0 +1,17 @@
+[Unit]
+Description=AEGIS HTTP probes and Cloudflare analytics
+After=network-online.target
+[Service]
+Type=oneshot
+User=aegis
+Group=aegis
+LoadCredential=analytics:/etc/aegis-edge/analytics
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-shield/edge.py
+StateDirectory=aegis-edge
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+TimeoutStartSec=90

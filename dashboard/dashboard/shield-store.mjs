@@ -1,3 +1,5 @@
+import {evaluateEdge} from './edge.ts';
+import {perimeter} from './perimeter.ts';
 import {inventory} from './containers.ts';
 import {track,amend} from './cases.mjs';
 import {DatabaseSync} from 'node:sqlite';
@@ -37,7 +39,11 @@ export function openShield(file){
         const issues=assess(dnsTime>=ledger.latest.dns?blocking:undefined,measuredAt,
           backup && backup.measured>=ledger.latest.backup?backup:null,now);
         const docker='containers' in input?inventory(input.containers,now,ledger.docker):undefined;
-        const next=track(ledger,observe(ledger,{...input,docker}),now);
+        const cf='cloud' in input?perimeter(input.cloud,now,ledger.latest.cf):undefined;
+        const edge='edgeData' in input?evaluateEdge(input.edgeData,now,ledger.latest.edge):undefined;
+        if(edge)issues.push(...edge.findings);
+        if(cf)issues.push(...cf.findings);
+        const next=track(ledger,observe(ledger,{...input,docker,cf,edge}),now);
         if(docker){
           next.docker=docker.history;
           issues.push(...docker.findings);
@@ -46,14 +52,14 @@ export function openShield(file){
         }
         if(JSON.stringify(next)!==JSON.stringify(ledger)) save.run(JSON.stringify(next));
         ledger=next;
-        view={at:now,issues,rows:ledger.rows,docker:ledger.docker};
+        view={at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
       },
       close:()=>db.close()
     };
   }catch(error){db.close();throw error;}
 }
 
-export function startShield({file,dns,backup,containers,interval=30000,clock=()=>Date.now()/1000}){
+export function startShield({file,dns,backup,containers,cloud,edgeData,interval=30000,clock=()=>Date.now()/1000}){
   const store=openShield(file);
   let timer,closed=false,failed=false;
   async function poll(){
@@ -63,7 +69,11 @@ export function startShield({file,dns,backup,containers,interval=30000,clock=()=
       const value=d.status==='fulfilled'?d.value:null;
       let report=null;
       if(containers){try{report=containers();}catch{}}
-      store.record({...(containers?{containers:report}:{}),now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
+      let perimeterReport=null;
+      if(cloud){try{perimeterReport=cloud();}catch{}}
+      let reportEdge=null;
+      if(edgeData){try{reportEdge=edgeData();}catch{}}
+      store.record({...(edgeData?{edgeData:reportEdge}:{}),...(cloud?{cloud:perimeterReport}:{}),...(containers?{containers:report}:{}),now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
         backup:b.status==='fulfilled'?b.value:null});
       failed=false;
     }catch{

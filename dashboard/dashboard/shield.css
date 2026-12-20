@@ -27,3 +27,12 @@
 .shield-filters label,.shield-case label {display:grid;gap:6px;min-width:0;margin-top:12px}
 .shield-case textarea {width:100%;margin-bottom:10px;box-sizing:border-box}
 @media(min-width:900px){.shield-stats{grid-template-columns:repeat(4,1fr)}}
+
+.edge-board h3 { margin: 2rem 0 .4rem; font-size: 1.35rem }
+.edge-board dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); gap:1rem }
+.edge-board dt { font: .82rem monospace; opacity:.8 }
+.edge-board dd { margin:.4rem 0; font:1.2rem monospace }
+.edge-board svg { display:block; width:100%; color:#81bfa9; margin:.8rem 0 }
+.edge-strip { display:flex; flex-wrap:wrap; gap:.3rem; margin:.6rem 0 }
+.edge-strip span { text-align:center; width:1.35rem; border-bottom:3px solid currentColor; color:#81bfa9 }
+.edge-strip [data-ok=false], .edge-board .edge-warn { color:#df8176 }

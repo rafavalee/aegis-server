@@ -47,6 +47,8 @@ if(process.env.AEGIS_SHIELD_DB){
   try{
     const {startShield}=await import('./shield-store.mjs');
     shield=startShield({file:process.env.AEGIS_SHIELD_DB,dns:piData.filterState,backup:()=>recovery(reportDir),
+      edgeData:()=>JSON.parse(readFileSync('/edge/report.json','utf8')),
+      cloud:()=>JSON.parse(readFileSync('/perimeter/report.json','utf8')),
       containers:()=>JSON.parse(readFileSync('/shield/docker.json','utf8'))});
   }catch{console.error('Shield: armazenamento indisponivel.');}
 }

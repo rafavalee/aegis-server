@@ -192,3 +192,55 @@ test('Docker failure preserves acknowledgement and recovery closes episode',t=>{
 test('privileged container generates urgent finding',()=>{
  assert.equal(inventory({at:now,items:[{...app,privileged:true}]},now).findings[0].level,'urgent');
 });
+
+import {hosts,perimeter} from './dashboard/perimeter.ts';
+const cloud=(status='healthy',at=now)=>({at,local:0,routes:Object.fromEntries(hosts.map(h=>[h,[{ref:'0123456789ab',status}]]))});
+test('shared tunnel down creates one alert',()=>assert.equal(perimeter(cloud('down'),now).findings.length,1));
+test('separate tunnels',()=>{
+ const r=cloud('degraded');r.routes[hosts[2]][0].ref='aaaaaaaaaaaa';
+ assert.equal(perimeter(r,now).findings.length,2);
+});
+test('old report and missing routes are unknown',()=>{
+ const r=cloud();delete r.routes[hosts[1]];
+ for(const v of [r,null,cloud('healthy',now-721)])assert.equal(perimeter(v,now).findings[0].id,'cf.unknown');
+});
+test('cloud failure stays uncertain during missing data',t=>{
+ const db=openShield(dbPath(t)); t.after(()=>db.close());
+ const feed=(time,cloud)=>db.record({...reading,blocking:'enabled',now:time,cloud});
+ feed(now,cloud('down'));feed(now+1,null);assert.equal(db.read().rows[0].state,'uncertain');
+ feed(now+2,cloud('healthy',now+2));assert.equal(db.read().rows[0].state,'resolved');
+});
+test('rejects unexpected status and removes API data',()=>{
+ assert.equal(perimeter(cloud('invalid'),now).report,null);
+ const r=cloud();r.routes[hosts[0]][0].origin='private';
+ assert.ok(!JSON.stringify(perimeter(r,now)).includes('private'));
+});
+
+import {evaluateEdge} from './dashboard/edge.ts';
+function edgeExample(at=now){
+  return {at,end:at-300,probes:[200,404,200].map(expected=>({expected,code:expected,ms:20,series:[expected],failures:0})),
+    traffic:[0,1,2].map(()=>({day:{requests:60,bytes:400,e4:0,e5:0},recent:{requests:50,bytes:300,e4:0,e5:0},spike:false,baseline:50,trend:[]})),
+    waf:[{total:0,actions:{}},{total:0,actions:{}}]};
+}
+test('HTTP accepts gateway 404 and requires two misses',()=>{
+  const r=edgeExample();
+  assert.deepEqual(evaluateEdge(r,now).findings,[]);
+  Object.assign(r.probes[0],{code:502,failures:1});
+  assert.deepEqual(evaluateEdge(r,now).uncertain,['edge.http0']);
+  r.probes[0].failures++;
+  assert.equal(evaluateEdge(r,now).findings[0].level,'urgent');
+  assert.equal(evaluateEdge(r,now+721).report,null);
+});
+test('Analytics outage cannot resolve spikes or 5xx',()=>{
+  const r=edgeExample();
+  r.traffic[2].recent.e5=5;
+  r.traffic[2].spike=true;
+  const step=(prev,x)=>observe(prev,{now:x.at,backup:ok,blocking:'enabled',measuredAt:time,edge:evaluateEdge(x,x.at)});
+  const first=step(initial,r);
+  assert.equal(first.rows.filter(x=>x.source==='edge').length,2);
+  const partial=edgeExample(now+300);
+  partial.traffic[2]={error:'indisponível'};
+  const second=step(first,partial);
+  assert.equal(second.rows.filter(x=>x.state==='uncertain').length,2);
+  assert.equal(step(second,edgeExample(now+600)).rows.filter(x=>x.source==='edge'&&x.state==='resolved').length,3);
+});

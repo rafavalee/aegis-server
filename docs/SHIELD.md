@@ -53,3 +53,41 @@ Run bash dashboard/preview-v114.sh on the reference ASUS (UID/GID 1000). It inst
 
 The first sample establishes a reference. Check changes to the projected fields and membership (last 50 changes by container name). A missing or >180 second old report leaves existing Docker episodes uncertain. A stopped container disappears from the running set; closure means only that the condition is no longer observed. Duration is sampled. Do not treat absence as proof of remediation. The existing limit of 20 closed episodes still applies.
 Rollback after enabling Serve: sudo tailscale serve --https=8449 off, sudo docker stop aegis-dashboard-v11-4-preview, sudo systemctl disable --now aegis-shield-docker.timer. Files and SQLite history remain on disk. V11.3 stays on 8448.
+
+## V11.5 Perimeter · managed Cloudflare routes
+
+Run bash dashboard/setup-perimeter.sh interactively as aegis. Use Account ID and a dedicated account-scoped Cloudflare Tunnel Read token. Rotate with --rotate. The worker runs as aegis via systemd LoadCredential every five minutes. It reads remote ingress configurations, matching exact hostnames only. No raw configs, origin URLs or tokens are written to the report. Aliases are truncated hashes, not tunnel IDs. Local configuration and wildcard-only mappings cannot be verified. No DNS, HTTP availability, traffic analytics or WAF telemetry is inferred. Limit under 50 tunnels. Stale after 12 minutes. One finding per affected tunnel. A removed mapping is not proof of recovery.
+
+Run bash dashboard/preview-v115.sh once after checking the collector. Private Serve 8450 to loopback 8108. The dashboard reads only the report directory. V11.4 remains independent. Rollback: stop aegis-dashboard-v11-5-preview, remove only Serve port 8450, disable --now aegis-perimeter.timer and revoke its dedicated token.
+
+## V11.5.4 · Perimeter
+
+A preview parte da V11.5 e preserva o coletor de túneis. Executar
+`bash preview-v1154.sh` no diretório dashboard. O processo pede os Zone IDs
+do portefólio e da Chérie e um token separado com leitura de Analytics
+limitada às duas zonas. Para substituir os dados usar
+`bash setup-edge.sh --rotate`. O dashboard recebe apenas o diretório de
+relatórios agregados em modo de leitura. As credenciais ficam no servidor.
+
+A cada cinco minutos, o serviço consulta os três endereços por HTTPS sem
+seguir redirecionamentos. Espera 200 no portefólio e na loja e 404 na raiz
+das partilhas. O tempo inclui a ligação e termina nos cabeçalhos. Uma
+resposta esperada não valida o conteúdo da página nem a entrega do PDF.
+Duas falhas consecutivas com intervalo até 12 minutos geram um incidente.
+Uma recolha com mais de 12 minutos deixa de confirmar o estado.
+
+A Cloudflare fornece estimativas por endereço e ações de segurança por zona.
+A janela termina cinco minutos antes do último intervalo completo. Se a API
+recusar a consulta, o painel indica a indisponibilidade e mantém as sondas.
+O SQLite conserva sete dias. O gráfico mostra até 24 horas de janelas móveis
+de 15 minutos. Um pico requer pelo menos 100 pedidos e três vezes a mediana
+de pelo menos quatro janelas anteriores sem sobreposição nas últimas 24 horas.
+Cinco ou mais respostas 5xx em 15 minutos e pelo menos 10% dos pedidos
+também geram um aviso. A ausência de dados não confirma recuperação.
+
+Para voltar à V11.5, usar a porta 8450, retirar a rota com
+`sudo tailscale serve --https=8451 off`, parar a nova preview com
+`sudo docker stop aegis-dashboard-v11-5-4-preview` e suspender a recolha com
+`sudo systemctl disable --now aegis-edge.timer`. Os históricos das previews
+são independentes a partir da cópia inicial. As credenciais permanecem no
+servidor até serem removidas e o token pode ser revogado na Cloudflare.

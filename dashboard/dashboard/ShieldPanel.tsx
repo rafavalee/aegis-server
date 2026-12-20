@@ -1,3 +1,6 @@
+import EdgePanel from './EdgePanel';
+import type {Edge} from './edge';
+import {hosts,type Report} from './perimeter';
 import type {History} from './containers';
 import {useEffect,useRef,useState} from 'react';
 import type {Ledger} from './incidents';
@@ -6,8 +9,8 @@ import './shield.css';
 
 type Entry={kind:string;at:number;text?:string};
 type Row=Ledger['rows'][number]&{uid:string;events:Entry[];actions:Entry[]};
-type Snapshot={docker?:History;at:number;rows:Row[];issues:Finding[]};
-const sources={dns:'Pi-hole',backup:'Chérie',docker:'Docker'};
+type Snapshot={edge?:Edge;cloud?:Report;docker?:History;at:number;rows:Row[];issues:Finding[]};
+const sources={dns:'Pi-hole',backup:'Chérie',docker:'Docker',cf:'Cloudflare',edge:'HTTP'};
 const levels={urgent:'Alta',review:'Revisão',unknown:'Indefinida'};
 const states={active:'Ativo',uncertain:'Por confirmar',resolved:'Encerrado'};
 const labels:Record<string,string>={...states,opened:'Aberto',note:'Nota',ack:'Reconhecido'};
@@ -25,7 +28,7 @@ function exportRows(rows:Row[]){
   link.href=url;link.download='AEGIS-Shield.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 
-export default function ShieldPanel({containers,incidents,open}:{containers:boolean;incidents:boolean;open:()=>void}){
+export default function ShieldPanel({perimeter,containers,incidents,open}:{perimeter:boolean;containers:boolean;incidents:boolean;open:()=>void}){
   const [data,setData]=useState<Snapshot|null>();
   const [failed,setFailed]=useState(false);
   const [filters,setFilters]=useState<Record<string,string>>({});
@@ -65,6 +68,20 @@ export default function ShieldPanel({containers,incidents,open}:{containers:bool
     finally{sequence.current++;setBusy(false);}
   }
   if(!data)return <p role="status">{failed?'Recolha indisponível. A tentar novamente…':'A consultar o servidor…'}</p>;
+  if(perimeter){
+    const r=data.cloud;
+    const refs=new Set(hosts.flatMap(h=>r?.routes[h].map(t=>t.ref)??[]));
+    const exact=r&&hosts.every(h=>r.routes[h].length===1);
+    return <section className="shield-check"><span className="eyebrow">Cloudflare · Rotas geridas</span>
+      <h2>Perimeter</h2>
+      <p role="status">{failed||!r?'Recolha indisponível ou desatualizada.':!exact?'Há rotas por confirmar.':refs.size===1?'Os três endereços partilham o mesmo túnel.':'Túneis distintos nas rotas observadas: '+refs.size}</p>
+      {r&&!failed&&<>
+      {hosts.map(h=><section className="shield-case" key={h}><strong>{h}</strong>
+        {r.routes[h].map(t=><p key={t.ref}>Túnel {t.ref} · {t.status}</p>)}{!r.routes[h].length&&<p>Sem correspondência exata.</p>}</section>)}
+      <small>{time(r.at)} UTC · Túneis locais ignorados: {r.local}. O estado do conector não confirma a resposta HTTP das aplicações.</small></>}
+      <EdgePanel data={failed?undefined:data.edge}/>
+    </section>;
+  }
   if(containers){
     const items=data.docker?.current?.items??[];
     const stale=failed||data.issues.some(f=>f.id==='docker.unknown');
@@ -97,7 +114,7 @@ export default function ShieldPanel({containers,incidents,open}:{containers:bool
   }
   return <section className="shield-check">
     {failed&&<p role="alert" className="notice">Ligação interrompida. Últimos dados guardados, ações suspensas.</p>}
-    <span className="eyebrow">Pi-hole · Chérie · Docker · {time(data.at)} UTC</span>
+    <span className="eyebrow">Pi-hole · Chérie · Docker · Cloudflare · {time(data.at)} UTC</span>
     <h2>{incidents?'Incidentes':'Estado das proteções'}</h2>
     {!incidents?<><p role="status">{failed?'Estado atual desconhecido.':issues.length?
       'Avisos na última recolha: '+issues.length:pending.length?'Há ocorrências por confirmar.':'Sem avisos nas verificações atuais.'}</p>
