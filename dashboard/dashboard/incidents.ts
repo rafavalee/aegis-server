@@ -1,22 +1,25 @@
 import {assess, type Backup, type Finding} from './shield.ts';
 
-type Source = 'dns' | 'backup';
+import type {History} from './containers.ts';
+type Source = 'dns' | 'backup' | 'docker';
 type Episode = Finding & {
   source:Source; first:number; last:number; count:number;
   state:'active'|'uncertain'|'resolved'; resolved?:number; note?:string;
 };
-export type Ledger = { rows:Episode[]; latest:Record<Source,number> };
-export const initial:Ledger={rows:[],latest:{dns:0,backup:0}};
-export type Reading={blocking?:string; measuredAt?:string; backup:Backup|null; now:number};
+export type Ledger = { docker?:History; rows:Episode[]; latest:Record<Source,number> };
+export const initial:Ledger={rows:[],latest:{dns:0,backup:0,docker:0}};
+export type Reading={docker?:{stamp:number;findings:Finding[]};blocking?:string; measuredAt?:string; backup:Backup|null; now:number};
 
 // Keep only rule metadata. Neither snapshots nor raw error text enter the ledger.
 export function observe(previous:Ledger,reading:Reading):Ledger {
   const {blocking,measuredAt,backup,now}=reading;
   const findings=assess(blocking,measuredAt,backup,now);
+  findings.push(...(reading.docker?.findings??[]));
   let rows=previous.rows.slice();
   const latest={...previous.latest};
-  for(const source of ['dns','backup'] as const){
-    const stamp=source==='dns'?Date.parse(measuredAt??'')/1000:backup?.measured;
+  for(const source of ['dns','backup','docker'] as const){
+    if(source==='docker'&&!reading.docker)continue;
+    const stamp=source==='docker'?reading.docker?.stamp:source==='dns'?Date.parse(measuredAt??'')/1000:backup?.measured;
     const current=findings.filter(f=>f.id.startsWith(source+'.'));
     const missing=current.some(f=>f.id===source+'.unknown');
     if(missing || !stamp || stamp<latest[source]){
@@ -31,8 +34,9 @@ export function observe(previous:Ledger,reading:Reading):Ledger {
         count:row.count+Number(stamp>row.last)};
       if(stamp<=row.last || (row.id==='backup.failed' && ids.has('backup.result')))
         return {...row,state:'uncertain' as const};
+      if(source==='docker' && !reading.docker?.stamp)return {...row,state:'uncertain' as const};
       return {...row,state:'resolved' as const,resolved:stamp,
-        note:row.id==='backup.result'?'Resultado da execução recebido.':'Leitura posterior sem este aviso.'};
+        note:source==='docker'?'Condição ausente no inventário de containers ativos.':row.id==='backup.result'?'Resultado da execução recebido.':'Leitura posterior sem este aviso.'};
     });
     for(const f of current){
       if(!rows.some(row=>row.id===f.id && row.state!=='resolved'))

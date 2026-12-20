@@ -161,3 +161,34 @@ test('state changes recorded, recurrence gets new identity',t=>{
   assert.deepEqual(closed.events.map(e=>e.kind),['opened','uncertain','resolved']);
   assert.equal(db.change(id,{kind:'ack',revision:0},now+5),409);
 });
+
+import {inventory} from './dashboard/containers.ts';
+const app={name:'example',socket:false,privileged:false,readonly:true,network:'other',user:'custom',restart:'no'};
+test('container allowlist and normal state',()=>{
+ const r=inventory({at:now,items:[{...app,Env:['PRIVATE']}]},now);
+ assert.equal(r.findings.length,0);assert.ok(!JSON.stringify(r).includes('PRIVATE'));
+});
+test('incomplete or stale input is unknown',()=>{
+ for(const v of [null,{at:now,items:[]},{at:now,items:[app,app]},{at:now-181,items:[app]}])
+   assert.equal(inventory(v,now).findings[0].id,'docker.unknown');
+});
+test('configuration change is recorded only once',()=>{
+ const a=inventory({at:now,items:[app]},now);
+ const b={at:now+1,items:[{...app,readonly:false,network:'host'}]};
+ const c=inventory(b,now+1,a.history);
+ assert.match(c.history.changes[0].detail,/readonly/);
+ assert.equal(inventory(b,now+1,c.history).history.changes.length,1);
+});
+test('Docker failure preserves acknowledgement and recovery closes episode',t=>{
+ const db=openShield(dbPath(t)); t.after(()=>db.close());
+ const feed=(time,items)=>db.record({...reading,blocking:'enabled',now:time,containers:items?{at:time,items}:null});
+ feed(now,[{...app,socket:true}]);
+ const uid=db.read().rows[0].uid;
+ assert.equal(db.change(uid,{kind:'ack',revision:0},now),200);
+ feed(now+1,null);assert.equal(db.read().rows[0].state,'uncertain');
+ feed(now+2,[app]);const r=db.read().rows[0];
+ assert.equal(r.uid,uid);assert.equal(r.state,'resolved');assert.equal(r.actions.length,1);
+});
+test('privileged container generates urgent finding',()=>{
+ assert.equal(inventory({at:now,items:[{...app,privileged:true}]},now).findings[0].level,'urgent');
+});

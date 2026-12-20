@@ -1,3 +1,4 @@
+import type {History} from './containers';
 import {useEffect,useRef,useState} from 'react';
 import type {Ledger} from './incidents';
 import type {Finding} from './shield';
@@ -5,8 +6,8 @@ import './shield.css';
 
 type Entry={kind:string;at:number;text?:string};
 type Row=Ledger['rows'][number]&{uid:string;events:Entry[];actions:Entry[]};
-type Snapshot={at:number;rows:Row[];issues:Finding[]};
-const sources={dns:'Pi-hole',backup:'Chérie'};
+type Snapshot={docker?:History;at:number;rows:Row[];issues:Finding[]};
+const sources={dns:'Pi-hole',backup:'Chérie',docker:'Docker'};
 const levels={urgent:'Alta',review:'Revisão',unknown:'Indefinida'};
 const states={active:'Ativo',uncertain:'Por confirmar',resolved:'Encerrado'};
 const labels:Record<string,string>={...states,opened:'Aberto',note:'Nota',ack:'Reconhecido'};
@@ -24,7 +25,7 @@ function exportRows(rows:Row[]){
   link.href=url;link.download='AEGIS-Shield.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 
-export default function ShieldPanel({incidents,open}:{incidents:boolean;open:()=>void}){
+export default function ShieldPanel({containers,incidents,open}:{containers:boolean;incidents:boolean;open:()=>void}){
   const [data,setData]=useState<Snapshot|null>();
   const [failed,setFailed]=useState(false);
   const [filters,setFilters]=useState<Record<string,string>>({});
@@ -64,6 +65,25 @@ export default function ShieldPanel({incidents,open}:{incidents:boolean;open:()=
     finally{sequence.current++;setBusy(false);}
   }
   if(!data)return <p role="status">{failed?'Recolha indisponível. A tentar novamente…':'A consultar o servidor…'}</p>;
+  if(containers){
+    const items=data.docker?.current?.items??[];
+    const stale=failed||data.issues.some(f=>f.id==='docker.unknown');
+    return <section className="shield-check">
+      <span className="eyebrow">Docker · {data.docker?.current?time(data.docker.current.at)+' UTC':'Sem leitura'}</span>
+      <h2>Containers</h2>
+      {stale&&<p role="alert">Recolha indisponível. Os dados anteriores podem estar desatualizados.</p>}
+      <div className="shield-stats"><span>Em execução<b>{items.length}</b></span>
+        <span>Privilegiados<b>{items.filter(i=>i.privileged).length}</b></span>
+        <span>Socket Docker<b>{items.filter(i=>i.socket).length}</b></span>
+        <span>Rede host<b>{items.filter(i=>i.network==='host').length}</b></span></div>
+      <small>Configuração declarada. O utilizador efetivo pode ser diferente. O modo só de leitura refere-se à raiz.</small>
+      <div className="table-wrap"><table><thead><tr>{['Nome','Privilegiado','Socket','Raiz','Rede','Utilizador','Reinício'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{items.map(i=><tr key={i.name}><td>{i.name}</td><td>{i.privileged?'Sim':'Não'}</td><td>{i.socket?'Sim':'—'}</td><td>{i.readonly?'Leitura':'Escrita'}</td><td>{i.network==='other'?'Outra':i.network}</td><td>{i.user==='default'?'Padrão':i.user==='custom'?'Definido':'root'}</td><td>{i.restart}</td></tr>)}</tbody></table></div>
+      <h3>Alterações observadas</h3>
+      {!data.docker?.changes.length&&<p>Sem alterações desde a primeira recolha.</p>}
+      {data.docker?.changes.map((c,i)=><p key={i} className="shield-line"><time>{time(c.at)}</time> · {c.name} · {c.detail}</p>)}
+    </section>;
+  }
   const {rows,issues}=data;
   const closed=rows.filter(r=>r.state==='resolved');
   const pending=rows.filter(r=>r.state==='uncertain');
@@ -77,7 +97,7 @@ export default function ShieldPanel({incidents,open}:{incidents:boolean;open:()=
   }
   return <section className="shield-check">
     {failed&&<p role="alert" className="notice">Ligação interrompida. Últimos dados guardados, ações suspensas.</p>}
-    <span className="eyebrow">Pi-hole · Chérie · {time(data.at)} UTC</span>
+    <span className="eyebrow">Pi-hole · Chérie · Docker · {time(data.at)} UTC</span>
     <h2>{incidents?'Incidentes':'Estado das proteções'}</h2>
     {!incidents?<><p role="status">{failed?'Estado atual desconhecido.':issues.length?
       'Avisos na última recolha: '+issues.length:pending.length?'Há ocorrências por confirmar.':'Sem avisos nas verificações atuais.'}</p>

@@ -1,3 +1,4 @@
+import {inventory} from './containers.ts';
 import {track,amend} from './cases.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {initial,observe} from './incidents.ts';
@@ -35,17 +36,24 @@ export function openShield(file){
         const dnsTime=Date.parse(measuredAt??'')/1000;
         const issues=assess(dnsTime>=ledger.latest.dns?blocking:undefined,measuredAt,
           backup && backup.measured>=ledger.latest.backup?backup:null,now);
-        const next=track(ledger,observe(ledger,input),now);
+        const docker='containers' in input?inventory(input.containers,now,ledger.docker):undefined;
+        const next=track(ledger,observe(ledger,{...input,docker}),now);
+        if(docker){
+          next.docker=docker.history;
+          issues.push(...docker.findings);
+          const priority={urgent:0,review:1,unknown:2};
+          issues.sort((a,b)=>priority[a.level]-priority[b.level]);
+        }
         if(JSON.stringify(next)!==JSON.stringify(ledger)) save.run(JSON.stringify(next));
         ledger=next;
-        view={at:now,issues,rows:ledger.rows};
+        view={at:now,issues,rows:ledger.rows,docker:ledger.docker};
       },
       close:()=>db.close()
     };
   }catch(error){db.close();throw error;}
 }
 
-export function startShield({file,dns,backup,interval=30000,clock=()=>Date.now()/1000}){
+export function startShield({file,dns,backup,containers,interval=30000,clock=()=>Date.now()/1000}){
   const store=openShield(file);
   let timer,closed=false,failed=false;
   async function poll(){
@@ -53,7 +61,9 @@ export function startShield({file,dns,backup,interval=30000,clock=()=>Date.now()
       const [d,b]=await Promise.allSettled([Promise.resolve().then(dns),Promise.resolve().then(backup)]);
       if(closed)return;
       const value=d.status==='fulfilled'?d.value:null;
-      store.record({now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
+      let report=null;
+      if(containers){try{report=containers();}catch{}}
+      store.record({...(containers?{containers:report}:{}),now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
         backup:b.status==='fulfilled'?b.value:null});
       failed=false;
     }catch{

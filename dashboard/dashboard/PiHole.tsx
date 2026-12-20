@@ -32,9 +32,9 @@ export default function PiHole() {
   return <article className="pi-view">
     <header className="heading"><div><span className="eyebrow">Proteção da rede</span><h1>Shield</h1></div></header>
     <div className="shield-nav" role="group" aria-label="Secções do Shield">
-      {['Overview','Incidentes','DNS'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}
+      {['Overview','Incidentes','DNS','Containers'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}
     </div>
-    {tab==='DNS'?<DNS/>:<ShieldPanel incidents={tab==='Incidentes'} open={()=>setTab('Incidentes')}/>}
+    {tab==='DNS'?<DNS/>:<ShieldPanel containers={tab==='Containers'} incidents={tab==='Incidentes'} open={()=>setTab('Incidentes')}/>}
   </article>;
 }
 
