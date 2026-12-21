@@ -1,3 +1,4 @@
+import SecurityOverview,{type Day,type Check} from './SecurityOverview';
 import AccessPanel,{type Access} from './AccessPanel';
 import EdgePanel from './EdgePanel';
 import type {Edge} from './edge';
@@ -10,11 +11,11 @@ import './shield.css';
 
 type Entry={kind:string;at:number;text?:string};
 type Row=Ledger['rows'][number]&{uid:string;events:Entry[];actions:Entry[]};
-type Snapshot={dockerRefs?:Record<string,string>;access?:Access;notifications?:{state:"ready"|"failed"|"waiting"|"off";at:number;count:number;last:number|null};edge?:Edge;cloud?:Report;docker?:History;at:number;rows:Row[];issues:Finding[]};
+export type Snapshot={days:Day[];checks:Check[];dockerRefs?:Record<string,string>;access?:Access;notifications?:{daily?:boolean;digest?:number|null;state:"ready"|"failed"|"waiting"|"off";at:number;count:number;last:number|null};edge?:Edge;cloud?:Report;docker?:History;at:number;rows:Row[];issues:Finding[]};
 const sources={dns:'Pi-hole',backup:'Chérie',docker:'Docker',cf:'Cloudflare',edge:'HTTP',access:'Access'};
 const levels={urgent:'Alta',review:'Revisão',unknown:'Indefinida'};
 const states={active:'Ativo',uncertain:'Por confirmar',resolved:'Encerrado'};
-const labels:Record<string,string>={...states,opened:'Aberto',note:'Nota',ack:'Reconhecido'};
+const labels:Record<string,string>={confirmed:'Alerta confirmado',falsePositive:'Falso positivo',...states,opened:'Aberto',note:'Nota',ack:'Reconhecido'};
 const time=(t:number)=>new Date(t*1000).toLocaleString('pt-PT',{timeZone:'UTC'});
 const short=(r:Row)=>'INC-'+r.uid.slice(0,8).toUpperCase();
 function duration(s:number){
@@ -53,7 +54,7 @@ export default function ShieldPanel({access,perimeter,containers,incidents,open}
     }
     read();return ()=>{controller.abort();window.clearTimeout(timer);};
   },[]);
-  async function change(r:Row,kind:'note'|'ack'){
+  async function change(r:Row,kind:'note'|'ack'|'confirmed'|'falsePositive'){
     if(busy||failed)return;
     setBusy(true);setMessage('');sequence.current++;
     try{
@@ -64,7 +65,7 @@ export default function ShieldPanel({access,perimeter,containers,incidents,open}
       if(!res.ok){setMessage(res.status===409?'O incidente mudou ou atingiu o limite. Confirma o histórico.':'Não foi possível guardar a alteração.');return;}
       setData(await res.json());
       if(kind==='note')setDraft(d=>({...d,[r.uid]:''}));
-      setMessage(short(r)+' · '+(kind==='note'?'Nota guardada.':'Reconhecimento registado.'));
+      setMessage(short(r)+' · '+(kind==='note'?'Nota guardada.':labels[kind]+'.'));
     }catch{setMessage('Sem confirmação. Verifica o histórico antes de repetir.');}
     finally{sequence.current++;setBusy(false);}
   }
@@ -90,13 +91,12 @@ export default function ShieldPanel({access,perimeter,containers,incidents,open}
       {data.docker?.changes.map((c,i)=><p key={i} className="shield-line"><time>{time(c.at)}</time> · {c.name} · {c.detail} · ref. {data.dockerRefs?.[c.name]}</p>)}
     </section>;
   }
-  const {rows,issues,notifications:n}=data;
-  const channel=!n?'Sem registo':n.state==='off'?'Desligado':failed||data.at-n.at>150||n.at>data.at+10?'Sem leitura recente':
-    {ready:'Ativo',failed:'Erro de envio',waiting:'A aguardar produção compatível'}[n.state];
-  const closed=rows.filter(r=>r.state==='resolved');
-  const pending=rows.filter(r=>r.state==='uncertain');
+  const {rows}=data;
   const visible=rows.filter(r=>(!filters.source||r.source===filters.source)&&
     (!filters.level||r.level===filters.level)&&(!filters.state||r.state===filters.state));
+  const reviews=(r:Row)=>r.actions.filter(a=>['confirmed','falsePositive'].includes(a.kind));
+  const reviewed=rows.filter(r=>r.state==='resolved'&&reviews(r).length);
+  const fp=reviewed.filter(r=>reviews(r).at(-1)?.kind==='falsePositive').length;
   const stream=rows.flatMap(r=>[...r.events,...r.actions].map(e=>({...e,row:r}))).sort((a,b)=>b.at-a.at);
   function filter(key:string,name:string,map:Record<string,string>){
     return <label>{name}<select value={filters[key]??''} onChange={e=>setFilters({...filters,[key]:e.target.value})}>
@@ -105,30 +105,18 @@ export default function ShieldPanel({access,perimeter,containers,incidents,open}
   }
   return <section className="shield-check">
     {failed&&<p role="alert" className="notice">Ligação interrompida. Últimos dados guardados, ações suspensas.</p>}
-    <span className="eyebrow">Pi-hole · Chérie · Docker · Cloudflare · {time(data.at)} UTC</span>
-    <h2>{incidents?'Incidentes':'Estado das proteções'}</h2>
-    {!incidents?<><p role="status">{failed?'Estado atual desconhecido.':issues.length?
-      'Avisos na última recolha: '+issues.length:pending.length?'Há ocorrências por confirmar.':'Sem avisos nas verificações atuais.'}</p>
-    <div className="shield-stats">
-      <span>Ativos<b>{rows.filter(r=>r.state==='active').length}</b></span>
-      <span>Por confirmar<b>{pending.length}</b></span>
-      <span>Encerrados guardados<b>{closed.length}</b></span>
-      <span>Duração média observada<b>{closed.length?duration(closed.reduce((n,r)=>n+r.resolved!-r.first,0)/closed.length):'—'}</b></span>
-    </div>
-    {issues.map(i=><div key={i.id} data-level={i.level}><strong>{levels[i.level]}</strong><span>{i.title}<small>{i.action}</small></span></div>)}
-    <button onClick={open}>Consultar incidentes →</button>
-    <h3>Notificações · Telegram</h3>
-    <p className="shield-line">Produção · {channel}{n&&<> · {n.count} mensagens confirmadas</>}</p>
-    {n&&<small>Verificação {time(n.at)} UTC · {n.last?'Último envio '+time(n.last)+' UTC':'Sem envios automáticos confirmados'}</small>}
+    {incidents&&<h2>Incidentes</h2>}
+    {!incidents?<><SecurityOverview data={data} failed={failed} open={open}/>
     <h3>Atividade recente</h3>
     {!stream.length&&<p>Ainda não há alterações registadas.</p>}
     {stream.slice(0,6).map((e,i)=><p className="shield-line" key={i}><time>{time(e.at)}</time> {short(e.row)} · {labels[e.kind]} · {e.row.title}</p>)}
-    <small>Recolha no servidor · A média considera apenas os incidentes encerrados guardados e inclui períodos sem observações.</small>
+    <small>Recolha no servidor · O histórico diário começa na primeira recolha V11.9.</small>
     </>:<>
     <div className="shield-filters">{filter('source','Origem',sources)}{filter('state','Estado',states)}{filter('level','Prioridade',levels)}
       <button disabled={!visible.length} onClick={()=>exportRows(visible)}>Exportar JSON sem notas</button>
     </div>
     <small>{visible.length} de {rows.length} · Até 20 encerrados · As notas são eliminadas com o incidente. Não introduzas credenciais nem dados pessoais.</small>
+    <p>Revisão dos encerrados · {reviewed.length?fp+' falsos positivos em '+reviewed.length+' classificados ('+Math.round(100*fp/reviewed.length)+'%)':'Ainda sem classificações'}</p>
     <p role="status">{message}</p>
     {!visible.length&&<p>{rows.length?'Nenhum resultado para estes filtros.':'Ainda não há incidentes registados.'}</p>}
     {visible.map(r=>{
@@ -140,6 +128,11 @@ export default function ShieldPanel({access,perimeter,containers,incidents,open}
         <small>{r.count} {r.count===1?'leitura':'leituras'} · Última deteção {time(r.last)} UTC {r.resolved?'· Duração '+duration(r.resolved-r.first):''}</small>
         {[...r.events,...r.actions].sort((a,b)=>a.at-b.at).map((e,i)=><p className="shield-line" key={i}><time>{time(e.at)}</time> {labels[e.kind]} {e.text}</p>)}
         {!ack&&!r.resolved&&<button disabled={busy||failed} onClick={()=>change(r,'ack')}>Reconhecer incidente</button>}
+        {r.state==='resolved'&&<div className="shield-filters">
+          {(['confirmed','falsePositive'] as const).map(k=><button key={k} aria-pressed={reviews(r).at(-1)?.kind===k}
+            disabled={failed||busy||reviews(r).length>=6||reviews(r).at(-1)?.kind===k} onClick={()=>change(r,k)}>{labels[k]}</button>)}
+          <small>Classificação manual · {reviews(r).length}/6 revisões</small>
+        </div>}
         <label>Nota de investigação ({count}/12)<textarea maxLength={500} rows={2} disabled={busy||count>=12}
           value={draft[r.uid]??''} onChange={e=>setDraft({...draft,[r.uid]:e.target.value})}/></label>
         <button disabled={busy||failed||count>=12||!draft[r.uid]?.trim()} onClick={()=>change(r,'note')}>Guardar nota</button>

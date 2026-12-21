@@ -84,3 +84,50 @@ class Diagnostic(unittest.TestCase):
             self.assertTrue(notify.label(rule))
             self.assertNotIn('123456789abc',notify.label(rule))
         self.assertIsNone(notify.label('access.peer.SECRET'))
+
+class Consolidation(unittest.TestCase):
+    def setUp(self):
+        self.db=sqlite3.connect(':memory:')
+        self.addCleanup(self.db.close)
+        self.msg=[]
+        self.t=86400*100
+        self.v=dict(rows=[],changes=[],incomplete=[],summary=dict(day=self.t-86400,opened=1,closed=0,urgent=1,peak=1,slots=287,gaps=1))
+        notify.process(self.db,self.v,self.msg.append,self.t)
+    def test_digest(self):
+        for offset in (28799,28800,28900,86400+28800):
+            notify.digest(self.db,self.v,self.msg.append,self.t+offset)
+        self.assertEqual(len(self.msg),1)
+        self.assertIn('287/288',self.msg[0])
+    def test_digest_retry(self):
+        def fail(_):raise OSError()
+        with self.assertRaises(OSError):notify.digest(self.db,self.v,fail,self.t+30000)
+        notify.digest(self.db,self.v,self.msg.append,self.t+30100)
+        self.assertEqual(len(self.msg),1)
+    def test_invalid_summary(self):
+        self.v['summary']['slots']='PRIVATE'
+        notify.digest(self.db,self.v,self.msg.append,self.t+30000)
+        self.assertFalse(self.msg)
+    def test_watch(self):
+        for i in range(7):
+            notify.health(self.db,dict(incomplete=['dns'] if i<5 else []),self.msg.append,self.t+i*60)
+            if i<3:self.assertFalse(self.msg)
+        self.assertEqual(len(self.msg),2)
+        self.assertIn('retomada',self.msg[-1])
+    def test_watch_gap(self):
+        for i in (0,1,5,6):
+            notify.health(self.db,None,self.msg.append,self.t+i*60)
+        self.assertFalse(self.msg)
+    def test_preview_noise(self):
+        name='aegis-preview-20261221-210825-2dbd44'
+        self.v['changes']=[dict(at=self.t+1,name=name,kind='added')]
+        notify.process(self.db,self.v,self.msg.append,self.t+60)
+        self.v['changes'].append(dict(at=self.t+90,name=name,kind='removed'))
+        notify.process(self.db,self.v,self.msg.append,self.t+300)
+        self.assertEqual(self.msg,[])
+        self.v['changes'].append(dict(at=self.t+85,name=name,kind='changed'))
+        notify.process(self.db,self.v,self.msg.append,self.t+320)
+        self.assertIn('configuração',self.msg[0])
+    def test_long_preview(self):
+        self.v['changes']=[dict(at=self.t+1,name='aegis-preview-20261221-210825-2dbd44',kind='added')]
+        notify.process(self.db,self.v,self.msg.append,self.t+182)
+        self.assertEqual(len(self.msg),1)

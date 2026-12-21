@@ -39,6 +39,63 @@ def load(now):
     if not -5<=now-v['at']<=120:raise ValueError()
     return v
 
+DAILY=Path('/etc/aegis-notify-daily')
+SOURCES={'dns':'Pi-hole','backup':'Recovery','docker':'Docker','cf':'Túneis','http':'HTTP',
+         'traffic':'Tráfego','waf':'Cloudflare','journal':'Diário','tail':'Tailscale',
+         'web':'Acessos','shield':'Shield'}
+
+def health(db,v,send,now):
+    # Do not interpret an older dashboard without check data as recovered.
+    if v is not None and not isinstance(v.get('incomplete'),list):return
+    missing={'shield'} if v is None else set(v['incomplete'])
+    db.execute('CREATE TABLE IF NOT EXISTS watch(k TEXT PRIMARY KEY,started INTEGER,last INTEGER,alert INTEGER)')
+    pending={}
+    with db:
+        for k,name in SOURCES.items():
+            if v is None and k!='shield':continue
+            row=db.execute('SELECT started,last,alert FROM watch WHERE k=?',(k,)).fetchone()
+            if k in missing:
+                first,last,alert=row or (now,now,0)
+                if not alert and (now-last>150 or now<last):first=now
+                db.execute('INSERT OR REPLACE INTO watch VALUES(?,?,?,?)',(k,first,now,alert))
+                if not alert and now-first>=180:pending[k]=1
+            elif row:
+                if row[2]:pending[k]=0
+                else:db.execute('DELETE FROM watch WHERE k=?',(k,))
+    if pending:
+        send('AEGIS · Recolha\n'+'\n'.join(SOURCES[k]+(' · dados em falta ou parciais' if flag else ' · leitura retomada') for k,flag in pending.items()))
+        with db:
+            for k,flag in pending.items():
+                if flag:db.execute('UPDATE watch SET alert=1 WHERE k=?',(k,))
+                else:db.execute('DELETE FROM watch WHERE k=?',(k,))
+            db.execute('UPDATE meta SET n=n+1,last=?',(now,))
+
+def digest(db,v,send,now):
+    day=(now//86400-1)*86400
+    r=v.get('summary')
+    if now%86400<8*3600 or not isinstance(r,dict) or r.get('day')!=day:return
+    if not all(type(r.get(k))==int and 0<=r[k]<=1000000 for k in ('opened','closed','urgent','peak','slots','gaps')):return
+    if not 0<=r['gaps']<=r['slots']<=288 or not r['slots']:return
+    key='daily-'+str(day)
+    if db.execute('SELECT 1 FROM sent WHERE k=?',(key,)).fetchone():return
+    send('AEGIS · '+time.strftime('%d/%m/%Y UTC',time.gmtime(day))+
+         '\nAbertos {opened} · Encerrados {closed}\nUrgentes {urgent} · Pico de ativos {peak}\nIntervalos observados {slots}/288 · Com dados parciais {gaps}'.format(**r))
+    with db:
+        db.execute('INSERT INTO sent VALUES(?,?)',(key,now))
+        db.execute('UPDATE meta SET n=n+1,last=?',(now,))
+
+def postpone(change,changes,now):
+    # Only pair the transient preview lifecycle. Never filter configuration changes.
+    name=change['name']
+    if not re.fullmatch(r'aegis-preview-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}',name):return False
+    if change['kind'] not in ('added','removed'):return False
+    if change['kind']=='added' and now-change['at']<180:return True
+    for other in changes:
+        if other['name']!=name or {change['kind'],other['kind']}!={'added','removed'}:continue
+        start,end=(change,other) if change['kind']=='added' else (other,change)
+        if 0<=end['at']-start['at']<180:return True
+    return False
+
 def process(db,v,send,now):
     db.execute('CREATE TABLE IF NOT EXISTS sent(k TEXT PRIMARY KEY,t INTEGER)')
     db.execute('CREATE TABLE IF NOT EXISTS meta(id INTEGER PRIMARY KEY,started INTEGER,n INTEGER,last INTEGER)')
@@ -65,6 +122,7 @@ def process(db,v,send,now):
     db.commit()
     for c in v['changes']:
         if not max(started,now-3600)<c['at']<=now+5:continue
+        if postpone(c,v['changes'],now):continue
         k=hashlib.sha256(json.dumps([c['at'],c['name'],c['kind']]).encode()).hexdigest()
         if not known(k):
             action={'added':'entrada','removed':'saída','changed':'configuração alterada'}[c['kind']]
@@ -136,13 +194,17 @@ def run():
     with closing(sqlite3.connect(DATA)) as db:
         try:v=load(now)
         except Exception:v=None
-        if v:
-            try:
-                process(db,v,telegram,now)
+        status['daily']=DAILY.is_file()
+        try:
+            process(db,v if v is not None else dict(rows=[],changes=[]),telegram,now)
+            health(db,v,telegram,now)
+            if v:
+                if status['daily']:digest(db,v,telegram,now)
                 status['state']='ready'
-            except Exception as exc:
-                print('Notificações ·',reason(exc))
-                status['state']='failed'
+            status['digest']=db.execute("SELECT max(t) FROM sent WHERE k LIKE 'daily-%'").fetchone()[0]
+        except Exception as exc:
+            print('Notificações ·',reason(exc))
+            status['state']='failed'
         try:status['count'],status['last']=db.execute('SELECT n,last FROM meta').fetchone()
         except sqlite3.Error:pass
     with tempfile.NamedTemporaryFile('w',dir=PUBLIC.parent,delete=False) as f:json.dump(status,f)

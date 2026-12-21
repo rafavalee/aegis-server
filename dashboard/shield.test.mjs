@@ -352,3 +352,73 @@ test('Docker references match Telegram for current and removed names',()=>{
     }
   }finally{s.close();}
 });
+
+import {calendar,monitors} from './dashboard/overview.mjs';
+import {DatabaseSync as CalendarDB} from 'node:sqlite';
+function calendarTest(fn){
+  const db=new CalendarDB(':memory:');
+  try{fn(calendar(db),db);}finally{db.close();}
+}
+test('Calendar · a poll cannot inflate coverage; partial slots counted once',()=>calendarTest(write=>{
+  for(const fine of [true,false,true,false]){
+    const [day]=write(now,[],[],[{ok:fine}],()=>{});
+    assert.equal(day.slots,1);
+  }
+  const [day]=write(now+300,[],[],[{ok:true}],()=>{});
+  assert.equal(day.slots,2);assert.equal(day.gaps,1);
+}));
+test('Calendar · opening, escalation and resolution recorded only on transitions',()=>calendarTest(write=>{
+  const active={uid:'a',state:'active',level:'review'};
+  const urgent={...active,level:'urgent'};
+  const closed={...urgent,state:'resolved'};
+  for(const [a,b] of [[[],[active]],[[active],[urgent]],[[urgent],[urgent]],[[urgent],[closed]]])
+    write(now,a,b,[],()=>{});
+  const [d]=write(now,[closed],[closed],[],()=>{});
+  assert.deepEqual([d.opened,d.urgent,d.closed,d.peak],[1,1,1,1]);
+}));
+test('Calendar · one failed write rolls back the transaction',()=>calendarTest((write,db)=>{
+  assert.throws(()=>write(now,[],[],[],()=>{throw Error('test');}));
+  assert.equal(db.prepare('SELECT count(*) n FROM shield_days').get().n,0);
+}));
+test('Calendar · 30-day retention and no invented days',()=>calendarTest(write=>{
+  for(let i=0;i<32;i++)write(now+i*86400,[],[],[],()=>{});
+  assert.equal(write(now+31*86400,[],[],[],()=>{}).length,30);
+  assert.equal(write(now+33*86400,[],[],[],()=>{}).length,29);
+}));
+test('Calendar · daily summary contains only the previous observed UTC day',()=>{
+  const d={day:Math.floor(now/86400)*86400,opened:2,closed:1,urgent:0,peak:2,slots:9,gaps:0,private:'SECRET'};
+  const v={at:now,days:[d],rows:[],checks:[{key:'dns',ok:false}]};
+  assert.equal(feed(v).summary,null);
+  const out=feed({...v,at:now+86400});
+  assert.equal(out.summary.opened,2);
+  assert.deepEqual(out.incomplete,['dns']);
+  assert.ok(!JSON.stringify(out).includes('SECRET'));
+});
+test('Overview · stale Telegram and partial SSH show as unavailable',()=>{
+  const rows=monitors({now,measuredAt:time},[],null,null,null,{report:{at:now,journal:{partial:true}}},{at:now-151,state:'ready'});
+  for(const key of ['relay','journal','tail','docker'])assert.equal(rows.find(c=>c.key===key).ok,false);
+});
+test('Overview · SQLite restart does not duplicate ongoing incident',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'overview-')),f=join(dir,'db');
+  try{
+    for(let i=0;i<2;i++){
+      const s=openShield(f);
+      try{
+        s.record({now:now+i,blocking:'disabled',measuredAt:time,backup:ok});
+        assert.equal(s.read().days[0].opened,1);
+      }finally{s.close();}
+    }
+  }finally{rmSync(dir,{recursive:true});}
+});
+
+import {amend as review119} from './dashboard/cases.mjs';
+test('Manual verdicts are limited to closed incidents and do not reopen them',()=>{
+ const row={uid:'case',state:'active',actions:[]};
+ const command={kind:'falsePositive',revision:0};
+ assert.equal(review119({rows:[row]},'case',command,now).status,409);
+ row.state='resolved';
+ const {next}=review119({rows:[row]},'case',command,now);
+ assert.equal(next.rows[0].state,'resolved');
+ assert.equal(review119(next,'case',{...command,revision:1},now).status,409);
+ assert.equal(review119(next,'case',{kind:'confirmed',revision:1},now).status,200);
+});

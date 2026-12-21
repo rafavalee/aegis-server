@@ -1,3 +1,4 @@
+import {calendar,monitors} from './overview.mjs';
 import {createHash} from 'node:crypto';
 import {audit,evaluateAccess} from './access.mjs';
 import {publish,delivery} from './notify.mjs';
@@ -24,6 +25,7 @@ export function openShield(file){
     if(!Array.isArray(ledger.rows) || !['dns','backup'].every(k=>Number.isFinite(ledger.latest?.[k])))
       throw Error('Invalid ledger');
     const log=audit(db);
+    const recordDay=calendar(db);
     let view=null;
     return {
       audit:log.add,
@@ -63,11 +65,16 @@ export function openShield(file){
           const priority={urgent:0,review:1,unknown:2};
           issues.sort((a,b)=>priority[a.level]-priority[b.level]);
         }
-        if(JSON.stringify(next)!==JSON.stringify(ledger)) save.run(JSON.stringify(next));
+        const notifications=delivery();
+        const checks=monitors(input,issues,docker,cf,edge,access,notifications);
+        const body=JSON.stringify(next);
+        const days=recordDay(now,ledger.rows,next.rows,checks,()=>{
+          if(body!==JSON.stringify(ledger))save.run(body);
+        });
         ledger=next;
         const names=[...(ledger.docker?.current?.items??[]),...(ledger.docker?.changes??[])].map(x=>x.name);
         const dockerRefs=Object.fromEntries([...new Set(names)].map(name=>[name,createHash('sha256').update(name).digest('hex').slice(0,8)]));
-        view={dockerRefs,access:access?.report,notifications:delivery(),at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
+        view={checks,days,dockerRefs,access:access?.report,notifications,at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
       },
       close:()=>db.close()
     };
