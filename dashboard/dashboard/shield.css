@@ -60,3 +60,17 @@
   .ei-services strong {margin-bottom:4px}
   .ei-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.ax .ax-head,.ax .ax-peer,.ax .ax-meter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ax .ax-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:clamp(20px,4vw,64px);padding-bottom:24px;border-bottom:1px solid var(--rule)}
+.ax h3{margin:22px 0 12px}
+.ax .ax-meter,.ax .ax-peer{margin:14px 0;padding-top:12px;border-top:1px solid var(--rule)}
+.ax .ax-scroll{max-height:270px;overflow:auto;padding-right:6px}
+.ax .ax-meter small,.ax .ax-peer small{flex-basis:100%;margin:0}
+.ax .ax-peer b,.ax .ax-meter b{color:var(--accent);font:14px var(--mono)}
+.ax progress{width:100%;height:8px;accent-color:var(--accent)}
+.ax .ax-event{display:grid;grid-template-columns:minmax(155px,24%) minmax(100px,18%) 1fr;border-top:1px solid var(--rule);padding:13px 0;align-items:center;gap:6px}
+.ax .ax-event time,.ax .ax-event strong{font:13px var(--mono);color:var(--soft)}
+.ax .ax-warn{color:color-mix(in srgb,#de704d 76%,var(--ink))}
+.ax small{margin-bottom:10px}
+@media(max-width:650px){.ax .ax-event{grid-template-columns:1fr auto}.ax .ax-event span{grid-column:1/-1}}

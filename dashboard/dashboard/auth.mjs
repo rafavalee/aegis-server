@@ -20,22 +20,24 @@ function loginPage(message = '') {
   <button type="submit">Abrir dashboard</button>${message ? '<small role="alert">' + message + '</small>' : ''}</form></main></html>`;
 }
 
-export function installAuth(app, form, origin, hashFile) {
+export function installAuth(app, form, origin, hashFile, audit=()=>{}) {
   if (!origin || new URL(origin).origin !== origin || !origin.startsWith('https://')) {
     throw new Error('Configura AEGIS_ORIGIN com o endereço HTTPS do dashboard.');
   }
   const verify = passwordVerifier(readFileSync(hashFile, 'utf8').trim());
   const sessions = new Map();
+  function event(kind){try{audit(kind);}catch{}}
+  function remove(id,kind){if(sessions.delete(id))event(kind);}
   const attempts = [];
   let checking = false;
   function sessionId(request) {
     const value = request.headers.cookie?.match(/(?:^|;\s*)__Host-aegis-session=([a-f0-9]{64})(?=;|$)/)?.[1];
     if (value && (sessions.get(value) ?? 0) > Date.now()) return value;
-    if (value) sessions.delete(value);
+    if (value) remove(value,'expired');
   }
   function prune() {
     const now = Date.now();
-    for (const [id, expiry] of sessions) if (expiry <= now) sessions.delete(id);
+    for (const [id, expiry] of sessions) if (expiry <= now) remove(id,'expired');
     while (attempts.length && attempts[0] <= now - 60000) attempts.shift();
   }
 
@@ -56,25 +58,28 @@ export function installAuth(app, form, origin, hashFile) {
   app.post('/login', sameOrigin, form, async (request, response) => {
     prune();
     if (checking || attempts.length >= 8) {
+      event('limited');
       return response.status(429).set('Retry-After', '60').type('html').send(loginPage('Aguarda um minuto antes de tentar novamente.'));
     }
     attempts.push(Date.now());
     checking = true;
     try {
       if (!(await verify(request.body?.password))) {
+        event('failed');
         return response.status(401).type('html').send(loginPage('Palavra-passe incorreta.'));
       }
-      sessions.delete(sessionId(request));
-      if (sessions.size >= 32) sessions.delete(sessions.keys().next().value);
+      remove(sessionId(request),'replaced');
+      if (sessions.size >= 32) remove(sessions.keys().next().value,'replaced');
       const id = randomBytes(32).toString('hex');
       sessions.set(id, Date.now() + lifetime);
+      event('login');
       return response.set('Set-Cookie', `${cookie}=${id}; ${loginCookie}; Max-Age=${lifetime / 1000}`).redirect(303, '/');
     } finally {
       checking = false;
     }
   });
   app.post('/logout', sameOrigin, (request, response) => {
-    sessions.delete(sessionId(request));
+    remove(sessionId(request),'logout');
     response.set('Set-Cookie', `${cookie}=; ${loginCookie}; Max-Age=0`).redirect(303, '/login');
   });
   app.use((request, response, next) => {
@@ -82,5 +87,5 @@ export function installAuth(app, form, origin, hashFile) {
     if (request.path.startsWith('/api/')) return response.status(401).json({ error: 'Inicia sessão no Aegis.' });
     return response.redirect(303, '/login');
   });
-  return { sessionId, origin };
+  return { sessionId, origin, active(){prune();return sessions.size;} };
 }

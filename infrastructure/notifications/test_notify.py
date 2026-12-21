@@ -79,3 +79,8 @@ class Diagnostic(unittest.TestCase):
         with patch.object(notify,'api',side_effect=TimeoutError()) as api,patch('builtins.print'):
             self.assertEqual(notify.diagnose(True),1)
             self.assertEqual(api.call_count,1)
+    def test_access_rules(self):
+        for rule in ['access.web','access.ssh','access.peer.123456789abc']:
+            self.assertTrue(notify.label(rule))
+            self.assertNotIn('123456789abc',notify.label(rule))
+        self.assertIsNone(notify.label('access.peer.SECRET'))

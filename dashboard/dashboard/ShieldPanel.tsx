@@ -1,3 +1,4 @@
+import AccessPanel,{type Access} from './AccessPanel';
 import EdgePanel from './EdgePanel';
 import type {Edge} from './edge';
 import {type Report} from './perimeter';
@@ -9,8 +10,8 @@ import './shield.css';
 
 type Entry={kind:string;at:number;text?:string};
 type Row=Ledger['rows'][number]&{uid:string;events:Entry[];actions:Entry[]};
-type Snapshot={notifications?:{state:"ready"|"failed"|"waiting"|"off";at:number;count:number;last:number|null};edge?:Edge;cloud?:Report;docker?:History;at:number;rows:Row[];issues:Finding[]};
-const sources={dns:'Pi-hole',backup:'Chérie',docker:'Docker',cf:'Cloudflare',edge:'HTTP'};
+type Snapshot={access?:Access;notifications?:{state:"ready"|"failed"|"waiting"|"off";at:number;count:number;last:number|null};edge?:Edge;cloud?:Report;docker?:History;at:number;rows:Row[];issues:Finding[]};
+const sources={dns:'Pi-hole',backup:'Chérie',docker:'Docker',cf:'Cloudflare',edge:'HTTP',access:'Access'};
 const levels={urgent:'Alta',review:'Revisão',unknown:'Indefinida'};
 const states={active:'Ativo',uncertain:'Por confirmar',resolved:'Encerrado'};
 const labels:Record<string,string>={...states,opened:'Aberto',note:'Nota',ack:'Reconhecido'};
@@ -28,7 +29,7 @@ function exportRows(rows:Row[]){
   link.href=url;link.download='AEGIS-Shield.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 
-export default function ShieldPanel({perimeter,containers,incidents,open}:{perimeter:boolean;containers:boolean;incidents:boolean;open:()=>void}){
+export default function ShieldPanel({access,perimeter,containers,incidents,open}:{access:boolean;perimeter:boolean;containers:boolean;incidents:boolean;open:()=>void}){
   const [data,setData]=useState<Snapshot|null>();
   const [failed,setFailed]=useState(false);
   const [filters,setFilters]=useState<Record<string,string>>({});
@@ -68,6 +69,7 @@ export default function ShieldPanel({perimeter,containers,incidents,open}:{perim
     finally{sequence.current++;setBusy(false);}
   }
   if(!data)return <p role="status">{failed?'Recolha indisponível. A tentar novamente…':'A consultar o servidor…'}</p>;
+  if(access)return <AccessPanel data={failed?undefined:data.access} now={data.at} open={open}/>;
   if(perimeter)return <EdgePanel data={failed?undefined:data.edge} cloud={failed?undefined:data.cloud} open={open}/>;
   if(containers){
     const items=data.docker?.current?.items??[];

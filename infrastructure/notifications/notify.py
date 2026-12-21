@@ -11,7 +11,8 @@ ROOT=Path('/home/aegis/aegis-deployment')
 PUBLIC=Path('/var/lib/aegis-edge/public/notifications.json')
 DATA=Path('/var/lib/aegis-notify/outbox.sqlite')
 HOSTS=('rafaelvale.dev','share.rafaelvale.dev','cheriejewelrystore.com')
-RULES={'dns.disabled':'Pi-hole · filtragem desativada',
+RULES={'access.web':'Dashboard · falhas repetidas','access.ssh':'SSH · falhas repetidas',
+ 'dns.disabled':'Pi-hole · filtragem desativada',
  'backup.hash':'Chérie · integridade por confirmar','backup.failed':'Chérie · backup falhou',
  'backup.result':'Chérie · resultado desconhecido','backup.age':'Chérie · backup antigo',
  'backup.timer':'Chérie · agendamento inativo','backup.coverage':'Chérie · cobertura incompleta'}
@@ -20,6 +21,7 @@ for i,h in enumerate(HOSTS):
         RULES['edge.'+k+str(i)]=h+' · '+title
 
 def label(rule):
+    if re.fullmatch(r'access[.]peer[.][a-f0-9]{12}',rule):return 'Tailscale · novo dispositivo visível'
     if rule.startswith('cf.tunnel.'):return 'Cloudflare · túnel degradado ou indisponível'
     if rule.startswith('docker.socket.'):return 'Docker · socket montado'
     if rule.startswith('docker.privileged.'):return 'Docker · modo privilegiado'

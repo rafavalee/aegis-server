@@ -265,3 +265,72 @@ test('Notification feed excludes investigation notes, rule titles and Docker det
   assert.equal(JSON.stringify(v).includes('PRIVATE'),false);
   assert.equal(v.changes[0].kind,'changed');
 });
+
+import {evaluateAccess} from './dashboard/access.mjs';
+import {installAuth} from './dashboard/auth.mjs';
+import {passwordHash} from './dashboard/password.mjs';
+import {writeFileSync} from 'node:fs';
+const accessSample=(at=now,n=5)=>({at,journal:{recent:n,events:[[at,'sshFail','SECRET']],partial:false,
+  totals:{sshOK:0,sshFail:n,sudoOpen:0,sudoFail:0}},tail:{peers:[],changes:[]}});
+test('Access · independent thresholds and redaction',()=>{
+  const a=evaluateAccess(accessSample(),{recent:4},now);
+  assert.deepEqual(a.findings.map(x=>x.id),['access.ssh']);
+  assert.ok(!JSON.stringify(a).includes('SECRET'));
+  assert.equal(evaluateAccess(accessSample(now,0),{recent:5},now).findings[0].id,'access.web');
+});
+test('Access · missing or older readings cannot close SSH incident',()=>{
+  const s=openShield(':memory:');
+  const read=(offset,accessData)=>{
+    s.record({now:now+offset,accessData,active:0,blocking:'enabled',measuredAt:time,backup:ok});
+    return s.read().rows.find(x=>x.id==='access.ssh');
+  };
+  try{
+    const uid=read(0,accessSample()).uid;
+    assert.equal(read(1,null).state,'uncertain');
+    assert.equal(read(2,accessSample(now-10,0)).state,'uncertain');
+    assert.equal(read(3,accessSample(now+3,0)).state,'resolved');
+    assert.equal(read(4,accessSample(now+4,0)).uid,uid);
+  }finally{s.close();}
+});
+test('Access · peer alerts expire after one hour with valid report',()=>{
+  const r=accessSample(now,0);
+  r.tail.changes.push({ref:'123456789abc',at:now,extra:'SECRET'});
+  const v=evaluateAccess(r,{recent:0},now);
+  assert.equal(v.findings[0].id,'access.peer.123456789abc');
+  assert.ok(!JSON.stringify(v).includes('SECRET'));
+  r.at+=3600;
+  assert.equal(evaluateAccess(r,{recent:0},now+3600).findings.length,0);
+});
+test('Access · persisted dashboard failures and limited events',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ax-')),file=join(dir,'test.sqlite');
+  let s=openShield(file);
+  try{
+    for(let i=0;i<5;i++){s.audit('failed',now-i);s.audit('limited',now);}
+    s.audit('SECRET',now);
+    s.close();s=openShield(file);
+    s.record({now,accessData:null,active:1,backup:ok,blocking:'enabled',measuredAt:time});
+    assert.equal(s.read().access.web.events.length,6);
+    assert.ok(s.read().rows.some(r=>r.id==='access.web'));
+    s.record({now:now+601,accessData:null,active:1,backup:ok,blocking:'enabled',measuredAt:time});
+    assert.equal(s.read().rows.find(r=>r.id==='access.web').state,'resolved');
+  }finally{s.close();rmSync(dir,{recursive:true});}
+});
+test('Access · real password verifier, successful login, rejection and logout',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'auth-')),file=join(dir,'test.hash');
+  try{
+    const pw='temporary test passphrase';
+    writeFileSync(file,await passwordHash(pw));
+    const handlers={},events=[];
+    const auth=installAuth({get(){},use(){},post(path,...args){handlers[path]=args.at(-1);}},
+      null,'https://example.test',file,x=>events.push(x));
+    let cookie;
+    const res={status(n){this.code=n;return this;},type(){return this;},send(){},set(k,v){cookie=v;return this;},redirect(){}};
+    await handlers['/login']({body:{password:'invalid'},headers:{}},res);
+    assert.equal(res.code,401);
+    await handlers['/login']({body:{password:pw},headers:{}},res);
+    assert.equal(auth.active(),1);
+    handlers['/logout']({headers:{cookie}},res);
+    assert.equal(auth.active(),0);
+    assert.deepEqual(events,['failed','login','logout']);
+  }finally{rmSync(dir,{recursive:true});}
+});
