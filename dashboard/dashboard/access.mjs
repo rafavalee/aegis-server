@@ -35,13 +35,14 @@ function journal(j,at){
     totals[k]=j.totals[k];
   }
   if(j.events.some(e=>!Array.isArray(e)||!nat(e[0])||e[0]>at||!['sshOK','sshFail','sshEnd','sudoOpen','sudoEnd','sudoFail'].includes(e[1])))return;
-  return {totals,partial:j.partial,recent:j.recent,events:j.events.map(([t,k])=>[t,k])};
+  return {totals,unverified:nat(j.unverified)?j.unverified:null,partial:j.partial,recent:j.recent,events:j.events.map(([t,k])=>[t,k])};
 }
 function tail(t,at){
   if(!Array.isArray(t?.peers)||!Array.isArray(t.changes)||t.peers.length>512||t.changes.length>100)return;
   if(t.peers.some(p=>!ref(p?.ref)||typeof p.online!=='boolean'||!nat(p.first)||p.first>at)||
     t.changes.some(c=>!ref(c?.ref)||!nat(c.at)||c.at>at))return;
-  return {peers:t.peers.map(({ref,online,first})=>({ref,online,first})),changes:t.changes.map(({ref,at})=>({ref,at}))};
+  return {peers:t.peers.map(({ref,online,first,host})=>({ref,online,first,
+    host:typeof host==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$/.test(host)?host:null})),changes:t.changes.map(({ref,at})=>({ref,at}))};
 }
 export function evaluateAccess(raw,web,now,previous=0){
   const at=nat(raw?.at)&&raw.at>=previous&&raw.at<=now+5&&now-raw.at<=180?raw.at:0;

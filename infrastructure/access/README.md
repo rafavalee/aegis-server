@@ -18,7 +18,10 @@ continuar a usar o emissor novo. A paragem da recolha não apaga o histórico.
 - A cada minuto uma unidade como aegis recebe o grupo suplementar systemd-journal
   só durante o serviço. Este grupo pode ler todo o diário do sistema. O coletor
   consulta os últimos 5000 registos em 24 h com _COMM de SSH ou sudo, filtra
-  _UID=0 e reconhece padrões OpenSSH e PAM. Só envia contagens e os últimos 100
+  _UID=0 para SSH e reconhece padrões OpenSSH e PAM. Para sudo aceita o
+  UID do invocador e valida o executável quando presente. Sem executável,
+  aceita apenas root ou transporte syslog, indicando as aberturas sem
+  confirmação no painel. Estas observações não provam a identidade do autor. Só envia contagens e os últimos 100
   eventos classificados para /var/lib/aegis-edge/public/access.json. Logs
   ausentes, rodados, traduções e outros formatos reduzem a cobertura.
   Uma autorização de chave SSH recusada pode contar como falha mesmo que a
@@ -38,3 +41,11 @@ continuar a usar o emissor novo. A paragem da recolha não apaga o histórico.
   A central V11.7.1 envia os incidentes observados em produção e os respetivos
   encerramentos. Não envia notas, endereços, comandos, nomes ou IDs de sessões.
   O funcionamento depende do servidor e dos ciclos de observação.
+
+
+V11.8.1 mostra o nome simples declarado pelo par no painel autenticado e
+no relatório local de acesso. Não o grava no histórico de pares nem o
+envia para Telegram. Os quatro caracteres finais ajudam a distinguir
+nomes repetidos. A referência completa continua disponível. No inventário
+Docker, a referência curta é calculada a partir do nome, tal como no
+Telegram. Não é um identificador único de uma instância.

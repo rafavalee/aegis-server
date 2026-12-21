@@ -4,10 +4,10 @@ const labels={sshOK:'Autenticação aceite',sshEnd:'Sessão encerrada',sshFail:'
   login:'Sessão iniciada',logout:'Saída',expired:'Expiração observada',replaced:'Sessão substituída',
   restart:'Arranque do Shield',failed:'Palavra-passe incorreta',limited:'Limite de tentativas atingido'};
 type Kind=keyof typeof labels;
-type Peer={ref:string;first:number;online:boolean};
+type Peer={ref:string;host?:string|null;first:number;online:boolean};
 export type Access={at:number;
   web?:{logins:number;failed:number;recent:number;active:number;partial:boolean;events:{at:number;kind:Kind}[]};
-  journal?:{recent:number;partial:boolean;totals:{sshOK:number;sshFail:number;sudoOpen:number;sudoFail:number};events:[number,Kind][]};
+  journal?:{unverified?:number|null;recent:number;partial:boolean;totals:{sshOK:number;sshFail:number;sudoOpen:number;sudoFail:number};events:[number,Kind][]};
   tail?:{peers:Peer[];changes:{at:number;ref:string}[]}};
 const time=(s:number)=>new Date(s*1000).toLocaleString('pt-PT',{timeZone:'UTC'});
 const source=(k:Kind)=>k.startsWith('ssh')?'SSH':k.startsWith('sudo')?'sudo':'Dashboard';
@@ -29,6 +29,7 @@ export default function AccessPanel({data,now,open}:{data?:Access;now:number;ope
       <span>Sessões sudo · 24 h<b>{j?.totals.sudoOpen??'—'}</b></span>
     </div>
     {(!j||!w||!t)&&<p role="status">Sem leitura recente · {[[j,'Diário'],[w,'Dashboard'],[t,'Tailscale']].filter(a=>!a[0]).map(a=>String(a[1])).join(' · ')}</p>}
+    {!!j?.unverified&&<small>sudo · {j.unverified} sessões incluídas sem identificação do executável no diário.</small>}
     <div className="ax-grid"><div>
       <h3>Falhas de autenticação</h3>
       <small>Aviso a partir de 5 falhas em 10 minutos por serviço.</small>
@@ -41,7 +42,8 @@ export default function AccessPanel({data,now,open}:{data?:Access;now:number;ope
       <h3>Tailscale</h3>
       {t&&<><small>{t.peers.filter(p=>p.online).length} online · {t.peers.length} pares visíveis · {t.changes.length} novos em 24 h</small>
         <div className="ax-scroll">{t.peers.map(p=><div key={p.ref} className="ax-peer">
-          <code>{p.ref}</code><b>{p.online?'Online':'Offline'}</b>
+          <div><strong>{p.host||'Dispositivo'} · {p.ref.slice(-4).toUpperCase()}</strong>
+          <small><code>{p.ref}</code></small></div><b>{p.online?'Online':'Offline'}</b>
           <small>Primeira observação · {time(p.first)} UTC</small></div>)}</div>
         {t.changes.length>0&&<details><summary>Novos dispositivos</summary>{t.changes.map(c=><small key={c.ref}>{c.ref} · {time(c.at)} UTC</small>)}</details>}
         <small>Um novo par visível pode já pertencer à rede. A lista exclui o servidor.</small></>}

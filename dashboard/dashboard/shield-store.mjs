@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {audit,evaluateAccess} from './access.mjs';
 import {publish,delivery} from './notify.mjs';
 import {evaluateEdge} from './edge.ts';
@@ -64,7 +65,9 @@ export function openShield(file){
         }
         if(JSON.stringify(next)!==JSON.stringify(ledger)) save.run(JSON.stringify(next));
         ledger=next;
-        view={access:access?.report,notifications:delivery(),at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
+        const names=[...(ledger.docker?.current?.items??[]),...(ledger.docker?.changes??[])].map(x=>x.name);
+        const dockerRefs=Object.fromEntries([...new Set(names)].map(name=>[name,createHash('sha256').update(name).digest('hex').slice(0,8)]));
+        view={dockerRefs,access:access?.report,notifications:delivery(),at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
       },
       close:()=>db.close()
     };

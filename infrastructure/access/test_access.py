@@ -27,3 +27,16 @@ class Access(unittest.TestCase):
     def test_invalid(self):
         for d in [dict(BackendState='Stopped',Peer={}),dict(BackendState='Running',Peer={'x':{}})]:
             with self.assertRaises(ValueError):devices(d,1,None)
+    def test_sudo_real_uid(self):
+        d=dict(_COMM='sudo',_UID='1000',_EXE='/usr/bin/sudo',MESSAGE='pam_unix(sudo:session): session opened for user root')
+        self.assertEqual(classify(d),'sudoOpen')
+        self.assertIsNone(classify(dict(d,_EXE='/tmp/sudo')))
+        del d['_EXE']
+        self.assertEqual(classify(dict(d,_TRANSPORT='syslog')),'sudoOpen')
+        self.assertIsNone(classify(d))
+    def test_duplicate_names(self):
+        d=dict(BackendState='Running',Peer={i:dict(ID=i,Online=False,HostName='Rafael') for i in ['a','b']})
+        v,state=devices(d,100,None)
+        self.assertEqual([x['host'] for x in v['peers']],['Rafael','Rafael'])
+        self.assertNotEqual(v['peers'][0]['ref'],v['peers'][1]['ref'])
+        self.assertNotIn('Rafael',json.dumps(state))

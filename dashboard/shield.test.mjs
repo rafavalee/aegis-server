@@ -334,3 +334,21 @@ test('Access · real password verifier, successful login, rejection and logout',
     assert.deepEqual(events,['failed','login','logout']);
   }finally{rmSync(dir,{recursive:true});}
 });
+
+test('Access accepts simple peer names, omits names in Telegram',()=>{
+  const r=accessSample(now,0);
+  r.tail.peers=['Rafael','private.example'].map((host,i)=>({first:now,online:true,ref:'123456789ab'+i,host}));
+  const report=evaluateAccess(r,{recent:0},now).report;
+  assert.equal(report.tail.peers[0].host,'Rafael');
+  assert.equal(report.tail.peers[1].host,null);
+  assert.ok(!JSON.stringify(feed({rows:[],access:report,at:now})).includes('Rafael'));
+});
+test('Docker references match Telegram for current and removed names',()=>{
+  const s=openShield(':memory:');
+  try{
+    for(const [i,name] of ['app','new-app'].entries()){
+      s.record({now:now+i,containers:{at:now+i,items:[{...app,name}]},blocking:'enabled',measuredAt:time,backup:ok});
+      assert.equal(s.read().dockerRefs.app,'a172cedc');
+    }
+  }finally{s.close();}
+});
