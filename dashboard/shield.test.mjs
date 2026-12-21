@@ -244,3 +244,181 @@ test('Analytics outage cannot resolve spikes or 5xx',()=>{
   assert.equal(second.rows.filter(x=>x.state==='uncertain').length,2);
   assert.equal(step(second,edgeExample(now+600)).rows.filter(x=>x.source==='edge'&&x.state==='resolved').length,3);
 });
+
+import {commonCause} from './dashboard/edge.ts';
+test('Shared connector requires simultaneous failures and fresh matching routes',()=>{
+  const r=edgeExample();
+  const cloud={at:now,routes:Object.fromEntries(['rafaelvale.dev','share.rafaelvale.dev','cheriejewelrystore.com'].map(h=>[h,[{ref:'0123456789ab',status:'down'}]]))};
+  r.probes[0].failures=2;
+  assert.equal(commonCause(r,cloud),'');
+  r.probes[1].failures=2;
+  assert.match(commonCause(r,cloud),/Possível/);
+  assert.doesNotMatch(commonCause(r,{...cloud,at:now-600}),/Possível/);
+  cloud.routes['rafaelvale.dev'][0].ref='111111111111';
+  assert.doesNotMatch(commonCause(r,cloud),/Possível/);
+});
+
+import {feed} from './dashboard/notify.mjs';
+test('Notification feed excludes investigation notes, rule titles and Docker details',()=>{
+  const v=feed({at:1,rows:[{uid:'abc',actions:[{text:'PRIVATE'}],title:'PRIVATE',note:'PRIVATE'}],
+    docker:{changes:[{at:1,name:'app',detail:'PRIVATE'}]}});
+  assert.equal(JSON.stringify(v).includes('PRIVATE'),false);
+  assert.equal(v.changes[0].kind,'changed');
+});
+
+import {evaluateAccess} from './dashboard/access.mjs';
+import {installAuth} from './dashboard/auth.mjs';
+import {passwordHash} from './dashboard/password.mjs';
+import {writeFileSync} from 'node:fs';
+const accessSample=(at=now,n=5)=>({at,journal:{recent:n,events:[[at,'sshFail','SECRET']],partial:false,
+  totals:{sshOK:0,sshFail:n,sudoOpen:0,sudoFail:0}},tail:{peers:[],changes:[]}});
+test('Access · independent thresholds and redaction',()=>{
+  const a=evaluateAccess(accessSample(),{recent:4},now);
+  assert.deepEqual(a.findings.map(x=>x.id),['access.ssh']);
+  assert.ok(!JSON.stringify(a).includes('SECRET'));
+  assert.equal(evaluateAccess(accessSample(now,0),{recent:5},now).findings[0].id,'access.web');
+});
+test('Access · missing or older readings cannot close SSH incident',()=>{
+  const s=openShield(':memory:');
+  const read=(offset,accessData)=>{
+    s.record({now:now+offset,accessData,active:0,blocking:'enabled',measuredAt:time,backup:ok});
+    return s.read().rows.find(x=>x.id==='access.ssh');
+  };
+  try{
+    const uid=read(0,accessSample()).uid;
+    assert.equal(read(1,null).state,'uncertain');
+    assert.equal(read(2,accessSample(now-10,0)).state,'uncertain');
+    assert.equal(read(3,accessSample(now+3,0)).state,'resolved');
+    assert.equal(read(4,accessSample(now+4,0)).uid,uid);
+  }finally{s.close();}
+});
+test('Access · peer alerts expire after one hour with valid report',()=>{
+  const r=accessSample(now,0);
+  r.tail.changes.push({ref:'123456789abc',at:now,extra:'SECRET'});
+  const v=evaluateAccess(r,{recent:0},now);
+  assert.equal(v.findings[0].id,'access.peer.123456789abc');
+  assert.ok(!JSON.stringify(v).includes('SECRET'));
+  r.at+=3600;
+  assert.equal(evaluateAccess(r,{recent:0},now+3600).findings.length,0);
+});
+test('Access · persisted dashboard failures and limited events',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ax-')),file=join(dir,'test.sqlite');
+  let s=openShield(file);
+  try{
+    for(let i=0;i<5;i++){s.audit('failed',now-i);s.audit('limited',now);}
+    s.audit('SECRET',now);
+    s.close();s=openShield(file);
+    s.record({now,accessData:null,active:1,backup:ok,blocking:'enabled',measuredAt:time});
+    assert.equal(s.read().access.web.events.length,6);
+    assert.ok(s.read().rows.some(r=>r.id==='access.web'));
+    s.record({now:now+601,accessData:null,active:1,backup:ok,blocking:'enabled',measuredAt:time});
+    assert.equal(s.read().rows.find(r=>r.id==='access.web').state,'resolved');
+  }finally{s.close();rmSync(dir,{recursive:true});}
+});
+test('Access · real password verifier, successful login, rejection and logout',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'auth-')),file=join(dir,'test.hash');
+  try{
+    const pw='temporary test passphrase';
+    writeFileSync(file,await passwordHash(pw));
+    const handlers={},events=[];
+    const auth=installAuth({get(){},use(){},post(path,...args){handlers[path]=args.at(-1);}},
+      null,'https://example.test',file,x=>events.push(x));
+    let cookie;
+    const res={status(n){this.code=n;return this;},type(){return this;},send(){},set(k,v){cookie=v;return this;},redirect(){}};
+    await handlers['/login']({body:{password:'invalid'},headers:{}},res);
+    assert.equal(res.code,401);
+    await handlers['/login']({body:{password:pw},headers:{}},res);
+    assert.equal(auth.active(),1);
+    handlers['/logout']({headers:{cookie}},res);
+    assert.equal(auth.active(),0);
+    assert.deepEqual(events,['failed','login','logout']);
+  }finally{rmSync(dir,{recursive:true});}
+});
+
+test('Access accepts simple peer names, omits names in Telegram',()=>{
+  const r=accessSample(now,0);
+  r.tail.peers=['Rafael','private.example'].map((host,i)=>({first:now,online:true,ref:'123456789ab'+i,host}));
+  const report=evaluateAccess(r,{recent:0},now).report;
+  assert.equal(report.tail.peers[0].host,'Rafael');
+  assert.equal(report.tail.peers[1].host,null);
+  assert.ok(!JSON.stringify(feed({rows:[],access:report,at:now})).includes('Rafael'));
+});
+test('Docker references match Telegram for current and removed names',()=>{
+  const s=openShield(':memory:');
+  try{
+    for(const [i,name] of ['app','new-app'].entries()){
+      s.record({now:now+i,containers:{at:now+i,items:[{...app,name}]},blocking:'enabled',measuredAt:time,backup:ok});
+      assert.equal(s.read().dockerRefs.app,'a172cedc');
+    }
+  }finally{s.close();}
+});
+
+import {calendar,monitors} from './dashboard/overview.mjs';
+import {DatabaseSync as CalendarDB} from 'node:sqlite';
+function calendarTest(fn){
+  const db=new CalendarDB(':memory:');
+  try{fn(calendar(db),db);}finally{db.close();}
+}
+test('Calendar · a poll cannot inflate coverage; partial slots counted once',()=>calendarTest(write=>{
+  for(const fine of [true,false,true,false]){
+    const [day]=write(now,[],[],[{ok:fine}],()=>{});
+    assert.equal(day.slots,1);
+  }
+  const [day]=write(now+300,[],[],[{ok:true}],()=>{});
+  assert.equal(day.slots,2);assert.equal(day.gaps,1);
+}));
+test('Calendar · opening, escalation and resolution recorded only on transitions',()=>calendarTest(write=>{
+  const active={uid:'a',state:'active',level:'review'};
+  const urgent={...active,level:'urgent'};
+  const closed={...urgent,state:'resolved'};
+  for(const [a,b] of [[[],[active]],[[active],[urgent]],[[urgent],[urgent]],[[urgent],[closed]]])
+    write(now,a,b,[],()=>{});
+  const [d]=write(now,[closed],[closed],[],()=>{});
+  assert.deepEqual([d.opened,d.urgent,d.closed,d.peak],[1,1,1,1]);
+}));
+test('Calendar · one failed write rolls back the transaction',()=>calendarTest((write,db)=>{
+  assert.throws(()=>write(now,[],[],[],()=>{throw Error('test');}));
+  assert.equal(db.prepare('SELECT count(*) n FROM shield_days').get().n,0);
+}));
+test('Calendar · 30-day retention and no invented days',()=>calendarTest(write=>{
+  for(let i=0;i<32;i++)write(now+i*86400,[],[],[],()=>{});
+  assert.equal(write(now+31*86400,[],[],[],()=>{}).length,30);
+  assert.equal(write(now+33*86400,[],[],[],()=>{}).length,29);
+}));
+test('Calendar · daily summary contains only the previous observed UTC day',()=>{
+  const d={day:Math.floor(now/86400)*86400,opened:2,closed:1,urgent:0,peak:2,slots:9,gaps:0,private:'SECRET'};
+  const v={at:now,days:[d],rows:[],checks:[{key:'dns',ok:false}]};
+  assert.equal(feed(v).summary,null);
+  const out=feed({...v,at:now+86400});
+  assert.equal(out.summary.opened,2);
+  assert.deepEqual(out.incomplete,['dns']);
+  assert.ok(!JSON.stringify(out).includes('SECRET'));
+});
+test('Overview · stale Telegram and partial SSH show as unavailable',()=>{
+  const rows=monitors({now,measuredAt:time},[],null,null,null,{report:{at:now,journal:{partial:true}}},{at:now-151,state:'ready'});
+  for(const key of ['relay','journal','tail','docker'])assert.equal(rows.find(c=>c.key===key).ok,false);
+});
+test('Overview · SQLite restart does not duplicate ongoing incident',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'overview-')),f=join(dir,'db');
+  try{
+    for(let i=0;i<2;i++){
+      const s=openShield(f);
+      try{
+        s.record({now:now+i,blocking:'disabled',measuredAt:time,backup:ok});
+        assert.equal(s.read().days[0].opened,1);
+      }finally{s.close();}
+    }
+  }finally{rmSync(dir,{recursive:true});}
+});
+
+import {amend as review119} from './dashboard/cases.mjs';
+test('Manual verdicts are limited to closed incidents and do not reopen them',()=>{
+ const row={uid:'case',state:'active',actions:[]};
+ const command={kind:'falsePositive',revision:0};
+ assert.equal(review119({rows:[row]},'case',command,now).status,409);
+ row.state='resolved';
+ const {next}=review119({rows:[row]},'case',command,now);
+ assert.equal(next.rows[0].state,'resolved');
+ assert.equal(review119(next,'case',{...command,revision:1},now).status,409);
+ assert.equal(review119(next,'case',{kind:'confirmed',revision:1},now).status,200);
+});

@@ -1,3 +1,7 @@
+import {calendar,monitors} from './overview.mjs';
+import {createHash} from 'node:crypto';
+import {audit,evaluateAccess} from './access.mjs';
+import {publish,delivery} from './notify.mjs';
 import {evaluateEdge} from './edge.ts';
 import {perimeter} from './perimeter.ts';
 import {inventory} from './containers.ts';
@@ -20,8 +24,11 @@ export function openShield(file){
     let ledger=raw ? JSON.parse(raw) : initial;
     if(!Array.isArray(ledger.rows) || !['dns','backup'].every(k=>Number.isFinite(ledger.latest?.[k])))
       throw Error('Invalid ledger');
+    const log=audit(db);
+    const recordDay=calendar(db);
     let view=null;
     return {
+      audit:log.add,
       read:()=>view,
       change(uid,command,at){
         if(!view)return 503;
@@ -41,26 +48,42 @@ export function openShield(file){
         const docker='containers' in input?inventory(input.containers,now,ledger.docker):undefined;
         const cf='cloud' in input?perimeter(input.cloud,now,ledger.latest.cf):undefined;
         const edge='edgeData' in input?evaluateEdge(input.edgeData,now,ledger.latest.edge):undefined;
+        let access;
+        if('accessData' in input){
+          let web=null;
+          try{web=log.snapshot(now,input.active);}catch{}
+          access=evaluateAccess(input.accessData,web,now,ledger.accessAt);
+          issues.push(...access.findings);
+        }
         if(edge)issues.push(...edge.findings);
         if(cf)issues.push(...cf.findings);
-        const next=track(ledger,observe(ledger,{...input,docker,cf,edge}),now);
+        const next=track(ledger,observe(ledger,{...input,docker,cf,edge,access}),now);
+        if(access)next.accessAt=access.report.at||ledger.accessAt||0;
         if(docker){
           next.docker=docker.history;
           issues.push(...docker.findings);
           const priority={urgent:0,review:1,unknown:2};
           issues.sort((a,b)=>priority[a.level]-priority[b.level]);
         }
-        if(JSON.stringify(next)!==JSON.stringify(ledger)) save.run(JSON.stringify(next));
+        const notifications=delivery();
+        const checks=monitors(input,issues,docker,cf,edge,access,notifications);
+        const body=JSON.stringify(next);
+        const days=recordDay(now,ledger.rows,next.rows,checks,()=>{
+          if(body!==JSON.stringify(ledger))save.run(body);
+        });
         ledger=next;
-        view={at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
+        const names=[...(ledger.docker?.current?.items??[]),...(ledger.docker?.changes??[])].map(x=>x.name);
+        const dockerRefs=Object.fromEntries([...new Set(names)].map(name=>[name,createHash('sha256').update(name).digest('hex').slice(0,8)]));
+        view={checks,days,dockerRefs,access:access?.report,notifications,at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
       },
       close:()=>db.close()
     };
   }catch(error){db.close();throw error;}
 }
 
-export function startShield({file,dns,backup,containers,cloud,edgeData,interval=30000,clock=()=>Date.now()/1000}){
+export function startShield({file,dns,backup,containers,cloud,edgeData,accessData,activeSessions,interval=30000,clock=()=>Date.now()/1000}){
   const store=openShield(file);
+  if(accessData)store.audit("restart",clock());
   let timer,closed=false,failed=false;
   async function poll(){
     try{
@@ -73,8 +96,11 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,interval=
       if(cloud){try{perimeterReport=cloud();}catch{}}
       let reportEdge=null;
       if(edgeData){try{reportEdge=edgeData();}catch{}}
-      store.record({...(edgeData?{edgeData:reportEdge}:{}),...(cloud?{cloud:perimeterReport}:{}),...(containers?{containers:report}:{}),now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
+      let access=null;
+      if(accessData){try{access=accessData();}catch{}}
+      store.record({...(accessData?{accessData:access,active:activeSessions?.()}:{}),...(edgeData?{edgeData:reportEdge}:{}),...(cloud?{cloud:perimeterReport}:{}),...(containers?{containers:report}:{}),now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
         backup:b.status==='fulfilled'?b.value:null});
+      try{publish(store.read());}catch{console.error("Shield: publicação de alertas indisponível.");}
       failed=false;
     }catch{
       if(!failed) console.error('Shield: gravação indisponível.');
@@ -84,7 +110,7 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,interval=
     }
   }
   const ready=poll();
-  return {ready,change(uid,command){
+  return {ready,audit:kind=>store.audit(kind,clock()),change(uid,command){
     return this.read()?store.change(uid,command,clock()):503;
   },read(){
     const view=store.read();

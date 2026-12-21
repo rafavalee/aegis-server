@@ -16,7 +16,7 @@ const root = realpathSync(process.env.AEGIS_ENSAIOS ?? './ensaios');
 const app = express();
 app.disable('x-powered-by');
 const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 1 }),
-  process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash');
+  process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash',kind=>shield?.audit(kind));
 app.use('/api', (_request, response, next) => {
   response.set('Cache-Control', 'no-store');
   next();
@@ -47,6 +47,7 @@ if(process.env.AEGIS_SHIELD_DB){
   try{
     const {startShield}=await import('./shield-store.mjs');
     shield=startShield({file:process.env.AEGIS_SHIELD_DB,dns:piData.filterState,backup:()=>recovery(reportDir),
+      accessData:()=>JSON.parse(readFileSync('/edge/access.json','utf8')),activeSessions:auth.active,
       edgeData:()=>JSON.parse(readFileSync('/edge/report.json','utf8')),
       cloud:()=>JSON.parse(readFileSync('/perimeter/report.json','utf8')),
       containers:()=>JSON.parse(readFileSync('/shield/docker.json','utf8'))});
