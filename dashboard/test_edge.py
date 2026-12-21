@@ -1,3 +1,4 @@
+from contextlib import closing
 import unittest,sqlite3
 from unittest.mock import patch
 import edge
@@ -10,7 +11,7 @@ class TestEdge(unittest.TestCase):
         with self.assertRaises(ValueError):edge.aggregate({'day':None},None)
 
     def test_windows(self):
-        with sqlite3.connect(':memory:') as db:
+        with closing(sqlite3.connect(':memory:')) as db:
             for i in range(13):
                 t=1800000000+i*300
                 r=edge.history(db,dict(at=t,end=t-300,probes=[{'code':c} for c in (503,404,200)],
@@ -62,7 +63,7 @@ class TestEdge(unittest.TestCase):
         self.assertIsNone(edge.stats([],0)['mean'])
 
     def test_daily_legacy(self):
-        with sqlite3.connect(':memory:') as db:
+        with closing(sqlite3.connect(':memory:')) as db:
             for t in (8640000-600,8640000+300):
                 r=dict(at=t,end=t-300,probes=[{'code':c,'ms':70} for c in (200,404,200)],
                        traffic=[{'day':{'requests':10}},{},{}],waf=[{},{}])
@@ -73,7 +74,7 @@ class TestEdge(unittest.TestCase):
             self.assertEqual(db.execute('select count(*) from reports').fetchone()[0],1)
 
     def test_alert_dedup(self):
-        with sqlite3.connect(':memory:') as db:
+        with closing(sqlite3.connect(':memory:')) as db:
             messages=[]
             r=dict(probes=[dict(code=0,expected=200,failures=1)])
             edge.notify(db,r,messages.append)

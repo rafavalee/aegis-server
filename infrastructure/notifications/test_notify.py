@@ -58,3 +58,24 @@ class Relay(unittest.TestCase):
             with self.assertRaises(ValueError):notify.load(300)
             s.write_text(json.dumps(dict(active='b'*64)))
             with self.assertRaises(ValueError):notify.load(101)
+
+class Diagnostic(unittest.TestCase):
+    def test_sanitized(self):
+        from io import BytesIO
+        for code,msg in ((400,'chat not found'),(401,'denied'),(403,'blocked'),(429,'limit')):
+            err=notify.HTTPError('https://example.invalid/SECRET',code,'SECRET',{},
+                BytesIO(json.dumps(dict(description=msg+' SECRET')).encode()))
+            text=notify.reason(err)
+            self.assertNotIn('SECRET',text)
+            self.assertIn(str(code),text)
+    def test_no_message(self):
+        with patch.object(notify,'api') as api,patch('builtins.print'):
+            self.assertEqual(notify.diagnose(False),0)
+            self.assertEqual([x.args[0] for x in api.call_args_list],['getMe','getChat'])
+    def test_network(self):
+        self.assertIn('DNS',notify.reason(notify.URLError(notify.socket.gaierror())))
+        self.assertIn('TLS',notify.reason(notify.ssl.SSLError()))
+    def test_stop_on_failure(self):
+        with patch.object(notify,'api',side_effect=TimeoutError()) as api,patch('builtins.print'):
+            self.assertEqual(notify.diagnose(True),1)
+            self.assertEqual(api.call_count,1)

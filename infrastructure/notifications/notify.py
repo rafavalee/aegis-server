@@ -1,4 +1,7 @@
 """One-way Shield relay. No incident notes or API payloads sent."""
+from contextlib import closing
+from urllib.error import HTTPError,URLError
+import socket,ssl
 import hashlib, json, os, re, sqlite3, sys, tempfile, time
 from pathlib import Path
 from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler, Request
@@ -75,26 +78,69 @@ def process(db,v,send,now):
 class Direct(HTTPRedirectHandler):
     def redirect_request(self,*args):return None
 
-def telegram(text):
-    token,chat=Path(os.environ['CREDENTIALS_DIRECTORY'],'bot').read_text().splitlines()
-    if not re.fullmatch(r'[0-9]+:[a-zA-Z0-9_-]+',token) or not re.fullmatch('-?[0-9]+',chat):raise ValueError()
-    req=Request('https://api.telegram.org/bot'+token+'/sendMessage',data=json.dumps(
-        dict(chat_id=chat,text=text,link_preview_options={'is_disabled':True})).encode(),
-        headers={'Content-Type':'application/json'})
+class DeliveryError(Exception):
+    """Only fixed messages may be logged."""
+
+def reason(exc):
+    if isinstance(exc,DeliveryError):return str(exc)
+    if isinstance(exc,HTTPError):
+        code=exc.code
+        try:
+            with closing(exc):
+                msg=json.loads(exc.read(4096)).get('description','').lower()
+        except Exception:msg=''
+        for part,txt in [('chat not found','chat não encontrado. Envia /start ao bot e verifica o Chat ID'),
+                         ('blocked','bot bloqueado no chat'),('initiate conversation','envia /start ao bot'),
+                         ('not enough rights','bot sem permissão de escrita'),('message is too long','mensagem demasiado longa')]:
+            if part in msg:return f'HTTP {code} · {txt}'
+        label={401:'token recusado',404:'verifica o token',403:'acesso recusado',429:'limite de pedidos atingido'}
+        return f'HTTP {code} · '+label.get(code,'pedido recusado')
+    if isinstance(exc,URLError):exc=exc.reason
+    for cls,text in [(socket.gaierror,'falha DNS'),(ssl.SSLError,'falha TLS'),(TimeoutError,'tempo esgotado'),
+                     (sqlite3.Error,'erro SQLite'),(OSError,'erro de ligação ou ficheiro')]:
+        if isinstance(exc,cls):return text
+    return 'erro interno · '+type(exc).__name__
+
+def credentials():
+    try:token,chat=Path(os.environ['CREDENTIALS_DIRECTORY'],'bot').read_text().splitlines()
+    except Exception:raise DeliveryError('credencial systemd indisponível ou incompleta') from None
+    if not re.fullmatch(r'[0-9]+:[a-zA-Z0-9_-]+',token) or not re.fullmatch('-?[0-9]+',chat):
+        raise DeliveryError('formato de token ou Chat ID inválido')
+    return token,chat
+
+def api(method,text=None):
+    token,chat=credentials()
+    body={} if method=='getMe' else dict(chat_id=chat)
+    if text is not None:body.update(text=text,link_preview_options={'is_disabled':True})
+    req=Request('https://api.telegram.org/bot'+token+'/'+method,data=json.dumps(body).encode(),
+                headers={'Content-Type':'application/json'})
     with build_opener(ProxyHandler({}),Direct()).open(req,timeout=10) as res:
-        if json.loads(res.read(65536)).get('ok') is not True:raise ValueError()
+        if json.loads(res.read(65536)).get('ok') is not True:raise DeliveryError('resposta sem confirmação')
+
+def telegram(text):api('sendMessage',text)
+
+def diagnose(test):
+    for method in (['getMe','getChat','sendMessage'] if test else ['getMe','getChat']):
+        try:api(method,'AEGIS · Teste de entrega do Shield' if method=='sendMessage' else None)
+        except Exception as exc:
+            print(method,'·',reason(exc),flush=True)
+            return 1
+        print(method,'· OK',flush=True)
+    return 0
 
 def run():
     now=int(time.time())
     status=dict(at=now,state='waiting',count=0,last=None)
-    with sqlite3.connect(DATA) as db:
+    with closing(sqlite3.connect(DATA)) as db:
         try:v=load(now)
         except Exception:v=None
         if v:
             try:
                 process(db,v,telegram,now)
                 status['state']='ready'
-            except Exception:status['state']='failed'
+            except Exception as exc:
+                print('Notificações ·',reason(exc))
+                status['state']='failed'
         try:status['count'],status['last']=db.execute('SELECT n,last FROM meta').fetchone()
         except sqlite3.Error:pass
     with tempfile.NamedTemporaryFile('w',dir=PUBLIC.parent,delete=False) as f:json.dump(status,f)

@@ -34,12 +34,18 @@ PY
   sudo systemctl start aegis-notify.service
   sudo journalctl -u aegis-notify.service --no-pager -n 5
   ;;
-test-message)
+update)
+  bash ./install.sh check
+  sudo test -f "$dir/notify.py"
+  sudo install -o root -g root -m 644 "$dir/notify.py" "$dir/notify.pre1171"
+  stage=$(sudo mktemp "$dir/.notify.XXXXXXXX")
+  sudo install -o root -g root -m 644 notify.py "$stage"
+  sudo mv -fT "$stage" "$dir/notify.py"
+  ;;
+diagnose|test-message)
   sudo systemd-run --quiet --wait --pipe --collect -p User=aegis -p LoadCredential=bot:/etc/aegis-notify/bot \
     /usr/bin/python3 -I -B -c 'import sys;sys.path.insert(0,"/usr/local/lib/aegis-notify");import notify
-try:notify.telegram("AEGIS · Teste de entrega do Shield")
-except Exception:sys.exit("Erro de envio. Verifica o bot, chat e ligação.")
-print("Mensagem aceite pelo Telegram")'
+sys.exit(notify.diagnose(sys.argv[1]=="test-message"))' "$1"
   ;;
 status)
   sudo systemctl is-active aegis-notify.timer || true
@@ -58,5 +64,5 @@ with tempfile.NamedTemporaryFile('w',dir=p.parent,delete=False) as f:json.dump(d
 os.replace(f.name,p)
 PY
   ;;
-*) echo 'check | enable | test-message | status | disable'; exit 2;;
+*) echo 'check | update | diagnose | enable | test-message | status | disable'; exit 2;;
 esac
