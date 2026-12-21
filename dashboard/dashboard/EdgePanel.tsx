@@ -102,7 +102,7 @@ export default function EdgePanel({data:d,cloud,open}:{data?:Edge;cloud?:Report;
     <p>{fmt(w.total)} registos · {w.total===1000?'Limite atingido':'Anterior '+fmt(w.previous)}</p>
     <Bars values={w.actions} label={k=>action[k]??k}/></div>
     <div><h3>Relatório diário</h3>{d.daily?<><p>{d.daily.date} · UTC</p><button onClick={()=>download(d.daily!)}>Descarregar JSON ↓</button><small>Três serviços e duas zonas. Valores em falta ficam a nulo.</small></>:<p>A aguardar o primeiro dia UTC.</p>}
-    <small>Telegram · {d.telegram==='on'?'Ativado para HTTP':d.telegram==='error'?'Erro de envio ou configuração':'Desligado'}</small></div></div>
+    <small>Telegram HTTP antigo · {d.telegram==='on'?'Ativado para HTTP':d.telegram==='error'?'Erro de envio ou configuração':'Desligado'}</small></div></div>
     </div>:<p role="status">Recolha HTTP indisponível ou desatualizada.</p>}
   </section>;
 }

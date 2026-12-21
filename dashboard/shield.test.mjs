@@ -257,3 +257,11 @@ test('Shared connector requires simultaneous failures and fresh matching routes'
   cloud.routes['rafaelvale.dev'][0].ref='111111111111';
   assert.doesNotMatch(commonCause(r,cloud),/Possível/);
 });
+
+import {feed} from './dashboard/notify.mjs';
+test('Notification feed excludes investigation notes, rule titles and Docker details',()=>{
+  const v=feed({at:1,rows:[{uid:'abc',actions:[{text:'PRIVATE'}],title:'PRIVATE',note:'PRIVATE'}],
+    docker:{changes:[{at:1,name:'app',detail:'PRIVATE'}]}});
+  assert.equal(JSON.stringify(v).includes('PRIVATE'),false);
+  assert.equal(v.changes[0].kind,'changed');
+});

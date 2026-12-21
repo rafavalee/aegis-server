@@ -9,7 +9,7 @@ import './shield.css';
 
 type Entry={kind:string;at:number;text?:string};
 type Row=Ledger['rows'][number]&{uid:string;events:Entry[];actions:Entry[]};
-type Snapshot={edge?:Edge;cloud?:Report;docker?:History;at:number;rows:Row[];issues:Finding[]};
+type Snapshot={notifications?:{state:"ready"|"failed"|"waiting"|"off";at:number;count:number;last:number|null};edge?:Edge;cloud?:Report;docker?:History;at:number;rows:Row[];issues:Finding[]};
 const sources={dns:'Pi-hole',backup:'Chérie',docker:'Docker',cf:'Cloudflare',edge:'HTTP'};
 const levels={urgent:'Alta',review:'Revisão',unknown:'Indefinida'};
 const states={active:'Ativo',uncertain:'Por confirmar',resolved:'Encerrado'};
@@ -88,7 +88,9 @@ export default function ShieldPanel({perimeter,containers,incidents,open}:{perim
       {data.docker?.changes.map((c,i)=><p key={i} className="shield-line"><time>{time(c.at)}</time> · {c.name} · {c.detail}</p>)}
     </section>;
   }
-  const {rows,issues}=data;
+  const {rows,issues,notifications:n}=data;
+  const channel=!n?'Sem registo':n.state==='off'?'Desligado':failed||data.at-n.at>150||n.at>data.at+10?'Sem leitura recente':
+    {ready:'Ativo',failed:'Erro de envio',waiting:'A aguardar produção compatível'}[n.state];
   const closed=rows.filter(r=>r.state==='resolved');
   const pending=rows.filter(r=>r.state==='uncertain');
   const visible=rows.filter(r=>(!filters.source||r.source===filters.source)&&
@@ -113,6 +115,9 @@ export default function ShieldPanel({perimeter,containers,incidents,open}:{perim
     </div>
     {issues.map(i=><div key={i.id} data-level={i.level}><strong>{levels[i.level]}</strong><span>{i.title}<small>{i.action}</small></span></div>)}
     <button onClick={open}>Consultar incidentes →</button>
+    <h3>Notificações · Telegram</h3>
+    <p className="shield-line">Produção · {channel}{n&&<> · {n.count} mensagens confirmadas</>}</p>
+    {n&&<small>Verificação {time(n.at)} UTC · {n.last?'Último envio '+time(n.last)+' UTC':'Sem envios automáticos confirmados'}</small>}
     <h3>Atividade recente</h3>
     {!stream.length&&<p>Ainda não há alterações registadas.</p>}
     {stream.slice(0,6).map((e,i)=><p className="shield-line" key={i}><time>{time(e.at)}</time> {short(e.row)} · {labels[e.kind]} · {e.row.title}</p>)}

@@ -1,3 +1,4 @@
+import {publish,delivery} from './notify.mjs';
 import {evaluateEdge} from './edge.ts';
 import {perimeter} from './perimeter.ts';
 import {inventory} from './containers.ts';
@@ -52,7 +53,7 @@ export function openShield(file){
         }
         if(JSON.stringify(next)!==JSON.stringify(ledger)) save.run(JSON.stringify(next));
         ledger=next;
-        view={at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
+        view={notifications:delivery(),at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
       },
       close:()=>db.close()
     };
@@ -75,6 +76,7 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,interval=
       if(edgeData){try{reportEdge=edgeData();}catch{}}
       store.record({...(edgeData?{edgeData:reportEdge}:{}),...(cloud?{cloud:perimeterReport}:{}),...(containers?{containers:report}:{}),now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
         backup:b.status==='fulfilled'?b.value:null});
+      try{publish(store.read());}catch{console.error("Shield: publicação de alertas indisponível.");}
       failed=false;
     }catch{
       if(!failed) console.error('Shield: gravação indisponível.');
