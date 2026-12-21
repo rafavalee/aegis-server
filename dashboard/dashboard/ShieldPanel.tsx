@@ -1,6 +1,6 @@
 import EdgePanel from './EdgePanel';
 import type {Edge} from './edge';
-import {hosts,type Report} from './perimeter';
+import {type Report} from './perimeter';
 import type {History} from './containers';
 import {useEffect,useRef,useState} from 'react';
 import type {Ledger} from './incidents';
@@ -68,20 +68,7 @@ export default function ShieldPanel({perimeter,containers,incidents,open}:{perim
     finally{sequence.current++;setBusy(false);}
   }
   if(!data)return <p role="status">{failed?'Recolha indisponível. A tentar novamente…':'A consultar o servidor…'}</p>;
-  if(perimeter){
-    const r=data.cloud;
-    const refs=new Set(hosts.flatMap(h=>r?.routes[h].map(t=>t.ref)??[]));
-    const exact=r&&hosts.every(h=>r.routes[h].length===1);
-    return <section className="shield-check"><span className="eyebrow">Cloudflare · Rotas geridas</span>
-      <h2>Perimeter</h2>
-      <p role="status">{failed||!r?'Recolha indisponível ou desatualizada.':!exact?'Há rotas por confirmar.':refs.size===1?'Os três endereços partilham o mesmo túnel.':'Túneis distintos nas rotas observadas: '+refs.size}</p>
-      {r&&!failed&&<>
-      {hosts.map(h=><section className="shield-case" key={h}><strong>{h}</strong>
-        {r.routes[h].map(t=><p key={t.ref}>Túnel {t.ref} · {t.status}</p>)}{!r.routes[h].length&&<p>Sem correspondência exata.</p>}</section>)}
-      <small>{time(r.at)} UTC · Túneis locais ignorados: {r.local}. O estado do conector não confirma a resposta HTTP das aplicações.</small></>}
-      <EdgePanel data={failed?undefined:data.edge}/>
-    </section>;
-  }
+  if(perimeter)return <EdgePanel data={failed?undefined:data.edge} cloud={failed?undefined:data.cloud} open={open}/>;
   if(containers){
     const items=data.docker?.current?.items??[];
     const stale=failed||data.issues.some(f=>f.id==='docker.unknown');

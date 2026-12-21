@@ -244,3 +244,16 @@ test('Analytics outage cannot resolve spikes or 5xx',()=>{
   assert.equal(second.rows.filter(x=>x.state==='uncertain').length,2);
   assert.equal(step(second,edgeExample(now+600)).rows.filter(x=>x.source==='edge'&&x.state==='resolved').length,3);
 });
+
+import {commonCause} from './dashboard/edge.ts';
+test('Shared connector requires simultaneous failures and fresh matching routes',()=>{
+  const r=edgeExample();
+  const cloud={at:now,routes:Object.fromEntries(['rafaelvale.dev','share.rafaelvale.dev','cheriejewelrystore.com'].map(h=>[h,[{ref:'0123456789ab',status:'down'}]]))};
+  r.probes[0].failures=2;
+  assert.equal(commonCause(r,cloud),'');
+  r.probes[1].failures=2;
+  assert.match(commonCause(r,cloud),/Possível/);
+  assert.doesNotMatch(commonCause(r,{...cloud,at:now-600}),/Possível/);
+  cloud.routes['rafaelvale.dev'][0].ref='111111111111';
+  assert.doesNotMatch(commonCause(r,cloud),/Possível/);
+});
