@@ -7,6 +7,7 @@ import PiHole from './PiHole.tsx';
 import HostHistory from './HostHistory';
 import CoreInventory from './CoreInventory';
 import Recovery from './Recovery.tsx';
+import RecoveryDrills from './RecoveryDrills';
 import AccessDetails from './AccessDetails';
 import { Command, modules, Symbol } from './Sovereign';
 import type { Theme, View } from './Sovereign';
@@ -197,6 +198,7 @@ function Live({ overview, navigate }: { overview: boolean; navigate: (view: View
       {connection === 'online' && snapshot?.host?.disk && snapshot.host.disk.free / snapshot.host.disk.total < 0.1 &&
         <p className="notice" role="status">A partição principal tem menos de 10% de espaço livre.</p>}
       <HostHistory/>
+      <RecoveryDrills/>
       <Recovery/>
       <CoreInventory/>
     </>}

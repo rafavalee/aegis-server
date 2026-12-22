@@ -11,6 +11,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { analisarEnsaio } from '../analisar-ensaio.mjs';
 import { readLive } from './live.mjs';
 import { recovery } from './recovery.mjs';
+import { readDrills } from './drills.mjs';
 
 const root = realpathSync(process.env.AEGIS_ENSAIOS ?? './ensaios');
 const app = express();
@@ -24,6 +25,7 @@ app.use('/api', (_request, response, next) => {
 
 const reportDir = resolve(process.env.AEGIS_REPORT_DIR ?? resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'));
 vaultRoutes(app);
+app.get('/api/servidor/drills', (_request, response) => response.json(readDrills(reportDir)));
 app.get('/api/servidor/recovery', (_request, response) => {
   try { response.json(recovery(reportDir)); }
   catch { response.status(503).json({error:'Recolha indisponível'}); }

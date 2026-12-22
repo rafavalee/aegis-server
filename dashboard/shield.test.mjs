@@ -422,3 +422,24 @@ test('Manual verdicts are limited to closed incidents and do not reopen them',()
  assert.equal(review119(next,'case',{...command,revision:1},now).status,409);
  assert.equal(review119(next,'case',{kind:'confirmed',revision:1},now).status,200);
 });
+
+import {summary as drillSummary} from './dashboard/drills.mjs';
+test('Recovery · histórico sem campos privados',()=>{
+  const t={seconds:4,age:10,state:'passed',stage:'private'};
+  const r={at:100,state:'passed',tests:[t,t],seconds:9,path:'private'};
+  const d=drillSummary({at:120,active:true,runs:Array(32).fill(r)},125);
+  assert.equal(d.runs.length,30);
+  assert.equal(d.runs[0].state,'passed');
+  assert.equal(JSON.stringify(d).includes('private'),false);
+});
+test('Recovery · leitura antiga não confirma o temporizador',()=>{
+  const d=drillSummary({at:120,runs:[],active:true,last:'passed'},600);
+  assert.equal(d.active,null);
+  assert.equal(d.last,'unknown');
+});
+test('Recovery · dados inválidos ou futuros',()=>{
+  assert.equal(drillSummary({at:300,runs:[]},120),null);
+  const d=drillSummary({at:120,runs:[null,{at:100,state:'passed',seconds:10,tests:[{},{}]}]},120);
+  assert.equal(d.runs[0],null);
+  assert.equal(d.runs[1].state,'unknown');
+});
