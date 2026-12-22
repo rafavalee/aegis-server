@@ -1,0 +1,19 @@
+[Unit]
+Description=AEGIS Shield Telegram
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+User=aegis
+Group=aegis
+StateDirectory=aegis-notify
+StateDirectoryMode=0700
+LoadCredential=bot:/etc/aegis-notify/bot
+ExecStartPre=+/bin/bash /usr/local/lib/aegis-notify/locate.sh
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-notify/notify.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ProtectSystem=strict
+ReadWritePaths=/var/lib/aegis-edge/public
+TimeoutStartSec=30

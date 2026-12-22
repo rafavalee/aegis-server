@@ -1,0 +1,8 @@
+[Unit]
+Description=AEGIS refresh recovery summaries
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=2min
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

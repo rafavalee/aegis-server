@@ -1,0 +1,8 @@
+[Unit]
+Description=AEGIS Shield notifications every minute
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=60s
+AccuracySec=3s
+[Install]
+WantedBy=timers.target

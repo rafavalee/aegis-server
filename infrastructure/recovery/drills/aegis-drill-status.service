@@ -1,0 +1,11 @@
+[Unit]
+Description=AEGIS local recovery drill summaries
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-drill-status.py
+PrivateNetwork=yes
+ProtectSystem=strict
+ReadWritePaths=/home/aegis/aegis/telemetry
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStartSec=45
