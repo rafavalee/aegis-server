@@ -9,3 +9,9 @@
 .br-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:17px 0}
 .br-strip b{display:block;font-weight:500;margin-top:3px}
 @media(max-width:820px){.climate .brief{grid-template-columns:80px 1fr;gap:14px}.br-score div{font-size:2rem}.br-dew{grid-column:1/-1;border:0;border-top:1px solid var(--rule);padding:10px 0 0}.br-strip{grid-template-columns:1fr}.br-strip>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}.br-strip b{font-size:.83rem}}
+.device138 summary{color:var(--accent);font-size:.9rem}
+.device138 fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));border:1px solid var(--rule);border-radius:10px;padding:14px;gap:14px;margin:12px 0;align-items:center;min-width:0}
+.device138 legend{color:var(--ink);padding:0 6px}
+.device138 input[type=number],.device138 select{display:block;width:100%;margin-top:5px;border:1px solid var(--rule);border-radius:6px;padding:9px;color:var(--ink);background:var(--surface)}
+.device138 button:disabled{opacity:.5;cursor:default}
+.device138 .cl-tabs{flex-wrap:wrap}

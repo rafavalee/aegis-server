@@ -1,6 +1,6 @@
 import {local,mean,trend,analyse,type Row} from './climate.ts'
 type Reading={t:number|null,h:number|null,ts:number}
-const inBand=(t:number,h:number)=>t>=18&&t<=26&&h>=35&&h<=65
+
 const valid=(r:Row)=>r.valid>0&&r.h!=null&&r.t!=null
 const median=(xs:number[])=>{
  const a=[...xs].sort((a,b)=>a-b)
@@ -23,11 +23,12 @@ export function pattern(week:Row[],now:number){
  const diff=(k:'t'|'h')=>full(recent)&&past.length>=3?mean(recent,k)!-median(past.map(p=>mean(p,k)!)):null
  return {ref,n:past.length,t:diff('t'),h:diff('h')}
 }
-export function report(rows:Row[],week:Row[],now:number,a?:Reading|null){
+export function report(rows:Row[],week:Row[],now:number,a?:Reading|null,c=[1,70,5,7,23,7,18,26,35,65]){
+ const inBand=(t:number,h:number)=>t>=c[6]&&t<=c[7]&&h>=c[8]&&h<=c[9]
  const minutes=rows.filter(r=>valid(r)&&r.minuteUTC>=now-now%60-3600&&r.minuteUTC+60<=now)
  const n=minutes.length
  const score=n>=15?Math.round(100*minutes.filter(r=>inBand(r.t!,r.h!)).length/n):null
- const night=analyse([],week,now).night.filter(r=>r.minuteUTC+900<=now&&r.valid>=15)
+ const night=analyse([],week,now,c).night.filter(r=>r.minuteUTC+900<=now&&r.valid>=15)
  const comfortable=night.filter(r=>inBand(r.t!,r.h!)).length
  const sleep={n:night.length,h:mean(night,'h'),pct:night.length>=4?Math.round(100*comfortable/night.length):null}
  const base={n,score,sleep,normal:pattern(week,now)}
@@ -39,10 +40,10 @@ export function report(rows:Row[],week:Row[],now:number,a?:Reading|null){
  const sharpT=dt!=null&&Math.abs(dt)>=2,sharpH=dh!=null&&Math.abs(dh)>=10
  const advice=[]
  if(gap<=3)advice.push('Verifica se há gotas nos vidros ou nas superfícies mais frias.')
- if(h>65)advice.push('Humidade alta. Se o ar exterior tiver um ponto de orvalho inferior, experimenta ventilar.')
- if(h<35)advice.push('Humidade baixa. Confirma a medição longe de fontes de calor.')
- if(t>26)advice.push('O quarto está quente. Reduz a exposição solar ou ventila se estiver mais fresco lá fora.')
- if(t<18)advice.push('Temperatura baixa. Verifica se há correntes de ar junto do sensor.')
+ if(h>c[9])advice.push('Humidade alta. Se o ar exterior tiver um ponto de orvalho inferior, experimenta ventilar.')
+ if(h<c[8])advice.push('Humidade baixa. Confirma a medição longe de fontes de calor.')
+ if(t>c[7])advice.push('O quarto está quente. Reduz a exposição solar ou ventila se estiver mais fresco lá fora.')
+ if(t<c[6])advice.push('Temperatura baixa. Verifica se há correntes de ar junto do sensor.')
  if(sharpT||sharpH)advice.push('Mudança rápida. Verifica se abriste uma janela ou deslocaste o sensor.')
  if(!advice.length)advice.push('Temperatura e humidade dentro da faixa definida. Sem ajustes sugeridos.')
  return {...base,live:{comfortable:inBand(t,h),dew,gap,dt,dh,sharpT,sharpH,advice}}

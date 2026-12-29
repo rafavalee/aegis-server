@@ -1,0 +1,8 @@
+user bedroom
+topic write aegis/bedroom/v1/sample
+topic read aegis/bedroom/v1/config
+topic write aegis/bedroom/v1/ack
+user collector
+topic read aegis/bedroom/v1/sample
+topic write aegis/bedroom/v1/config
+topic read aegis/bedroom/v1/ack

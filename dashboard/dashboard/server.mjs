@@ -1,3 +1,4 @@
+import {deviceRoutes} from './device.mjs'
 import { atmosphere } from './atmosphere.mjs';
 import express from 'express';
 import { installAuth } from './auth.mjs';
@@ -26,6 +27,7 @@ app.use('/api', (_request, response, next) => {
 
 const reportDir = resolve(process.env.AEGIS_REPORT_DIR ?? resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'));
 vaultRoutes(app);
+deviceRoutes(app,express,auth.origin);
 app.get('/api/atmosphere/:period', (req,res)=>atmosphere(req,res));
 app.get('/api/servidor/drills', (_request, response) => response.json(readDrills(reportDir)));
 app.get('/api/servidor/recovery', (_request, response) => {

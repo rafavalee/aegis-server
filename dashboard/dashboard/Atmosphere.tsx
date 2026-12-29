@@ -1,3 +1,4 @@
+import {useDevice,Device,defaults} from './Device'
 import RoomBrief from './RoomBrief'
 import {useEffect,useState} from 'react'
 import {analyse,csv,mean,stamp,trend,type Metric,type Row} from './climate'
@@ -47,8 +48,8 @@ function Plot({rows,k,step,mini=false}:{rows:Row[],k:Metric,step:number,mini?:bo
  <div className="cl-summary">{[['Mínima',lo],['Média',mean(points,k)],['Máxima',hi]].map(([l,v])=><div key={l}><small>{l}</small><strong>{f(v as number,u)}</strong></div>)}</div></>}
  </div>
 }
-function Insights({day,week}:{day:Data,week:Data}){
- const {days,hours,ranked,night,delta,pairs,received,expected,valid,ok,start}=analyse(day.rows,week.rows,day.now)
+function Insights({day,week,c}:{c:number[],day:Data,week:Data}){
+ const {days,hours,ranked,night,delta,pairs,received,expected,valid,ok,start}=analyse(day.rows,week.rows,day.now,c)
  const [hover,show]=useState<number|null>(null)
  const cell=hover==null?null:hours[hover]
  const pct=expected?100*received/expected:null
@@ -72,7 +73,7 @@ function Insights({day,week}:{day:Data,week:Data}){
  <small className="cl-key">Sem dados <i/>&lt;18 <i/>18–21 <i/>21–24 <i/>24–26 <i/>&gt;26 °C</small></div>
  <div className="cl-ext">{['Hora mais fria','Hora mais quente'].map((l,i)=>{const v=i?ranked.at(-1):ranked[0];return <div key={l}><small>{l}</small><strong>{f(v?.t,' °C')}</strong>{v?short(v.key)+' · '+v.key.slice(-2)+'h':'A aguardar 60 leituras numa hora fechada'}</div>})}</div>
  </article>
- <div className="cl-bottom"><article><div className="cl-flex"><h2>Noite</h2><small>23h – 07h</small></div>
+ <div className="cl-bottom"><article><div className="cl-flex"><h2>Noite</h2><small>{c[4]}h – {c[5]}h</small></div>
  {night.length?<><strong>{f(mean(night),' °C')}</strong><small> Média · variação {signed(range)}</small>
  <Plot rows={night} k="t" step={900} mini/></>:<p className="quiet">O gráfico aparece com as primeiras leituras da noite.</p>}</article>
  <article><h2>Qualidade dos dados</h2>
@@ -81,12 +82,13 @@ function Insights({day,week}:{day:Data,week:Data}){
  <small>{start?'Desde '+stamp(start)+' · uma leitura a cada 30 s':'A aguardar dados'}</small></article></div>
  <details><summary>Como são calculadas as métricas?</summary>
  <p>Histórico e CSV usam médias por intervalo. Os extremos são dessas médias. As linhas interrompem-se onde faltam intervalos. A média geral é ponderada pelas leituras.</p>
- <p>Receção estimada nos minutos fechados das últimas 24 h desde o primeiro minuto com dados, até duas amostras por minuto. Falhas anteriores ficam fora da conta. O conforto usa a média de cada minuto válido e 30 s por amostra válida, entre 18 e 26 °C e 35 e 65 % HR.</p>
+ <p>Receção estimada nos minutos fechados das últimas 24 h desde o primeiro minuto com dados, até duas amostras por minuto. Falhas anteriores ficam fora da conta. O conforto usa a média de cada minuto válido e 30 s por amostra válida, entre {c[6]} e {c[7]} °C e {c[8]} e {c[9]} % HR.</p>
  <p>Setas comparam os últimos 15 min completos com os 15 anteriores, com pelo menos dez minutos de dados em cada bloco. Hoje e ontem usam a diferença média dos quartos de hora fechados comuns.</p>
  <p>Mapa dos últimos sete dias de calendário. Horas com pelo menos 60 leituras válidas e já terminadas contam para os extremos. A noite mais recente usa médias de 15 min, incluindo períodos parciais. Variação entre primeira e última média disponível.</p></details>
  </>
 }
 export default function Atmosphere(){
+ const device=useDevice(),c=device.s?.applied??defaults
  const [period,choose]=useState('24h'),[metric,set]=useState<Metric>('t')
  const [all,save]=useState<Record<string,Data>>({}),[error,fail]=useState(false)
  useEffect(()=>{
@@ -120,12 +122,13 @@ export default function Atmosphere(){
  <small>{names[k]}</small><strong>{f(v,unit(k))}</strong>
  <span>{v==null?'Sem sinal atual':change==null?'A recolher tendência':Math.abs(change)<.05?'→ Estável':(change>0?'↗︎ ':'↘︎ ')+signed(change,i?' pp':' °C')+' / 15 min'}</span>
  </button>})}</div>
- <RoomBrief rows={day.rows} week={week.rows} now={day.now} reading={fresh?a:null}/>
+ <Device {...device}/>
+ <RoomBrief c={c} rows={day.rows} week={week.rows} now={day.now} reading={fresh?a:null}/>
  <article><div className="cl-flex"><h2>{names[metric]}</h2><div className="cl-tabs">{['24h','7d','90d'].map(p=><button key={p} aria-pressed={period===p} onClick={()=>choose(p)}>{p}</button>)}
  <button disabled={!d?.rows.length} onClick={()=>download(d,period)}>↓ CSV</button></div></div>
  {d?<><small>Médias de {d.interval===60?'1 minuto':d.interval===900?'15 minutos':'1 dia UTC'} · {d.rows.reduce((a,r)=>a+(metric==='lightPct'?r.total:r.valid),0)} leituras</small>
  <Plot key={metric+period} rows={d.rows} k={metric} step={d.interval}/></>:<p>A atualizar…</p>}</article>
- <Insights day={day} week={week}/>
+ <Insights c={c} day={day} week={week}/>
  </>}
  </section>
 }

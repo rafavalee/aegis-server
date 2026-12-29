@@ -503,3 +503,25 @@ test('Atmosphere: intervalos noturnos fechados',()=>{
  assert.equal(report([],night,roomNow,null).sleep.pct,100);
  assert.equal(report([],night.slice(0,3),roomNow,null).sleep.pct,null)
 });
+
+test('Atmosphere: limites personalizados e horário diurno',()=>{
+ const c=[1,70,5,7,10,14,24,27,42,70,0,0,0,4095];
+ const rows=Array.from({length:30},(_,i)=>roomRow((i+1)*60));
+ const r=report(rows,[roomRow(3600,22,30)],roomNow,current137,c);
+ assert.equal(r.score,0);assert.equal(r.live.comfortable,false);assert.equal(r.sleep.n,1);
+ assert.equal(analyse(rows,[],roomNow,c).ok,0)
+});
+
+import {deviceRoutes} from './dashboard/device.mjs';
+test('Controlo: preview e origens externas sem escrita',async()=>{
+ const original=process.env.AEGIS_PORT
+ try{
+  for(const [port,origin] of [['8111','https://local:8453'],['8110','https://local:8452']]){
+   process.env.AEGIS_PORT=port
+   let send
+   deviceRoutes({get(){},post(path,parse,handler){send=handler}},{json(){}},origin)
+   const result=await send({method:'POST',headers:{origin:port==='8110'?'https://other':origin},is:()=>true},{sendStatus:n=>n})
+   assert.equal(result,403)
+  }
+ }finally{if(original===undefined)delete process.env.AEGIS_PORT;else process.env.AEGIS_PORT=original}
+})

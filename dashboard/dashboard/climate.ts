@@ -14,7 +14,7 @@ export function trend(rows:Row[],now:number,key:Metric){
  const [a,b]=parts.map(p=>mean(p,key))
  return parts.every(p=>p.length>=10)&&a!=null&&b!=null?a-b:null
 }
-export function analyse(mins:Row[],week:Row[],now:number){
+export function analyse(mins:Row[],week:Row[],now:number,c=[1,70,5,7,23,7,18,26,35,65]){
  const today=local(now).slice(0,10),yesterday=dateBack(today,1)
  const days=Array.from({length:7},(_,i)=>dateBack(today,6-i))
  const groups=new Map<string,Row[]>(),slots=new Map<string,Row[]>()
@@ -23,7 +23,7 @@ export function analyse(mins:Row[],week:Row[],now:number){
   if(r.minuteUTC+60>now||r.minuteUTC<now-86400)continue
   if(!start)start=r.minuteUTC
   received+=Math.min(2,r.total);valid+=Math.min(2,r.valid)
-  if(r.t!=null&&r.h!=null&&r.t>=18&&r.t<=26&&r.h>=35&&r.h<=65)ok+=Math.min(2,r.valid)
+  if(r.t!=null&&r.h!=null&&r.t>=c[6]&&r.t<=c[7]&&r.h>=c[8]&&r.h<=c[9])ok+=Math.min(2,r.valid)
  }
  for(const r of week){
   if(!r.valid)continue
@@ -45,8 +45,9 @@ export function analyse(mins:Row[],week:Row[],now:number){
   return {key,t:mean(data),n:data.reduce((a,r)=>a+r.valid,0)}
  }))
  const ranked=hours.filter(x=>x.t!=null&&x.n>=60&&x.key<local(now).slice(0,13)).sort((a,b)=>a.t!-b.t!)
- const end=local(now).slice(11,13)>='23'?dateBack(today,-1):today
- const night=week.filter(r=>{const l=local(r.minuteUTC);return r.valid&&l>=dateBack(end,1)+' 23:00'&&l<end+' 07:00'})
+ const from=String(c[4]).padStart(2,'0')+':00',to=String(c[5]).padStart(2,'0')+':00'
+ const begin=local(now).slice(11)>=from?today:yesterday,end=c[4]>c[5]?dateBack(begin,-1):begin
+ const night=week.filter(r=>{const l=local(r.minuteUTC);return r.valid&&l>=begin+' '+from&&l<end+' '+to})
  return {hours,ranked,night,days,received,valid,ok,start,expected:start?2*(Math.floor(now/60)-start/60):0,
  delta:pairs.length?pairs.reduce((a,b)=>a+b)/pairs.length:null,pairs:pairs.length}
 }
