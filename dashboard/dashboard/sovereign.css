@@ -89,7 +89,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 @media(max-width:660px) {
   .shell,.shell.compact {display:block}
   .rail {position:sticky;z-index:3;height:auto;gap:3px;padding:7px 10px;border-right:0;border-bottom:1px solid var(--rule)}
-  .rail nav {grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+  .rail nav {grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
   .rail nav button {padding:4px 0;justify-content:center;flex-direction:column;gap:2px;min-height:46px}
   .rail nav button span,.compact .rail nav button span {display:block;font-size:.61rem}
   .wordmark {display:none}
@@ -118,3 +118,5 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 .link-topology li {display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:8px 0;position:relative}
 .link-topology li::before {content:'';position:absolute;left:-24px;top:21px;width:15px;border-top:1px solid var(--accent)}
 .link-topology li span {color:var(--soft);font-size:.85rem}
+@media(max-width:580px){.rail nav button[aria-label="Atmosphere"] span{font-size:0}.rail nav button[aria-label="Atmosphere"] span:after{content:"Clima";font-size:.61rem}}
+@media(max-width:480px){.workspace-bar{flex-wrap:wrap;gap:4px}.rail nav button span,.compact .rail nav button span{font-size:min(.61rem,2.4vw)}}

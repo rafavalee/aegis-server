@@ -1,3 +1,4 @@
+import Atmosphere from './Atmosphere';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useReducedMotion } from 'motion/react';
@@ -393,7 +394,7 @@ function App() {
       </header>
       <div className="workspace-content">
         {view === 'live' || view === 'core' ? <Live overview={view === 'live'} navigate={setView}/> :
-          view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : <Access view={view}/>}
+          view === 'atmosphere' ? <Atmosphere/> : view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : <Access view={view}/>}
       </div>
     </main>
     <Command open={open} close={()=>setOpen(false)} navigate={setView} changeTheme={()=>setTheme(

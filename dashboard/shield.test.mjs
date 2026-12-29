@@ -443,3 +443,16 @@ test('Recovery · dados inválidos ou futuros',()=>{
   assert.equal(d.runs[0],null);
   assert.equal(d.runs[1].state,'unknown');
 });
+
+import {atmosphere} from './dashboard/atmosphere.mjs';
+function atResponse(){return {sendStatus(n){this.code=n},status(n){this.code=n;return this},json(v){this.body=v}}}
+test('Atmosphere: períodos fechados',async()=>{
+ const r=atResponse();await atmosphere({params:{period:'365d'}},r);assert.equal(r.code,404);
+});
+test('Atmosphere: falha local',async()=>{
+ const r=atResponse();await atmosphere({params:{period:'7d'}},r,async()=>{throw Error()});assert.equal(r.code,503);
+});
+test('Atmosphere: histórico com duas leituras',async()=>{
+ const r=atResponse();await atmosphere({params:{period:'24h'}},r,async url=>({ok:true,json:async()=>url.endsWith('status')?{state:'online'}:{interval:60,rows:[{minuteUTC:1798551780,t:21.75,h:56.5,lightPct:15.6,valid:2,total:2}]}}));
+ assert.equal(r.body.rows[0].t,21.75);
+});
