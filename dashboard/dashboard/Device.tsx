@@ -34,7 +34,7 @@ export function Device({s,update}:ReturnType<typeof useDevice>){
  update(await r.json());set(undefined)
  }catch{say('Sem confirmação do servidor. Verifica o estado antes de repetir.')}finally{wait(false)}
  }
- return <details className="device138"><summary>Controlo do ESP32　·　{s.confirmed?'Confirmado':s.version?'A aguardar confirmação':'A aguardar firmware'}　·　OLED {s.display===1?'ligado':s.display===0?'desligado':'—'}</summary>
+ return <details className="device138"><summary>Controlo do ESP32　·　{s.confirmed?'Confirmado':!s.firmware?'A aguardar firmware':!s.connected?'Sem sinal':'A aguardar confirmação'}　·　OLED {s.display===1?'ligado':s.display===0?'desligado':'—'}</summary>
  <p>Firmware {s.firmware??'por confirmar'} · ADC bruto {s.raw??'—'} · Revisão {s.version} · {s.connected?'Ligado':'Sem confirmação recente'}</p>
  {!s.enabled&&<p>Preview · podes experimentar os campos. Só a produção envia alterações.</p>}
  <form onSubmit={e=>{e.preventDefault();submit()}}><fieldset disabled={busy}>
