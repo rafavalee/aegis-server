@@ -7,7 +7,7 @@ export function lanDevices(body,now){
   if(!Array.isArray(body?.devices))return null;
   const out=[];
   for(const d of body.devices.slice(0,200)){
-    if(!num(d?.id)||!num(d.firstSeen)||!num(d.lastQuery)||d.hwaddr==='00:00:00:00:00:00')continue;
+    if(!num(d?.id)||!num(d.firstSeen)||!num(d.lastQuery)||d.hwaddr==='00:00:00:00:00:00'||d.lastQuery===0)continue;
     const ips=(Array.isArray(d.ips)?d.ips:[]).filter(a=>text(a?.ip,45)&&a.ip!=='127.0.0.1'&&a.ip!=='::1');
     if(!ips.length)continue;
     const main=ips.find(a=>!a.ip.includes(':'))??ips[0];

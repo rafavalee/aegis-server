@@ -56,3 +56,8 @@ test('lan devices hide hardware addresses and mark recent and new ones',()=>{
   assert.doesNotMatch(JSON.stringify(list),/aa:bb/);
   assert.equal(lanDevices({},now),null);
 });
+
+test('lan devices that never queried are not listed',()=>{
+  const list=lanDevices({devices:[{id:1,hwaddr:'ip-192.0.2.9',firstSeen:100,lastQuery:0,numQueries:0,ips:[{ip:'192.0.2.9'}]}]},200);
+  assert.deepEqual(list,[]);
+});

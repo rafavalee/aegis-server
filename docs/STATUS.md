@@ -4,7 +4,7 @@
 
 | Item | State |
 | --- | --- |
-| Dashboard V13.9 with the first V14 slice (`87153d2`) | Deployed with `aegis deploy`. The previous V14 build is kept as reserve. |
+| Dashboard V13.9 with the V14 slices (`3a1e9c0`) | Deployed with `aegis deploy`, CLI 1.2.1. The previous V14 build is kept as reserve. |
 | CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
 | V13.9 collector | Installed. The previous collector is kept privately on the host. |
 | V14 Nexus presence history | Installed as experimental. It listed the tailnet peers on the server. Availability needs more hours of observation. |
