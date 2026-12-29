@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 · V14 Nexus · Experimental
+
+- Presence history, 24-hour availability and new device marks for tailnet peers on the Link page.
+- The older tailnet snapshot on the same page now says when it is out of date.
+
 ## 2026-12-29 · V13.9 Stability · Deployed
 
 Recovery and operations:

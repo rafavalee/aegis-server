@@ -7,7 +7,10 @@ export function nexus(db){
     CREATE TABLE IF NOT EXISTS nexus_change(seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, ref TEXT NOT NULL,
       online INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS nexus_hour(hour INTEGER NOT NULL, ref TEXT NOT NULL, seen INTEGER NOT NULL,
-      up INTEGER NOT NULL, PRIMARY KEY(hour,ref)) STRICT;`);
+      up INTEGER NOT NULL, PRIMARY KEY(hour,ref)) STRICT;
+    CREATE TABLE IF NOT EXISTS nexus_start(id INTEGER PRIMARY KEY CHECK(id=1), at INTEGER NOT NULL) STRICT;`);
+  const started=db.prepare('SELECT at FROM nexus_start');
+  const begin=db.prepare('INSERT OR IGNORE INTO nexus_start VALUES (1,?)');
   const latest=db.prepare('SELECT max(last) AS at, min(first) AS since FROM nexus_device');
   const get=db.prepare('SELECT online FROM nexus_device WHERE ref=?');
   const put=db.prepare(`INSERT INTO nexus_device VALUES (?,?,?,?,?)
@@ -25,6 +28,7 @@ export function nexus(db){
       if(!Array.isArray(peers)||!at||at<=(latest.get().at??0))return false;
       db.exec('BEGIN IMMEDIATE');
       try{
+        begin.run(at);
         for(const p of peers){
           const online=p.online?1:0,before=get.get(p.ref);
           if(before&&before.online!==online)change.run(at,p.ref,online);
@@ -43,7 +47,7 @@ export function nexus(db){
       if(!at)return null;
       const day=new Map(totals.all(Math.floor(now/3600)-24).map(r=>[r.ref,r]));
       const fresh=now-at<=180;
-      return {at,since,fresh,
+      return {at,since:started.get()?.at??at,fresh,
         devices:devices.all().map(d=>{
           const t=day.get(d.ref),visible=d.last===at;
           return {ref:d.ref,host:d.host,first:d.first,last:d.last,visible,

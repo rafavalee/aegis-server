@@ -17,7 +17,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [ ] IoT device diagnostics and MQTT security validation.
 
 ### V14 · Nexus
-- [ ] Presence history and 24-hour availability for tailnet devices. Experimental in branch `experiment/v14-nexus`, not installed.
+- [ ] Presence history and 24-hour availability for tailnet devices. First slice installed, experimental.
 - [ ] Network device discovery, visual topology, connection history, new device alerts, Pi-hole integration.
 
 ### Planned

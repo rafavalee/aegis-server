@@ -95,6 +95,7 @@ function Link() {
     {topology === null && <p>À espera da primeira recolha no ASUS.</p>}
     {topology && <>
       <small>Recolhido em {new Date(topology.measuredAt).toLocaleString('pt-PT')} · {topology.state}</small>
+      {Date.now()-Date.parse(topology.measuredAt)>3600000 && <p role="status">Recolha antiga: os estados abaixo não são atuais. Vê o Nexus.</p>}
       <div className="link-topology">
         <p><strong>{topology.self?.name ?? 'Servidor'}</strong> · {topology.self?.address ?? '—'}</p>
         <ul aria-label="Pares conhecidos pelo ASUS">{topology.peers.map((device,index)=><li key={device.address + '-' + index}>

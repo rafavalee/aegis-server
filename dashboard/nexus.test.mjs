@@ -36,3 +36,11 @@ test('nexus forgets devices unseen for 30 days',()=>{
   n.observe([peer('b',true,1000)],1000+31*86400);
   assert.deepEqual(n.snapshot(1000+31*86400).devices.map(d=>d.ref),['b']);
 });
+
+test('nexus history starts at its own first collection, not at the inherited first sighting',()=>{
+  const n=open();
+  n.observe([peer('a',true,100)],90000);
+  const view=n.snapshot(90010);
+  assert.equal(view.since,90000);
+  assert.equal(view.devices[0].first,100);
+});

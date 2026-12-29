@@ -7,11 +7,11 @@ const name=(d:{host:string|null;ref:string})=>(d.host||'Dispositivo')+' · '+d.r
 
 export function NexusList({data}:{data:NexusView}){
   return <>
-    <small>Observado desde {time(data.since)} · última recolha {time(data.at)}{!data.fresh&&' · sem recolha recente'}</small>
+    <small>Histórico desde {time(data.since)} · última recolha {time(data.at)}{!data.fresh&&' · sem recolha recente'}</small>
     <ul className="nexus-list">{data.devices.map(d=><li key={d.ref}>
       <strong>{name(d)}{d.isNew&&<em>Novo</em>}</strong>
       <span className={d.online?'nexus-up':''}>{d.online===null?'Estado desconhecido':d.online?'Online':'Offline'}</span>
-      <span>{d.availability===null?'—':Math.floor(d.availability*100)+' % online'}<small>{d.samples} recolhas · 24 h</small></span>
+      <span>{d.availability===null||d.samples<10?'A recolher':Math.floor(d.availability*100)+' % online'}<small>{d.samples} {d.samples===1?'recolha':'recolhas'} · 24 h</small></span>
       <small>Primeira observação · {time(d.first)}</small>
     </li>)}</ul>
     <h3>Mudanças de estado</h3>

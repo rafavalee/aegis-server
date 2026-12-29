@@ -7,7 +7,7 @@
 | Dashboard V13.9 (`a5e9e9b`) | Deployed with `aegis deploy`. V13.8 kept as reserve. |
 | CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
 | V13.9 collector | Installed. The previous collector is kept privately on the host. |
-| V14 Nexus presence history | Experimental branch. Tested with synthetic data only. Not installed. |
+| V14 Nexus presence history | Installed as experimental. It listed the tailnet peers on the server. Availability needs more hours of observation. |
 | ESP32 disconnect and reconnect | Observed on V13.8: no signal while unplugged, automatic recovery, gap in the chart, settings confirmed. |
 | Overlapping failure trial | Independent 2, correlated 1 for two known causes. One trial, simulated HTTP fault. |
 
