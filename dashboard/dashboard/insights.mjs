@@ -75,3 +75,11 @@ export function reportText(r){
       `- ${m.name}: ${n(m.value)} ${m.unit} (habitual ${n(m.usual)})${m.state==='anomaly'?' · FORA DO HABITUAL':''}`),'',
     '## Sugestões',...(r.suggestions.length?r.suggestions.map(s=>`- ${s.title}: ${s.action}`):['- Sem sugestões.']),''].join('\n');
 }
+
+// Só identificadores e números saem daqui: nomes de dispositivos e textos de incidentes ficam no servidor.
+export function digestSummary(r){
+  return {at:r.at,
+    checked:r.metrics.filter(m=>m.state!=='insufficient').map(m=>m.id),
+    anomalies:r.metrics.filter(m=>m.state==='anomaly').map(m=>m.id),
+    online:r.summary.online,devices:r.summary.devices,diskDays:r.disk?.daysLeft??null};
+}

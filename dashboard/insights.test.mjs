@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analyse,deviation,diskForecast,reportText} from './dashboard/insights.mjs';
+import {analyse,digestSummary,deviation,diskForecast,reportText} from './dashboard/insights.mjs';
 import {layout} from './dashboard/netmap.mjs';
 
 const series=(n,step,value)=>Array.from({length:n},(_,i)=>({time:1000000-(n-1-i)*step,value:value(i,n)}));
@@ -30,4 +30,11 @@ test('map places every node inside the drawing',()=>{
   const nodes=layout({tail:[{ref:'aaaaaaaaaaaa',online:true}],lan:[{ref:1,ip:'192.0.2.1',active:false}],room:'online',services:[{name:'x',up:true}]});
   assert.equal(nodes.length,4);
   assert.ok(nodes.every(n=>n.x>0&&n.x<900&&n.y>0&&n.y<540));
+});
+
+test('the summary for Telegram carries only identifiers and numbers',()=>{
+  const out=digestSummary(analyse({now:1000000,rows:[{first:999000,title:'segredo',action:'x',level:'review',state:'active'}],
+    nexus:{devices:[{host:'nome-privado',online:true}]}}));
+  assert.deepEqual([out.online,out.devices,out.diskDays],[1,1,null]);
+  assert.doesNotMatch(JSON.stringify(out),/segredo|nome-privado/);
 });

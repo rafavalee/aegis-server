@@ -5,10 +5,10 @@ import { installAuth } from './auth.mjs';
 import { vaultRoutes } from './vault.mjs';
 import { piDashboard } from './pihole.mjs';
 import { lanDevices } from './lan.mjs';
-import { analyse } from './insights.mjs';
+import { analyse, digestSummary } from './insights.mjs';
 import { hostSampler } from './host.mjs';
 import { createHostHistory, historyWindows } from './host-history.mjs';
-import { readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -152,7 +152,7 @@ app.get('/api/servidor/historico', (request, response) => {
   return response.status(503).json({ error: 'Histórico do ASUS indisponível.' });
 });
 
-app.get('/api/intelligence', async (_request, response) => {
+async function intelligence() {
   let points = null, room = null;
   try { points = history?.read('7d').points ?? null; } catch {}
   try {
@@ -160,8 +160,18 @@ app.get('/api/intelligence', async (_request, response) => {
     if (r.ok) room = (await r.json()).rows;
   } catch {}
   const view = shield?.read();
-  return response.json(analyse({ host: points, room: Array.isArray(room) ? room : null, rows: view?.rows ?? null,
-    nexus: view?.nexus ?? null, now: Math.floor(Date.now()/1000) }));
+  return analyse({ host: points, room: Array.isArray(room) ? room : null, rows: view?.rows ?? null,
+    nexus: view?.nexus ?? null, now: Math.floor(Date.now()/1000) });
+}
+// Só a produção escreve o resumo que o relatório diário do Telegram lê.
+if (process.env.AEGIS_PORT === '8110') setInterval(async () => {
+  try {
+    writeFileSync('/history/report.json.tmp', JSON.stringify(digestSummary(await intelligence())), { mode: 0o600 });
+    renameSync('/history/report.json.tmp', '/history/report.json');
+  } catch { console.error('Intelligence: resumo indisponível.'); }
+}, 300000).unref();
+app.get('/api/intelligence', async (_request, response) => {
+  response.json(await intelligence());
 });
 
 app.get('/api/servidor/inventario', (_request, response) => {

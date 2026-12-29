@@ -37,7 +37,29 @@ def load(now):
     if f.is_symlink() or f.stat().st_size>2000000:raise ValueError()
     v=json.loads(f.read_text())
     if not -5<=now-v['at']<=120:raise ValueError()
+    try:
+        r=folder/'report.json'
+        if not r.is_symlink() and r.stat().st_size<20000:v['report']=json.loads(r.read_text())
+    except (OSError,ValueError):pass
     return v
+
+METRICS={'cpu':'CPU','ram':'memória','temperature':'temperatura do CPU','room':'temperatura do quarto','humidity':'humidade do quarto'}
+
+def extra(report,now):
+    # Acrescenta ao resumo diário. Só nomes fixos e números, e só com um relatório recente.
+    if not isinstance(report,dict) or type(report.get('at'))!=int or not -5<=now-report['at']<=900:return ''
+    def known(k):
+        v=report.get(k)
+        return [METRICS[x] for x in v if x in METRICS] if isinstance(v,list) else []
+    def count(k):
+        v=report.get(k)
+        return v if type(v)==int and 0<=v<=100000 else None
+    lines=[]
+    if known('checked'):lines.append('Fora do habitual: '+(', '.join(known('anomalies')) or 'nada'))
+    online,total,days=count('online'),count('devices'),count('diskDays')
+    if online is not None and total is not None:lines.append(f'Tailnet: {online}/{total} online')
+    if days is not None and days<90:lines.append(f'Disco: cerca de {days} dias livres ao ritmo atual')
+    return ''.join('\n'+x for x in lines)
 
 DAILY=Path('/etc/aegis-notify-daily')
 SOURCES={'dns':'Pi-hole','backup':'Recovery','docker':'Docker','cf':'Túneis','http':'HTTP',
@@ -79,7 +101,7 @@ def digest(db,v,send,now):
     key='daily-'+str(day)
     if db.execute('SELECT 1 FROM sent WHERE k=?',(key,)).fetchone():return
     send('AEGIS · '+time.strftime('%d/%m/%Y UTC',time.gmtime(day))+
-         '\nAbertos {opened} · Encerrados {closed}\nUrgentes {urgent} · Pico de ativos {peak}\nIntervalos observados {slots}/288 · Com dados parciais {gaps}'.format(**r))
+         '\nAbertos {opened} · Encerrados {closed}\nUrgentes {urgent} · Pico de ativos {peak}\nIntervalos observados {slots}/288 · Com dados parciais {gaps}'.format(**r)+extra(v.get('report'),now))
     with db:
         db.execute('INSERT INTO sent VALUES(?,?)',(key,now))
         db.execute('UPDATE meta SET n=n+1,last=?',(now,))
@@ -188,6 +210,13 @@ def diagnose(test):
         print(method,'· OK',flush=True)
     return 0
 
+def preview():
+    now=int(time.time())
+    try:text=extra(load(now).get('report'),now)
+    except Exception:text=''
+    print(text.strip() or 'Sem resumo recente. O dashboard escreve-o de 5 em 5 minutos.')
+    return 0
+
 def run():
     now=int(time.time())
     status=dict(at=now,state='waiting',count=0,last=None)
@@ -213,6 +242,6 @@ def run():
     return int(status['state']=='failed')
 
 if __name__=='__main__':
-    try:result=run()
+    try:result=preview() if sys.argv[1:]==['preview'] else run()
     except Exception:sys.exit('Erro local do serviço de notificações')
     sys.exit(result)

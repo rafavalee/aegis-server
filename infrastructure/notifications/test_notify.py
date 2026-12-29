@@ -131,3 +131,13 @@ class Consolidation(unittest.TestCase):
         self.v['changes']=[dict(at=self.t+1,name='aegis-preview-20261221-210825-2dbd44',kind='added')]
         notify.process(self.db,self.v,self.msg.append,self.t+182)
         self.assertEqual(len(self.msg),1)
+
+class Extra(unittest.TestCase):
+    def test_only_fixed_names_and_fresh_reports_are_added(self):
+        report=dict(at=1000,checked=['cpu'],anomalies=['cpu','<script>'],online=1,devices=3,diskDays=12)
+        text=notify.extra(report,1100)
+        self.assertIn('Fora do habitual: CPU',text)
+        self.assertIn('Tailnet: 1/3 online',text)
+        self.assertNotIn('script',text)
+        self.assertEqual(notify.extra(report,5000),'')
+        self.assertEqual(notify.extra(None,1100),'')

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-29 · V15 Daily report
+
+- The daily Telegram summary adds unusual metrics, tailnet devices online and disk runway. Only fixed names and numbers are sent.
+
 ## 2026-12-29 · V13.9 Diagnostics
 
 - ESP32 diagnostics on the Atmosphere page: signal, reception, sensor failures, boot time and gaps.
