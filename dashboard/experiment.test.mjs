@@ -37,3 +37,24 @@ test('ignora repetições da mesma falha e abre novo incidente após recuperaç�
   assert.equal(result.independent.length, 2);
   assert.equal(result.correlated.length, 2);
 });
+
+test('ensaio sobreposto de 3/12: a correlação junta duas causas conhecidas', async () => {
+  const fs = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { DatabaseSync } = await import('node:sqlite');
+  const { analisarEnsaio } = await import('./analisar-ensaio.mjs');
+  const trace = JSON.parse(fs.readFileSync(new URL('../experiments/overlap/trace-20261203.json', import.meta.url)));
+  const dir = fs.mkdtempSync(join(tmpdir(), 'aegis-overlap-'));
+  try {
+    const db = new DatabaseSync(join(dir, 'observations.sqlite'));
+    db.exec('CREATE TABLE observations(' + trace.columns.join(',') + ')');
+    const insert = db.prepare('INSERT INTO observations VALUES(?,?,?,?,?,?,?)');
+    for (const row of trace.observations) insert.run(...row);
+    db.close();
+    fs.writeFileSync(join(dir, 'actions.tsv'), trace.actions.map(a => a.join('\t')).join('\n'));
+    const result = analisarEnsaio(dir);
+    assert.equal(result.independent.length, 2);
+    assert.equal(result.correlated.length, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
