@@ -11,7 +11,7 @@ cat > "$tmp/aegis" <<'CLI'
 """AEGIS deployment CLI. Single host, fixed loopback ports."""
 import argparse,fcntl,http.client,json,os,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
 from pathlib import Path
-V='1.2.0'
+V='1.2.1'
 H=Path.home()
 R=H/'aegis-deployment'
 G=H/'aegis-github'
@@ -265,13 +265,20 @@ def cleanup(s,close=False):
     retain()
     tags=docker('image','ls','--filter','label='+LABEL+'=build','--format','{{.Repository}}:{{.Tag}}').split()
     ids=docker('ps','-aq','--no-trunc').split()
-    used=set(docker('inspect','--format','{{.Image}}',*ids).split())
+    used=images_in_use(ids)
     for tag in tags:
         if not tag.startswith('aegis-release:'):continue
         info=json.loads(docker('image','inspect',tag))[0]
         if info['Id'] not in used and (info['Config'].get('Labels') or {}).get(LABEL)=='build':
             docker('image','rm','--no-prune',tag)
 
+def images_in_use(ids):
+    # Um contentor temporário pode desaparecer entre o ps e o inspect.
+    used=set()
+    for key in ids:
+        try:used.add(docker('inspect','--format','{{.Image}}',key))
+        except sp.CalledProcessError:pass
+    return used
 def main():
     parser=argparse.ArgumentParser(description='AEGIS • Debian / dashboard')
     parser.add_argument('action',choices='status doctor deploy rollback backup logs cleanup version preview close recover test history'.split())
@@ -343,9 +350,9 @@ CLI
 sudo -v
 if [[ -e "$target" || -L "$target" ]]; then
   if ! cmp -s "$tmp/aegis" "$target"; then
-    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "64330089b54907a33c274be03be5c2951af20baaaf5ea4dd838d3e212ede6041" ]] || { echo "CLI diferente da 1.1.0 original. Preservada."; exit 1; }
+    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "5063ba7a94a131a4d81fca6e6f002194e7570200dd12bfa16a2cb41d8bf172f7" ]] || { echo "CLI diferente da 1.2.0 original. Preservada."; exit 1; }
     mkdir -p "$HOME/aegis-deployment"
-    cp -n "$target" "$HOME/aegis-deployment/aegis-1.1.0.bak"
+    cp -n "$target" "$HOME/aegis-deployment/aegis-1.2.0.bak"
     staged=$(sudo mktemp /usr/local/bin/.aegis.XXXXXXXX)
     sudo install -o root -g root -m 755 "$tmp/aegis" "$staged"
     sudo mv -T "$staged" "$target"

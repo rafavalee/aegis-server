@@ -122,7 +122,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 @media(max-width:480px){.workspace-bar{flex-wrap:wrap;gap:4px}.rail nav button span,.compact .rail nav button span{font-size:min(.61rem,2.4vw)}}
 .nexus-list,.nexus-changes {list-style:none;padding:0;margin:0;width:100%}
 .nexus-list li {display:grid;grid-template-columns:2fr 1fr 1fr 1.5fr;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
-.nexus-list span small {display:block}
+.nexus-list span small,.nexus-list strong small {display:block;font-weight:400}
 .nexus-list em {margin-left:8px;padding:1px 7px;border:1px solid var(--accent);border-radius:999px;font-size:.7rem;font-style:normal}
 .nexus-up {color:var(--accent)}
 .nexus-changes li {padding:5px 0}

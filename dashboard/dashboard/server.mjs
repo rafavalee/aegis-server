@@ -4,6 +4,7 @@ import express from 'express';
 import { installAuth } from './auth.mjs';
 import { vaultRoutes } from './vault.mjs';
 import { piDashboard } from './pihole.mjs';
+import { lanDevices } from './lan.mjs';
 import { hostSampler } from './host.mjs';
 import { createHostHistory, historyWindows } from './host-history.mjs';
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
@@ -48,6 +49,11 @@ app.get('/api/link/dispositivos', (_request, response) => {
   } catch { return response.json(null); }
 });
 const piData = piDashboard();
+app.get('/api/nexus/rede', async (_request, response) => {
+  const devices = lanDevices(await piData.network(), Math.floor(Date.now()/1000));
+  if (!devices) return response.status(503).json({ error: 'Rede indisponível.' });
+  return response.json({ devices });
+});
 let shield;
 if(process.env.AEGIS_SHIELD_DB){
   try{

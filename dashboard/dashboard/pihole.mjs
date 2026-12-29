@@ -46,6 +46,14 @@ export function piDashboard({ base = 'http://127.0.0.1:8082/api/', request = fet
     return pending;
   };
   // Reuse authentication without fetching clients, domains or the query log in the background.
+  let lan, lanExpires = 0;
+  dashboard.network=async()=>{
+    if(Date.now()>=lanExpires){
+      lan=collect(true,{network:'network/devices?max_devices=200&max_addresses=5'}).catch(()=>({data:{}}));
+      lanExpires=Date.now()+60000;
+    }
+    return (await lan).data.network;
+  };
   dashboard.filterState=()=>collect(true,{blocking:routes.blocking});
   return dashboard;
 }

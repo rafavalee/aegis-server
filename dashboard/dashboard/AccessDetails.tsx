@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Nexus from './Nexus';
+import Lan from './Lan';
 
 type Entry = {name:string; path:string; folder:boolean};
 type Activity = {id:number; time:string; subject:string};
@@ -109,6 +110,6 @@ function Link() {
 }
 
 export default function AccessDetails({view}:{view:'vault'|'link'}) {
-  return view === 'vault' ? <Vault/> : <><Link/><Nexus/></>;
+  return view === 'vault' ? <Vault/> : <><Link/><Nexus/><Lan/></>;
 }
 

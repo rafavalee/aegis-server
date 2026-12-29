@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {nexus} from './dashboard/nexus.mjs';
+import {lanDevices} from './dashboard/lan.mjs';
 
 const peer=(ref,online,first)=>({ref,online,first,host:'h-'+ref});
 const open=()=>nexus(new DatabaseSync(':memory:'));
@@ -43,4 +44,15 @@ test('nexus history starts at its own first collection, not at the inherited fir
   const view=n.snapshot(90010);
   assert.equal(view.since,90000);
   assert.equal(view.devices[0].first,100);
+});
+
+test('lan devices hide hardware addresses and mark recent and new ones',()=>{
+  const now=200000;
+  const device=(id,first,last,ip,extra={})=>({id,hwaddr:'aa:bb:cc:dd:ee:0'+id,firstSeen:first,lastQuery:last,
+    numQueries:5,macVendor:'Exemplo',ips:[{ip,name:null}],...extra});
+  const list=lanDevices({devices:[device(1,100,now-30,'192.0.2.10'),device(2,now-60,now-900,'192.0.2.11'),
+    device(3,100,now,'127.0.0.1'),{id:'x'}]},now);
+  assert.deepEqual(list.map(d=>[d.ref,d.active,d.isNew]),[[1,true,false],[2,false,true]]);
+  assert.doesNotMatch(JSON.stringify(list),/aa:bb/);
+  assert.equal(lanDevices({},now),null);
 });

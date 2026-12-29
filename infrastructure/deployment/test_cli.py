@@ -30,5 +30,17 @@ class Health(unittest.TestCase):
         self.assertIn('1 avisos', out)
 
 
+class Cleanup(unittest.TestCase):
+    def test_vanished_container_does_not_stop_cleanup(self):
+        cli = {'__name__': 'aegis_cli'}
+        exec(compile(source, 'aegis', 'exec'), cli)
+        def docker(*args):
+            if args[-1] == 'gone':
+                raise cli['sp'].CalledProcessError(1, 'docker')
+            return 'sha256:' + args[-1]
+        cli['docker'] = docker
+        self.assertEqual(cli['images_in_use'](['a', 'gone', 'b']), {'sha256:a', 'sha256:b'})
+
+
 if __name__ == '__main__':
     unittest.main()

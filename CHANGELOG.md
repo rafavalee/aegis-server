@@ -4,6 +4,8 @@
 
 - Presence history, 24-hour availability and new device marks for tailnet peers on the Link page.
 - The older tailnet snapshot on the same page now says when it is out of date.
+- Local network devices known to Pi-hole, without hardware addresses.
+- CLI 1.2.1: cleanup after a deploy no longer fails when a temporary container disappears.
 
 ## 2026-12-29 · V13.9 Stability · Deployed
 
