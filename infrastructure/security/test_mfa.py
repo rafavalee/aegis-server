@@ -24,7 +24,7 @@ class Mfa(unittest.TestCase):
         def ask(_):
             key = out.getvalue().split('Chave: ')[1].split('\n')[0].replace(' ', '')
             good = mfa.code(key, int(mfa.time.time() // 30))
-            return good if right else f'{(int(good) + 500000) % 1000000:06d}'
+            return good[:3] + ' ' + good[3:] + ' ' if right else f'{(int(good) + 500000) % 1000000:06d}'
 
         with contextlib.redirect_stdout(out):
             mfa.enable(self.hash, self.state, ask, check)

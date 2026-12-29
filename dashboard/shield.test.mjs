@@ -558,6 +558,6 @@ test('Access · with MFA enabled the password alone is not enough and a code wor
   assert.equal(refused.code,401);
   assert.match(refused.body,/name="code"/);
   const code=totpCode(base32(otpSecret),Math.floor(Date.now()/30000));
-  assert.equal((await login({password:pw,code})).code,303);
+  assert.equal((await login({password:pw,code:code.slice(0,3)+' '+code.slice(3)})).code,303);
   assert.equal((await login({password:pw,code})).code,401);
 });

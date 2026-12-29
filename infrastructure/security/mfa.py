@@ -59,7 +59,7 @@ def enable(path=HASH, state=STATE, ask=input, check=supports):
     print('\nNa app de autenticação, adiciona uma conta manualmente (tipo "por tempo"):\n')
     print('  Nome:  AEGIS dashboard')
     print('  Chave: ' + ' '.join(secret[i:i + 4] for i in range(0, 32, 4)) + '\n')
-    typed = ask('Escreve o código de 6 dígitos que a app mostra: ').strip()
+    typed = ask('Escreve o código de 6 dígitos que a app mostra: ').replace(' ', '')
     if not valid(secret, typed):
         raise RuntimeError('Código errado. Nada foi ligado.')
     write(path, [lines[0], 'totp:' + secret])

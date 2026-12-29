@@ -18,7 +18,7 @@ function loginPage(message = '', mfa = false) {
   </style><main><p>AEGIS · SOVEREIGN</p><h1>Entrar</h1>
   <form method="post" action="/login"><label for="password">Palavra-passe</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required>
-  ${mfa ? '<label for="code">Código de 6 dígitos</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>' : ''}
+  ${mfa ? '<label for="code">Código de 6 dígitos</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8" required>' : ''}
   <button type="submit">Abrir dashboard</button>${message ? '<small role="alert">' + message + '</small>' : ''}</form></main></html>`;
 }
 
@@ -72,7 +72,7 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}) {
     try {
       const { password, secret } = record();
       const correct = await passwordVerifier(password)(request.body?.password);
-      const step = secret && correct ? totpStep(secret, request.body?.code, usedStep) : null;
+      const step = secret && correct ? totpStep(secret, request.body?.code?.replace?.(/ /g, ''), usedStep) : null;
       if (!correct || (secret && step === null)) {
         event('failed');
         return response.status(401).type('html').send(page(secret ? 'Palavra-passe ou código incorretos.' : 'Palavra-passe incorreta.'));
