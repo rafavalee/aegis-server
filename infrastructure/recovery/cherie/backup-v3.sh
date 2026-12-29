@@ -27,7 +27,7 @@ cd "$work"
 
 # Read the deployment with the same privileges as its owner.
 runuser -u aegis -- tar -C "$base" --exclude=.git --exclude=node_modules \
-  --exclude=.next -cf - cherie-studio cherie-gateway > deployment.tar
+  --exclude=.next --exclude=cherie-studio/backups -cf - cherie-studio cherie-gateway > deployment.tar
 tar -tf deployment.tar > inventory
 for item in cherie-studio/{.env,compose.yaml,compose.override.yaml,compose.catalog.yaml,compose.catalog-edge.yaml,Caddyfile.public,Dockerfile,package.json,prisma/schema.prisma} \
             cherie-gateway/{.env,compose.yaml,gateway.mjs,Caddyfile}; do
