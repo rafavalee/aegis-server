@@ -4,11 +4,14 @@
 
 | Item | State |
 | --- | --- |
-| Dashboard V13.9 with the V14 slices (`3a1e9c0`) | Deployed with `aegis deploy`, CLI 1.2.1. The previous V14 build is kept as reserve. |
+| Dashboard V13.9 with the V14 and first V15 slices (`75b28a2`) | Deployed with `aegis deploy`, CLI 1.2.1. The previous build is kept as reserve. |
 | CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
 | V13.9 collector | Installed. The previous collector is kept privately on the host. |
 | V14 Nexus presence history | Installed as experimental. It listed the tailnet peers on the server. Availability needs more hours of observation. |
 | ESP32 disconnect and reconnect | Observed on V13.8: no signal while unplugged, automatic recovery, gap in the chart, settings confirmed. |
+| MQTT refusal checks | 6 of 6 passed on the server: no clear-text port, TLS with the private CA, anonymous and wrong credentials refused. |
+| Broker restart | Collector resubscribed after 2 s, first ESP32 reading after 16 s. One run. |
+| Server Wi-Fi loss | Collector lost the broker, then recovered without intervention. Recovery time not captured. |
 | Overlapping failure trial | Independent 2, correlated 1 for two known causes. One trial, simulated HTTP fault. |
 
 The state backup has run once. A read-only restore from the encrypted repository on the same host verified 124 files and 5 SQLite databases (`infrastructure/recovery/state/verify-state.py`).

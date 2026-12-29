@@ -14,7 +14,8 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [x] Install the collector and dashboard changes on the server.
 - [x] Restore and verify the newly backed up state on the same host.
 - [ ] Restore that state into services on a clean host.
-- [ ] IoT device diagnostics and MQTT security validation.
+- [x] IoT device diagnostics and MQTT security validation.
+- [x] Broker restart and server Wi-Fi loss: readings came back without intervention.
 
 ### V14 · Nexus
 - [ ] Presence history and 24-hour availability for tailnet devices. First slice installed, experimental.
