@@ -137,6 +137,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 .netmap circle.up {fill:var(--accent);stroke:var(--accent)}
 .netmap circle.hub {fill:var(--surface);stroke:var(--accent);stroke-width:4}
 .netmap text {fill:currentColor;font-size:13px;text-anchor:middle}
+.netmap text.side {text-anchor:start}
 .diag {margin:16px 0;padding:14px 0;border-top:1px solid var(--rule)}
 .diag summary {cursor:pointer}
 .diag .iq-stats {margin-top:14px}

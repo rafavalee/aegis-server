@@ -10,6 +10,7 @@ import { hostSampler } from './host.mjs';
 import { createHostHistory, historyWindows } from './host-history.mjs';
 import { readFileSync, readdirSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { analisarEnsaio } from '../analisar-ensaio.mjs';
@@ -51,7 +52,8 @@ app.get('/api/link/dispositivos', (_request, response) => {
 });
 const piData = piDashboard();
 app.get('/api/nexus/rede', async (_request, response) => {
-  const devices = lanDevices(await piData.network(), Math.floor(Date.now()/1000));
+  const devices = lanDevices(await piData.network(), Math.floor(Date.now()/1000),
+    Object.values(networkInterfaces()).flat().map(a => a.address));
   if (!devices) return response.status(503).json({ error: 'Rede indisponível.' });
   return response.json({ devices });
 });

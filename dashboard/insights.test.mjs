@@ -30,6 +30,9 @@ test('map places every node inside the drawing',()=>{
   const nodes=layout({tail:[{ref:'aaaaaaaaaaaa',online:true}],lan:[{ref:1,ip:'192.0.2.1',active:false}],room:'online',services:[{name:'x',up:true}]});
   assert.equal(nodes.length,4);
   assert.ok(nodes.every(n=>n.x>0&&n.x<900&&n.y>0&&n.y<540));
+  const many=layout({services:Array.from({length:20},(_,i)=>({name:'aegis-release-'+i,up:true}))});
+  assert.equal(many.length,14);
+  assert.ok(many.every((n,i)=>i===0||n.y-many[i-1].y>=30));
 });
 
 test('the summary for Telegram carries only identifiers and numbers',()=>{

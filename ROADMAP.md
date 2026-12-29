@@ -27,6 +27,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 
 ### V16 · Private Ecosystem, first slice
 - [x] Optional second factor on the dashboard login, enabled on the server.
+- [ ] Application portal on the Link page. Automated build passes, server check pending.
 
 ### V17 · Autonomy, first slice
 - [x] Preventive maintenance checks, verified with the server preview. Experimental.

@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {layout} from './netmap.mjs';
 
-type Node={key:string;group:string;label:string;up:boolean|null;x:number;y:number};
+type Node={key:string;group:string;label:string;up:boolean|null;x:number;y:number;side?:boolean};
 
 export default function NetMap(){
   const [nodes,set]=useState<Node[]>();
@@ -29,7 +29,7 @@ export default function NetMap(){
       {nodes.map(n=><line key={'e'+n.key} x1="450" y1="270" x2={n.x} y2={n.y} className={n.up?'up':''}/>)}
       <g><circle cx="450" cy="270" r="34" className="hub"/><text x="450" y="322">aegis-server</text></g>
       {nodes.map(n=><g key={n.key}><title>{n.group+' · '+(n.up===null?'estado desconhecido':n.up?'ativo':'inativo')}</title>
-        <circle cx={n.x} cy={n.y} r="11" className={n.up?'up':''}/><text x={n.x} y={n.y+28}>{n.label}</text></g>)}
+        <circle cx={n.x} cy={n.y} r="11" className={n.up?'up':''}/><text x={n.side?n.x+20:n.x} y={n.side?n.y+4:n.y+28} className={n.side?'side':''}>{n.label}</text></g>)}
     </svg>}
     <small>Cheio: ativo. Vazio: inativo ou sem informação. As linhas mostram o que o servidor observa, não a cablagem.</small>
   </section>;

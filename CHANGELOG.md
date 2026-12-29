@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 · V16 Application portal · Experimental
+
+- Applications panel on the Link page: public sites, and Pi-hole and Portainer through an SSH tunnel. No new ports are exposed.
+- Network map: service names no longer overlap, up to 14 services are shown, and the server no longer appears as a LAN device.
+
 ## 2026-12-29 · V15 Explained correlation
 
 - A grouped incident is shown as a hypothesis, and marked when the dependent service keeps failing more than 60 s after the cause recovered. Grouping counts are unchanged, including the documented false merge.
