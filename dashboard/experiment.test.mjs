@@ -38,13 +38,16 @@ test('ignora repetições da mesma falha e abre novo incidente após recuperaç�
   assert.equal(result.correlated.length, 2);
 });
 
-test('ensaio sobreposto de 3/12: a correlação junta duas causas conhecidas', async () => {
+test('ensaio sobreposto de 3/12: a correlação junta duas causas conhecidas', async (t) => {
   const fs = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { DatabaseSync } = await import('node:sqlite');
   const { analisarEnsaio } = await import('./analisar-ensaio.mjs');
-  const trace = JSON.parse(fs.readFileSync(new URL('../experiments/overlap/trace-20261203.json', import.meta.url)));
+  const file = new URL('../experiments/overlap/trace-20261203.json', import.meta.url);
+  // O deploy testa só a pasta dashboard; os dados do ensaio ficam fora dela.
+  if (!fs.existsSync(file)) return t.skip('dados do ensaio fora desta cópia');
+  const trace = JSON.parse(fs.readFileSync(file));
   const dir = fs.mkdtempSync(join(tmpdir(), 'aegis-overlap-'));
   try {
     const db = new DatabaseSync(join(dir, 'observations.sqlite'));
