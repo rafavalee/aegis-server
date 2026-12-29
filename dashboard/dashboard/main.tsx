@@ -19,7 +19,7 @@ import './sovereign.css';
 type DnsEvent = {id: number; time: number; domain: string; status: string};
 type Service = 'mariadb' | 'nextcloud';
 type Event = { id: number; service: Service };
-type Incident = { root: Service; events: Event[] };
+type Incident = { root: Service; events: Event[]; unexplained?: boolean };
 type Reading = {
   id: number; service: Service; observed_at: string; state: 'up' | 'down' | 'unknown';
   reason: string; http_status: number | null; duration_ms: number;
@@ -310,6 +310,8 @@ function Ensaios() {
         {selected.events.length > 1 && <p>Causa provável: {names[selected.root]}. Serviço associado: {
           selected.events.slice(1).map(event => names[event.service]).join(', ')
         }.</p>}
+        {selected.events.length > 1 && <p>Hipótese baseada em dependências e proximidade no tempo. Um erro genérico não exclui uma segunda causa.</p>}
+        {selected.unexplained && <p role="alert">A falha persistiu depois de a causa recuperar. Investiga o serviço associado em separado.</p>}
         <p>Leituras que abriram o incidente: {selected.events.map(event => `#${event.id}`).join(', ')}.</p>
         <p>Falha confirmada em {delay(report.delays[selected.root].detectionMs)} · Recuperação confirmada em {
           delay(report.delays[selected.root].recoveryMs)

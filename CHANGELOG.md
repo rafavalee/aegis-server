@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-29 · V15 Explained correlation
+
+- A grouped incident is shown as a hypothesis, and marked when the dependent service keeps failing more than 60 s after the cause recovered. Grouping counts are unchanged, including the documented false merge.
+
 ## 2026-12-29 · V17 Preventive maintenance · Experimental
 
 - The daily Telegram summary adds read-only checks: newer kernel waiting for a reboot, pending security updates, failed services, system disk above 85% and MQTT certificate expiry. A check that cannot run is listed as not verified. Nothing is changed automatically.

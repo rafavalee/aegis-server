@@ -4,7 +4,7 @@
 
 | Item | State |
 | --- | --- |
-| Dashboard V13.9 with the V14 and first V15 slices (`4069dac`) | Deployed with `aegis deploy`, CLI 1.2.1. The previous build is kept as reserve. |
+| Dashboard V13.9 with the V14 and first V15 slices (`41ebb0e`) | Deployed with `aegis deploy`, CLI 1.2.1. The previous build is kept as reserve. |
 | CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
 | V13.9 collector | Installed. The previous collector is kept privately on the host. |
 | V14 Nexus presence history | Installed as experimental. It listed the tailnet peers on the server. Availability needs more hours of observation. |
@@ -12,8 +12,8 @@
 | MQTT refusal checks | 6 of 6 passed on the server: no clear-text port, TLS with the private CA, anonymous and wrong credentials refused. |
 | Broker restart | Collector resubscribed after 2 s, first ESP32 reading after 16 s. One run. |
 | Server Wi-Fi loss | Collector lost the broker, then recovered without intervention. Recovery time not captured. |
-| Daily report extras | `notify.py preview` on the server showed no unusual metrics and 1 of 3 tailnet devices online. First scheduled message with these lines not yet observed. |
-| Second factor and maintenance checks | Automated tests only. Not yet installed on the server. |
+| Daily report extras | `notify.py preview` on the server showed no unusual metrics, 1 of 3 tailnet devices online and all five maintenance checks with nothing to do. First scheduled message with these lines not yet observed. |
+| Second factor | Enabled on the server with `mfa.py ligar` on `41ebb0e`, with a reserve that also supports it. |
 | Overlapping failure trial | Independent 2, correlated 1 for two known causes. One trial, simulated HTTP fault. |
 
 The state backup has run once. A read-only restore from the encrypted repository on the same host verified 124 files and 5 SQLite databases (`infrastructure/recovery/state/verify-state.py`).

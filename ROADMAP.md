@@ -26,10 +26,10 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [ ] Anomaly detection, incident grouping by time, suggestions and report. Experimental, needs days of data to judge.
 
 ### V16 · Private Ecosystem, first slice
-- [ ] Optional second factor on the dashboard login. Automated tests pass, server check pending.
+- [x] Optional second factor on the dashboard login, enabled on the server.
 
 ### V17 · Autonomy, first slice
-- [ ] Preventive maintenance checks in the daily summary. Automated tests pass, server check pending.
+- [x] Preventive maintenance checks, verified with the server preview. Experimental.
 
 ### Planned
 | Version | Theme | Scope |

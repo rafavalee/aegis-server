@@ -61,3 +61,15 @@ test('ensaio sobreposto de 3/12: a correlação junta duas causas conhecidas', a
     assert.equal(result.correlated.length, 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Correlação assinala a falha que persiste depois de a causa recuperar',()=>{
+  const map={nextcloud:['mariadb']};
+  const at=(service,state,time)=>({service,state,signal:service==='mariadb'?'local':'dependency',at:time});
+  const start=[at('mariadb','down',0),at('nextcloud','down',1000),at('mariadb','up',5000)];
+  const short=replay([...start,at('nextcloud','down',30000)],map,10000).correlated;
+  assert.equal(short.length,1);
+  assert.equal(short[0].unexplained,undefined);
+  const long=replay([...start,at('nextcloud','down',70000)],map,10000).correlated;
+  assert.equal(long.length,1);
+  assert.equal(long[0].unexplained,true);
+});

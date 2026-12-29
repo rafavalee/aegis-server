@@ -1,12 +1,17 @@
 import { pathToFileURL } from 'node:url';
 
-export function replay(observations, dependencies, windowMs) {
+export function replay(observations, dependencies, windowMs, graceMs = 60000) {
   const independent = [];
   const correlated = [];
   const active = new Map();
 
   for (const event of observations) {
+    const open = active.get(event.service);
+    // Falha que sobrevive à recuperação da causa: assinalada, sem alterar o agrupamento.
+    if (event.state === 'down' && open && open.incident.root !== event.service &&
+        event.at - open.incident.causeRecoveredAt > graceMs) open.incident.unexplained = true;
     if (event.state === 'up') {
+      if (open?.incident.root === event.service) open.incident.causeRecoveredAt = event.at;
       active.delete(event.service);
       continue;
     }
