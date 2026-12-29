@@ -32,6 +32,36 @@ function parseFolder(xml:string, folder:string):Entry[] {
   return entries.sort((a,b)=>Number(b.folder)-Number(a.folder) || a.name.localeCompare(b.name,'pt-PT'));
 }
 
+type CloudState={space:{used:number;free:number|null;unlimited:boolean}|null;server:{version:string;maintenance:boolean;needsUpgrade:boolean}|null;
+  shares:{total:number;links:number;unprotected:number;noExpiry:number;review:{path:string;expires:string|null}[]}|null};
+const size=(n:number)=>{const g=n>=1024**3;return (n/1024**(g?3:2)).toLocaleString('pt-PT',{maximumFractionDigits:1})+(g?' GiB':' MiB');};
+function Cloud(){
+  const [state,set]=useState<CloudState|null>();
+  useEffect(()=>{
+    const controller=new AbortController();
+    read<CloudState>('/api/vault/estado',controller.signal).then(set).catch(()=>{if(!controller.signal.aborted)set(null);});
+    return ()=>controller.abort();
+  },[]);
+  return <section className="access-panel nexus">
+    <h2>Estado do Nextcloud</h2>
+    {state===undefined&&<p>A consultar…</p>}
+    {state===null&&<p role="status">O Nextcloud não devolveu o estado.</p>}
+    {state&&<>
+      <div className="iq-stats">
+        <span>Espaço usado<b>{state.space?size(state.space.used):'—'}</b></span>
+        <span>Espaço livre<b>{state.space?.free!=null?size(state.space.free):state.space?.unlimited?'Sem limite':'—'}</b></span>
+        <span>Partilhas<b>{state.shares?.total??'—'}</b></span>
+        <span>Links públicos<b>{state.shares?.links??'—'}</b></span>
+      </div>
+      {state.server&&<p>Versão {state.server.version||'desconhecida'}{state.server.maintenance&&' · em manutenção'}{state.server.needsUpgrade&&' · precisa de concluir uma atualização'}</p>}
+      {state.shares&&(state.shares.review.length?<><h3>Links públicos sem palavra-passe</h3>
+        <ul className="nexus-changes">{state.shares.review.map((s,i)=><li key={s.path+i}>{s.path} <small>{s.expires?'até '+s.expires.split('-').reverse().join('/'):'sem data de fim'}</small></li>)}</ul></>:
+        <p>Nenhum link público ativo sem palavra-passe.</p>)}
+      <small>Só leitura. Contam as partilhas feitas pela tua conta.</small>
+    </>}
+  </section>;
+}
+
 function Vault() {
   const [folder,setFolder] = useState('');
   const [entries,setEntries] = useState<Entry[]>();
@@ -56,6 +86,7 @@ function Vault() {
     setEntries(undefined); setFilesError(''); setFolder(path);
   }
   return <>
+    <Cloud/>
     <section className="access-panel vault-files">
       <h2>Ficheiros</h2>
       <code>/{folder}</code>

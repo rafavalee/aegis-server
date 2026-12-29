@@ -89,7 +89,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 @media(max-width:660px) {
   .shell,.shell.compact {display:block}
   .rail {position:sticky;z-index:3;height:auto;gap:3px;padding:7px 10px;border-right:0;border-bottom:1px solid var(--rule)}
-  .rail nav {grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+  .rail nav {grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
   .rail nav button {padding:4px 0;justify-content:center;flex-direction:column;gap:2px;min-height:46px}
   .rail nav button span,.compact .rail nav button span {display:block;font-size:.61rem}
   .wordmark {display:none}
@@ -228,3 +228,49 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 .nx-bars span {overflow-wrap:anywhere;font-size:.85rem}
 .nx-bars i {height:12px;background:var(--accent);border-radius:0 4px 4px 0}
 .nx-bars b {font-weight:500;text-align:right}
+.dx {width:100%;border-top:1px solid var(--rule);padding-top:12px}
+.dx > summary {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:12px;align-items:baseline;cursor:pointer;min-height:34px}
+.dx > summary strong {font:400 1.35rem/1.2 var(--display)}
+.dx > summary strong small {display:block;margin-top:3px;font:400 .8rem/1.4 Inter,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.dx > summary time {color:var(--soft);font:.75rem/1.5 var(--mono)}
+.dx-cause {margin:12px 0;padding:2px 0 2px 16px;border-left:2px solid var(--rule)}
+.dx-forte {border-left-color:var(--green)}
+.dx-possivel {border-left-color:var(--accent)}
+.dx-cause h3 {margin:0 0 6px;font-size:1rem}
+.dx-cause h3 small {display:inline;margin-left:8px;font-weight:400;color:var(--soft)}
+.dx-cause ul {margin:0 0 8px;padding-left:18px}
+.dx-no strong {color:var(--warning)}
+.dx-cause summary {cursor:pointer;color:var(--accent);font-size:.85rem;min-height:30px}
+.dx-step {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0}
+.dx-step code {min-width:0;overflow-wrap:anywhere;font:.8rem/1.5 var(--mono)}
+.dx-step button {flex:none;min-height:36px;padding:4px 10px;border:1px solid var(--rule);border-radius:6px;background:transparent;color:inherit;font-size:.8rem;cursor:pointer}
+@media (max-width:640px) {.dx > summary {grid-template-columns:1fr auto}.dx > summary strong {grid-column:1/-1}}
+.au-faria {border-left-color:var(--warning)}
+.au-recusa {border-left-color:var(--soft)}
+.au-rules {list-style:none;width:100%;margin:0;padding:0}
+.au-rule {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+.au-rule .nx-check {display:flex;gap:10px;align-items:center;min-height:40px}
+.au-rule form {display:flex;gap:8px;align-items:center}
+.au-rule form input {width:72px;min-height:40px;padding:4px 8px;border:1px solid var(--rule);border-radius:6px;background:var(--paper);color:inherit;font:inherit}
+.au-rule form button {min-height:40px;padding:4px 12px;border:1px solid var(--accent);border-radius:6px;background:var(--raised);color:inherit}
+.au-rule form button:disabled {opacity:.4;border-color:var(--rule)}
+.au-rule > small {grid-column:1/-1}
+.nt-count {margin-left:7px;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--paper);font-size:.72rem}
+.nt header {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--rule)}
+.nt header h2 {margin:0;font:400 1.6rem/1.2 var(--display)}
+.nt header div {display:flex;gap:6px}
+.nt header button {min-height:40px;padding:4px 12px;border:1px solid var(--rule);border-radius:6px;background:transparent;color:inherit}
+.nt > p {padding:0 18px}
+.nt ul {list-style:none;margin:0;padding:6px;max-height:60vh;overflow-y:auto}
+.nt li button {display:flex;justify-content:space-between;gap:14px;width:100%;min-height:44px;padding:9px 12px;border:0;border-radius:6px;background:transparent;color:var(--soft);text-align:left}
+.nt li button:hover {background:var(--raised)}
+.nt li span {min-width:0;overflow-wrap:anywhere}
+.nt li time {flex:none;font:.75rem/1.7 var(--mono)}
+.nt .nt-new button {color:var(--ink)}
+.nt .nt-new.nt-urgente span::before {content:'Urgente · ';color:var(--red)}
+.nt .nt-new.nt-aviso span::before {content:'Aviso · ';color:var(--warning)}
+@media (max-width:640px) {.au-rule {grid-template-columns:1fr}.nt li button {flex-direction:column;gap:2px}}
+/* O servidor recusa qualquer alteração destas contas. Aqui só se escondem os controlos. */
+.readonly .nx-panel form,.readonly .nx-also button,.readonly .au-rule form,.readonly .device138,.readonly .shield-case > button,.readonly .shield-case label,.readonly .shield-case .shield-filters {display:none}
+.readonly .au-rule input {pointer-events:none}
+@media(max-width:480px) {.workspace-bar > div {flex-wrap:wrap;min-width:0}.workspace-bar .command-trigger,.workspace-bar select {padding-inline:8px;font-size:.85rem}}

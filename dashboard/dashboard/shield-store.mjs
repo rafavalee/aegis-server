@@ -4,6 +4,9 @@ import {audit,evaluateAccess} from './access.mjs';
 import {publish,delivery} from './notify.mjs';
 import {nexus} from './nexus.mjs';
 import {openInventory,networkFindings} from './inventory.mjs';
+import {readAccounts} from './accounts.mjs';
+import {openDiary} from './diary.mjs';
+import {openAutonomy} from './autonomy.mjs';
 import {evaluateEdge} from './edge.ts';
 import {perimeter} from './perimeter.ts';
 import {inventory} from './containers.ts';
@@ -32,6 +35,10 @@ export function openShield(file){
     try{network=nexus(db);}catch{console.error('Nexus: histórico indisponível.');}
     let catalogue;
     try{catalogue=openInventory(db);}catch{console.error('Nexus: inventário indisponível.');}
+    let autonomy;
+    try{autonomy=openAutonomy(db);}catch{console.error('Autonomy: armazenamento indisponível.');}
+    let diary;
+    try{diary=openDiary(db);}catch{console.error('Intelligence: memória indisponível.');}
     let view=null;
     // Experimental: uma falha do Nexus nunca interrompe o Shield.
     const history=(access,now)=>{
@@ -43,6 +50,9 @@ export function openShield(file){
     };
     return {
       audit:log.add,
+      accounts:()=>readAccounts(db),
+      diary:()=>diary??null,
+      autonomy:()=>autonomy??null,
       read:()=>view,
       discover(input,now){
         try{catalogue?.observe({...input,tail:view?.access?.tail?{at:view.access.at,peers:view.access.tail.peers}:null},now);}
@@ -100,6 +110,8 @@ export function openShield(file){
         const names=[...(ledger.docker?.current?.items??[]),...(ledger.docker?.changes??[])].map(x=>x.name);
         const dockerRefs=Object.fromEntries([...new Set(names)].map(name=>[name,createHash('sha256').update(name).digest('hex').slice(0,8)]));
         view={checks,days,dockerRefs,access:access?.report,nexus:history(access,now),notifications,at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
+        // Experimental: uma falha aqui nunca interrompe o Shield.
+        try{diary?.record(ledger.rows,ledger.docker?.changes,now);}catch{console.error('Intelligence: episódio não gravado.');}
       },
       close:()=>db.close()
     };
@@ -146,5 +158,5 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
     const view=store.read();
     const age=clock()-(view?.at??0);
     return failed || age<0 || age>90 ? null:view;
-  },inventory:()=>store.inventory(clock()),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
+  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
 }

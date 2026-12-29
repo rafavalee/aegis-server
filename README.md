@@ -4,7 +4,7 @@
 
 **Private infrastructure, in view.** One self-hosted dashboard for a home server: its services, its network, its security and the evidence behind every failure.
 
-**V14 Nexus · CLI 1.3.0** &nbsp; / &nbsp; **Runs on Debian 13** &nbsp; / &nbsp; **Research prototype**
+**V17 in simulation · CLI 1.4.0** &nbsp; / &nbsp; **Runs on Debian 13** &nbsp; / &nbsp; **Research prototype**
 
 [Showcase](#dashboard-showcase) · [Capabilities](#platform-capabilities) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Security](#security-architecture) · [Getting started](#getting-started)
 
@@ -40,6 +40,14 @@ Nexus joins ARP, NDP, Pi-hole, Tailscale, MQTT and an optional presence scan int
 | **Intelligence: unusual values and suggestions** | **Trials: what failed first?** |
 | ![Intelligence comparing the last hour with usual values](docs/assets/screenshots/intelligence-v14.webp) | ![Incident replay comparing independent detection with dependency correlation](docs/assets/screenshots/trials-v14.webp) |
 
+### Autonomy: decide before acting
+
+![Autonomy page with five recovery rules, their waiting times and the record of simulated decisions](docs/assets/screenshots/autonomy-v17.webp)
+
+The rules engine shows what AEGIS would do about a failure, and why it would hold back. It runs in simulation and cannot execute anything. The record of each decision will show whether real recovery is worth enabling.
+
+### Shield: incidents and evidence
+
 ![Shield incident history and the time of the last valid reading from each source](docs/assets/screenshots/shield-v14.webp)
 
 *Shield: seven days of incidents and the last valid reading from each source. Captures of the running server on 29 December 2026, cropped, with identifiers removed.*
@@ -54,11 +62,13 @@ Sovereign uses the original contour mark, an obsidian palette with restrained vi
 | **Shield** | Follows DNS filtering, backups, container configuration, public sites, Cloudflare tunnels, SSH and web access. Records incidents that can be acknowledged and annotated. |
 | **Link and Nexus** *(experimental)* | Interactive map and inventory of the home network, manual names and trust, timeline with export, and presence analysis. Also opens public sites, and Pi-hole and Portainer through an SSH tunnel. |
 | **Atmosphere** | An ESP32 sends indoor temperature, humidity and relative light over MQTT with TLS. History, comfort analysis, CSV export and device settings confirmed by the firmware. |
-| **Intelligence** *(experimental)* | Compares the last hour with usual values, estimates disk runway and groups incidents that start close together. Statistics and rules, with no AI models. |
-| **Vault** | Browses Nextcloud folders over WebDAV and shows recent activity. Files open in Nextcloud. |
+| **Intelligence** *(experimental)* | Compares the last hour with usual values and estimates disk runway. Assisted diagnosis ranks possible causes with evidence for and against, and read-only commands to check them. Daily and weekly reports stay on the server. Statistics and rules, with no AI models. |
+| **Autonomy** *(simulation)* | Five recovery rules with waiting times, daily limits and reasons to hold back. Records what it would have done and how long each problem took to end without it. |
+| **Vault** | Browses Nextcloud folders over WebDAV, shows recent activity, space and version, and lists public links without a password. Files open in Nextcloud. |
 | **Trials** | Replays laboratory failures with independent detection and dependency correlation, side by side. |
-| **Notifications** | Telegram incident alerts and a daily digest with unusual host metrics, tailnet presence and preventive maintenance checks. It never includes room measurements or device names. |
-| **Operations** | A command line tool that tests each revision, checks it in a preview, copies the databases, switches and can roll back. |
+| **Notifications** | A notice centre in the dashboard. Telegram incident alerts and a daily digest with unusual host metrics, tailnet presence and preventive maintenance checks, never room measurements or device names. |
+| **Accounts** | One main account with an optional second factor, and optional read-only accounts limited to chosen areas. |
+| **Operations** | A command line tool that tests each revision, checks it in a preview, copies the databases, switches and can roll back. `aegis verify` then watches the new version and recommends keeping it or not. |
 
 [Release status](docs/STATUS.md) separates what was verified on the server from what still needs observation.
 
@@ -115,11 +125,11 @@ The reboot durations are measured between completed probes. The observer samples
 | Boundary | Implemented measures |
 | --- | --- |
 | **Host and transport** | Debian administration through SSH with key authentication. The dashboard binds to host loopback and is reached via private Tailscale Serve HTTPS. |
-| **Application** | A salted scrypt hash, an optional time-based second factor with code reuse refused, a throttled login endpoint, 12-hour in-memory sessions and `Secure`, `HttpOnly`, `SameSite=Strict` cookies. API requests and WebSocket handshakes require a session. |
+| **Application** | Optional read-only accounts limited by area, denied by default. A salted scrypt hash, an optional time-based second factor with code reuse refused, a throttled login endpoint, 12-hour in-memory sessions and `Secure`, `HttpOnly`, `SameSite=Strict` cookies. API requests and WebSocket handshakes require a session. |
 | **Service integrations** | Nextcloud and Pi-hole credentials are mounted read-only from private host files. The dashboard container runs as a non-root UID with dropped capabilities and reads exported Docker inventory. |
 | **Recovery** | A Nextcloud archive was restored into a separate test stack. The Windows observer logs independently of the server. Automatic Pi-hole recovery was verified after reboot. |
 
-The current application is a private, single-user prototype. Encrypted backups reach a separate PC. Per-user access and off-site recovery remain open.
+The current application is a private prototype with one main account and optional read-only accounts. Encrypted backups reach a separate PC. Off-site recovery remains open.
 
 ## Getting Started
 
@@ -156,7 +166,7 @@ Read the [CLI operator guide](docs/DEPLOYMENT.md) before launching anything. See
 
 ## Development roadmap
 
-The [roadmap](ROADMAP.md) covers the V13.9 stability work, the V14 network features, the first features of V15 to V17 and what remains up to V18.
+The [roadmap](ROADMAP.md) covers the V13.9 stability work, the V14 network features, diagnosis (V15), accounts (V16), autonomy in simulation (V17) and what remains up to V18.
 
 **AEGIS Server · Sovereign**
 

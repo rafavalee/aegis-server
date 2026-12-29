@@ -9,9 +9,9 @@ trap 'rm -rf -- "$tmp"' EXIT
 cat > "$tmp/aegis" <<'CLI'
 #!/usr/bin/python3 -I
 """AEGIS deployment CLI. Single host, fixed loopback ports."""
-import argparse,fcntl,http.client,json,os,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
+import argparse,calendar,fcntl,http.client,json,os,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
 from pathlib import Path
-V='1.3.0'
+V='1.4.0'
 H=Path.home()
 R=H/'aegis-deployment'
 G=H/'aegis-github'
@@ -158,6 +158,53 @@ def health():
         if show(n+'.timer','-p','ActiveState').get('ActiveState')=='active' and show(n+'.service','-p','Result').get('Result')!='success':
             problems+=1;print('AVISO última execução falhou:',n)
     print('Serviços e backups:',str(problems)+' avisos' if problems else 'sem avisos')
+def verdict(x):
+    # Decide com o que foi observado. Nunca executa o rollback: só o recomenda.
+    bad=[]
+    if not x['running']:bad.append('O container parou.')
+    if x['oom']:bad.append('Ficou sem memória.')
+    if x['restarts']:bad.append(f"Reiniciou {x['restarts']} vez(es).")
+    if x['streak']>=3:bad.append(f"Falhou {x['streak']} verificações HTTP seguidas.")
+    if bad:return 'REPOR',bad
+    doubt=[]
+    if x['failed']:doubt.append(f"Falhou {x['failed']} de {x['samples']} verificações HTTP, sem se repetir.")
+    if x['dns'] is None or x['dns']>150:doubt.append('O Shield não tem uma leitura DNS recente.')
+    if x['errors']:doubt.append(f"O log tem {x['errors']} erro(s) desde o arranque.")
+    if x['incidents']:doubt.append('Incidentes abertos depois do arranque: '+', '.join(x['incidents'])+'. Podem não ser desta versão.')
+    return ('REVER',doubt) if doubt else ('MANTER',['Sem falhas durante a observação.'])
+def ledger(c):
+    db=sqlite3.connect((hist(c)/FILES[0]).as_uri()+'?mode=ro',uri=True)
+    try:return json.loads(db.execute('select body from shield_v1 where id=1').fetchone()[0])
+    finally:db.close()
+def verify(s,minutes):
+    c=get(s['active'])
+    began=calendar.timegm(time.strptime(c['State']['StartedAt'][:19],'%Y-%m-%dT%H:%M:%S'))
+    print(f'A observar {c["Name"]} durante {minutes} min. Podes parar com Ctrl+C.',flush=True)
+    x=dict(samples=0,failed=0,streak=0);streak=0
+    end=time.monotonic()+minutes*60
+    while True:
+        ok=probe(8110)
+        x['samples']+=1
+        streak=0 if ok else streak+1
+        x['failed']+=not ok
+        x['streak']=max(x['streak'],streak)
+        if x['streak']>=3 or time.monotonic()>=end:break
+        time.sleep(min(15,max(0.1,end-time.monotonic())))
+    c=inspect(s['active'])
+    x.update(running=c['State']['Running'],oom=c['State']['OOMKilled'],restarts=c['RestartCount'],dns=None,incidents=[])
+    try:
+        body=ledger(c)
+        x['dns']=time.time()-body['latest']['dns']
+        x['incidents']=sorted({r['id'].split('.')[0]+'.'+r['id'].split('.')[1] for r in body['rows'] if r['state']=='active' and r['first']>began})
+    except (sqlite3.Error,TypeError,KeyError,ValueError,IndexError):pass
+    log=sp.run(['sudo','-n','docker','--host=unix:///var/run/docker.sock','logs','--since',c['State']['StartedAt'],s['active']],stdout=sp.PIPE,stderr=sp.STDOUT,timeout=20).stdout.decode(errors='replace')
+    x['errors']=sum(any(k in line for k in ('Error:','Shield:','Nexus:','Intelligence:','Autonomy:','EACCES','EROFS')) for line in log.splitlines())
+    result,why=verdict(x)
+    print(result,'·',f"{x['samples']} verificações, {x['failed']} falhadas")
+    for line in why:print(' -',line)
+    if result=='REPOR':print('Para voltar à versão anterior: aegis rollback --confirm' if s.get('previous') else 'Sem reserva disponível para rollback.')
+    event('verificação '+result.lower(),s['active'])
+    return {'MANTER':0,'REVER':3,'REPOR':4}[result]
 def retain():
     # Only complete deployment snapshots created by 1.1+. Keep manual backups forever.
     copies=sorted((p for p in R.glob('auto-*') if p.is_dir() and not p.is_symlink() and (p/'.complete').is_file()),reverse=True)
@@ -290,7 +337,7 @@ def images_in_use(ids):
     return used
 def main():
     parser=argparse.ArgumentParser(description='AEGIS • Debian / dashboard')
-    parser.add_argument('action',choices='status doctor deploy rollback backup logs cleanup version preview close recover test history'.split())
+    parser.add_argument('action',choices='status doctor verify deploy rollback backup logs cleanup version preview close recover test history'.split())
     parser.add_argument('ref',nargs='?',default='HEAD')
     parser.add_argument('--confirm',action='store_true')
     a=parser.parse_args();op=a.action
@@ -327,6 +374,10 @@ def main():
             for n in ('edge','perimeter','shield-docker','recovery-status'):
                 print(n,cmd('systemctl','is-active','aegis-'+n+'.timer'))
             health()
+    elif op=='verify':
+        minutes=5 if a.ref=='HEAD' else int(a.ref) if a.ref.isdigit() else 0
+        need(1<=minutes<=60,'Indica entre 1 e 60 minutos. Exemplo: aegis verify 5')
+        sys.exit(verify(s,minutes))
     elif op=='backup':
         dst=R/('snapshot-'+uid());snapshot(hist(c),dst);print(dst)
     elif op=='logs':sp.run(['sudo','-n','docker','--host=unix:///var/run/docker.sock','logs','--tail','50',c['Id']],check=True)
@@ -351,6 +402,7 @@ def main():
 if __name__=='__main__':
     signal.signal(signal.SIGTERM,lambda *_:sys.exit(1))
     try:main()
+    except KeyboardInterrupt:sys.exit('Interrompido.')
     except Exception as e:
         print('AEGIS:',str(e) if isinstance(e,RuntimeError) else type(e).__name__,file=sys.stderr)
         sys.exit(1)
@@ -359,9 +411,9 @@ CLI
 sudo -v
 if [[ -e "$target" || -L "$target" ]]; then
   if ! cmp -s "$tmp/aegis" "$target"; then
-    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "4789c3ce7d670a91d23c10ad67c51eb87ed6cda23ca390488ccfb3ac79b01b39" ]] || { echo "CLI diferente da 1.2.1 original. Preservada."; exit 1; }
+    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "0ef5a09a94a7220b26720511ee018533b8fa333bd5966302860c5bee1c8822d9" ]] || { echo "CLI diferente da 1.3.0 original. Preservada."; exit 1; }
     mkdir -p "$HOME/aegis-deployment"
-    cp -n "$target" "$HOME/aegis-deployment/aegis-1.2.1.bak"
+    cp -n "$target" "$HOME/aegis-deployment/aegis-1.3.0.bak"
     staged=$(sudo mktemp /usr/local/bin/.aegis.XXXXXXXX)
     sudo install -o root -g root -m 755 "$tmp/aegis" "$staged"
     sudo mv -T "$staged" "$target"

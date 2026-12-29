@@ -7,6 +7,9 @@ import { piDashboard } from './pihole.mjs';
 import { lanDevices } from './lan.mjs';
 import { readNeighbors, readRouter } from './inventory.mjs';
 import { analyse, digestSummary } from './insights.mjs';
+import { notices } from './autonomy.mjs';
+import { gaps } from './diagnose.mjs';
+import { writeReports } from './reports.mjs';
 import { hostSampler } from './host.mjs';
 import { createHostHistory, historyWindows } from './host-history.mjs';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
@@ -22,8 +25,8 @@ import { readDrills } from './drills.mjs';
 const root = realpathSync(process.env.AEGIS_ENSAIOS ?? './ensaios');
 const app = express();
 app.disable('x-powered-by');
-const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 2 }),
-  process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash',kind=>shield?.audit(kind));
+const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 3 }),
+  process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash',kind=>shield?.audit(kind),()=>shield?.accounts()??[]);
 app.use('/api', (_request, response, next) => {
   response.set('Cache-Control', 'no-store');
   next();
@@ -185,15 +188,17 @@ app.get('/api/servidor/historico', (request, response) => {
   return response.status(503).json({ error: 'Histórico do ASUS indisponível.' });
 });
 
+const bootTime = () => host?.uptimeSeconds ? Math.floor(Date.parse(host.measuredAt)/1000) - host.uptimeSeconds : null;
 async function intelligence() {
-  let points = null, room = null;
-  try { points = history?.read('7d').points ?? null; } catch {}
+  let points = null, recent = null, room = null, episodes, changes = [];
+  try { points = history?.read('7d').points ?? null; recent = history?.read('24h').points ?? null; } catch {}
+  try { const diary = shield?.diary(); episodes = diary?.episodes(); changes = diary?.changes() ?? []; } catch {}
   try {
     const r = await fetch('http://127.0.0.1:8123/history/7d', { redirect: 'error', signal: AbortSignal.timeout(4500) });
     if (r.ok) room = (await r.json()).rows;
   } catch {}
   const view = shield?.read();
-  return analyse({ host: points, room: Array.isArray(room) ? room : null, rows: view?.rows ?? null,
+  return analyse({ recent, episodes, changes, boot: bootTime(), host: points, room: Array.isArray(room) ? room : null, rows: view?.rows ?? null,
     nexus: view?.nexus ?? null, now: Math.floor(Date.now()/1000) });
 }
 // Só a produção escreve o resumo que o relatório diário do Telegram lê.
@@ -209,6 +214,66 @@ if (process.env.AEGIS_PORT === '8110') {
   setTimeout(writeSummary, 60000).unref();
   setInterval(writeSummary, 300000).unref();
 }
+// Autonomia em simulação: avalia as regras e regista o que faria. O dashboard não tem meios para executar.
+function simulate() {
+  try {
+    const view = shield?.read(), autonomy = shield?.autonomy(), docker = view?.docker?.current;
+    if (!view || !autonomy) return;
+    let stops = [];
+    try { stops = gaps(history?.read('24h').points); } catch {}
+    autonomy.run({ rows: view.rows, containers: docker?.items.map(c => c.name) ?? null, at: docker?.at ?? 0,
+      changes: shield.diary()?.changes() ?? [], boot: bootTime(), stops, now: Math.floor(Date.now()/1000) });
+  } catch { console.error('Autonomy: avaliação não concluída.'); }
+}
+setTimeout(simulate, 20000).unref();
+setInterval(simulate, 30000).unref();
+const guarded = name => [(req, res, next) => {
+  if (req.headers.origin !== auth.origin || req.headers['x-aegis-action'] !== name) return res.sendStatus(403);
+  if (!req.is('application/json')) return res.sendStatus(415);
+  next();
+}, express.json({ limit: '1kb', inflate: false })];
+app.get('/api/autonomy', (_request, response) => {
+  try { return response.json(shield.autonomy().view(Date.now()/1000)); } catch { return response.status(503).json({ error: 'Autonomia indisponível.' }); }
+});
+app.post('/api/autonomy/regras/:id', ...guarded('autonomy'), (request, response) => {
+  try {
+    const status = shield.autonomy().change(request.params.id, request.body);
+    if (status !== 200) return response.sendStatus(status);
+    simulate();
+    return response.json(shield.autonomy().view(Date.now()/1000));
+  } catch { return response.sendStatus(503); }
+});
+app.get('/api/avisos', (_request, response) => {
+  try {
+    const now = Math.floor(Date.now()/1000), diary = shield.diary(), autonomy = shield.autonomy();
+    return response.json({ now, seen: autonomy.seen(), items: notices({ episodes: diary?.episodes(), log: autonomy.log(),
+      inventory: shield.inventory(), reports: diary?.reports(), now }) });
+  } catch { return response.status(503).json({ error: 'Avisos indisponíveis.' }); }
+});
+app.post('/api/avisos/vistos', ...guarded('avisos'), (request, response) => {
+  try { return response.sendStatus(shield.autonomy().see(request.body?.at, Date.now()/1000) ? 204 : 400); } catch { return response.sendStatus(503); }
+});
+// Relatórios guardados no servidor. Uma verificação leve de cinco em cinco minutos.
+async function keepReports() {
+  try {
+    const diary = shield?.diary();
+    if (diary && shield.read()) writeReports(diary, await intelligence(), Math.floor(Date.now()/1000));
+  } catch { console.error('Intelligence: relatório não guardado.'); }
+}
+setTimeout(keepReports, 90000).unref();
+setInterval(keepReports, 300000).unref();
+app.get('/api/intelligence/relatorios', (_request, response) => {
+  try { return response.json(shield.diary().reports()); } catch { return response.status(503).json({ error: 'Relatórios indisponíveis.' }); }
+});
+app.get('/api/intelligence/relatorios/:kind/:day', (request, response) => {
+  const { kind, day } = request.params;
+  if (!['diario', 'semanal'].includes(kind) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return response.sendStatus(404);
+  try {
+    const body = shield.diary().report(kind, day);
+    if (!body) return response.sendStatus(404);
+    return response.type('text/markdown').attachment('aegis-' + kind + '-' + day + '.md').send(body);
+  } catch { return response.sendStatus(503); }
+});
 app.get('/api/intelligence', async (_request, response) => {
   response.json(await intelligence());
 });
@@ -253,7 +318,7 @@ function snapshot() {
 }
 server.on('upgrade', (request, socket, head) => {
   const { origin } = request.headers;
-  if (stopping || request.url !== '/live' || origin !== auth.origin || !auth.sessionId(request)) {
+  if (stopping || request.url !== '/live' || origin !== auth.origin || !auth.sessionId(request) || !auth.may(request, 'core')) {
     socket.destroy();
     return;
   }
@@ -271,7 +336,7 @@ const liveTimer = setInterval(() => {
   const changed = current !== previous;
   previous = current;
   for (const connection of sockets.clients) {
-    if (!auth.sessionId(socketRequests.get(connection))) { connection.close(1008); continue; }
+    if (!auth.may(socketRequests.get(connection), 'core')) { connection.close(1008); continue; }
     if (changed && connection.readyState === WebSocket.OPEN && !connection.bufferedAmount) connection.send(current);
   }
 }, 2000).unref();

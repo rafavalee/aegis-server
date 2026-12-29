@@ -11,6 +11,8 @@ import Recovery from './Recovery.tsx';
 import RecoveryDrills from './RecoveryDrills';
 import AccessDetails from './AccessDetails';
 import Intelligence from './Intelligence';
+import Autonomy from './Autonomy';
+import Notices from './Notices';
 import { Command, modules, Symbol } from './Sovereign';
 import type { Theme, View } from './Sovereign';
 import './style.css';
@@ -94,7 +96,7 @@ function HostPanel({ host, online }: { host?: HostSample | null; online: boolean
     </div>
   </section>;
 }
-function Live({ overview, navigate }: { overview: boolean; navigate: (view: View) => void }) {
+function Live({ overview, navigate, allowed }: { overview: boolean; navigate: (view: View) => void; allowed: View[] }) {
   const [snapshot, setSnapshot] = useState<LiveSnapshot>();
   const [connection, setConnection] = useState<'connecting' | 'online' | 'offline'>('connecting');
   const [focused, setFocused] = useState<Service | 'all'>('all');
@@ -184,7 +186,7 @@ function Live({ overview, navigate }: { overview: boolean; navigate: (view: View
       </section>
       <section className="ecosystem">
         <h2>Ecossistema</h2>
-        <div className="module-grid">{modules.filter(item=>item.id !== 'live' && item.id !== 'ensaios').map(item=>
+        <div className="module-grid">{modules.filter(item=>item.id !== 'live' && item.id !== 'ensaios' && allowed.includes(item.id)).map(item=>
           <button type="button" key={item.id} onClick={()=>navigate(item.id)}><Symbol path={item.icon}/><span><strong>{item.name}</strong><small>{item.detail}</small></span><span aria-hidden="true">↗</span></button>)}</div>
       </section>
     </> : <section className="core-intro">
@@ -352,8 +354,23 @@ function Access({view}:{view:'vault'|'link'}) {
   </section>;
 }
 
+type Me = {name:string|null;admin:boolean;areas:string[]|null};
+const visible = (id:View, me:Me) => me.admin || (id === 'live' ? me.areas!.includes('core') : me.areas!.includes(id));
+
 function App() {
-  const [view, setView] = useState<View>('live');
+  const [me, setMe] = useState<Me|null>();
+  useEffect(() => {
+    // Sem resposta, mostra só o que não depende da conta: o servidor é que decide o acesso.
+    fetch('/api/eu').then(r => r.ok ? r.json() : null).then(setMe).catch(() => setMe(null));
+  }, []);
+  if (me === undefined) return null;
+  if (me === null) return <main className="workspace-content"><p role="alert">Não foi possível confirmar a conta. Recarrega a página.</p></main>;
+  return <Shell me={me}/>;
+}
+
+function Shell({me}:{me:Me}) {
+  const menu = modules.filter(item => visible(item.id, me));
+  const [view, setView] = useState<View>(menu[0].id);
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => {
@@ -375,12 +392,12 @@ function App() {
     return ()=>window.removeEventListener('keydown', shortcut);
   }, []);
   const current = modules.find(item=>item.id === view)!;
-  return <div className={`shell ${compact ? 'compact' : ''}`}>
+  return <div className={`shell ${compact ? 'compact' : ''} ${me.admin ? '' : 'readonly'}`}>
     <aside className="rail">
-      <button className="wordmark" type="button" onClick={()=>setView('live')} aria-label="AEGIS · Visão geral">
+      <button className="wordmark" type="button" onClick={()=>setView(menu[0].id)} aria-label="AEGIS · Visão geral">
         <span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span><strong>AEGIS</strong><small>SOVEREIGN</small></span>
       </button>
-      <nav aria-label="Módulos Aegis">{modules.map(item=>
+      <nav aria-label="Módulos Aegis">{menu.map(item=>
         <button type="button" aria-label={item.name} aria-current={view === item.id ? 'page' : undefined}
           key={item.id} title={item.name} onClick={()=>setView(item.id)}>
           <Symbol path={item.icon}/><span>{item.name}</span>
@@ -390,17 +407,17 @@ function App() {
     </aside>
     <main className="workspace">
       <header className="workspace-bar"><span className="crumb">AEGIS <span>/</span> {current.name}</span>
-        <div><button className="command-trigger" type="button" onClick={()=>setOpen(true)}>Pesquisar <kbd>Ctrl K</kbd></button>
+        <div>{me.admin ? <Notices navigate={setView}/> : <span className="crumb">{me.name} · só leitura</span>}<button className="command-trigger" type="button" onClick={()=>setOpen(true)}>Pesquisar <kbd>Ctrl K</kbd></button>
           <select aria-label="Tema" value={theme} onChange={event=>setTheme(event.target.value as Theme)}>
             <option value="obsidian">Obsidian</option><option value="porcelain">Porcelain</option><option value="system">Sistema</option>
           </select><form action="/logout" method="post"><button className="command-trigger" type="submit">Sair</button></form></div>
       </header>
       <div className="workspace-content">
-        {view === 'live' || view === 'core' ? <Live overview={view === 'live'} navigate={setView}/> :
-          view === 'atmosphere' ? <Atmosphere/> : view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : view === 'intel' ? <Intelligence/> : <Access view={view}/>}
+        {view === 'live' || view === 'core' ? <Live overview={view === 'live'} navigate={setView} allowed={menu.map(item => item.id)}/> :
+          view === 'atmosphere' ? <Atmosphere/> : view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : view === 'intel' ? <Intelligence/> : view === 'autonomy' ? <Autonomy/> : <Access view={view}/>}
       </div>
     </main>
-    <Command open={open} close={()=>setOpen(false)} navigate={setView} changeTheme={()=>setTheme(
+    <Command allowed={menu.map(item => item.id)} open={open} close={()=>setOpen(false)} navigate={setView} changeTheme={()=>setTheme(
       document.documentElement.dataset.theme === 'porcelain' || (theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
         ? 'obsidian' : 'porcelain'
     )}/>

@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-29 · V16 Viewer accounts and Nextcloud state · Experimental
+
+- Read-only accounts with permission by area, created on the server terminal. The main account, its password and its second factor are unchanged.
+- The server denies by default: these accounts cannot change anything, and a new route stays closed to them until it is assigned to an area. Vault and the notice centre belong to the main account only.
+- Changing or removing an account takes effect on the next request. Each account can have its own second factor.
+- Vault shows Nextcloud space, version, maintenance state, shares and public links without a password. Read only.
+
+## 2026-12-29 · V17 Rules engine, notice centre and deployment check · Experimental
+
+- Autonomy page: five rules decide what AEGIS would do about a failing site, tunnel, DNS filter, network collector or backup. **Simulation only.** The dashboard has no access to Docker or systemd and no code to run commands.
+- A rule refuses to act on uncertain readings, a shared cause, an unclear container, a database or a daily limit, and waits after a restart or a change. Each rule can be switched off and its waiting time changed.
+- Every decision is stored with the time the incident took to end without it. This record is what will show whether real execution is worth enabling.
+- Notice centre in the top bar: incidents, simulated decisions, new devices and reports from the last seven days, with a read mark.
+- CLI 1.4.0 adds `aegis verify [minutes]`. It observes the active version and recommends keep, review or roll back. It never rolls back by itself.
+
+## 2026-12-29 · V15 Assisted diagnosis, memory and reports · Experimental
+
+- Assisted diagnosis: incidents that start within five minutes are examined together. Each possible cause lists the evidence for and against, what it explains and read-only commands to check it. What nothing explains is listed as unexplained.
+- Evidence comes from rules, container changes, server restarts and gaps in the measurements. Independent causes at the same time stay separate. These are ranked hypotheses, not proven causes, and their accuracy is not measured. The first real incidents exposed a wrong link between a dashboard update and a traffic peak on a public site, now corrected.
+- Local memory of incidents for 90 days. Pairs that repeat at least three times, and more often than chance, are shown as happening together.
+- Daily report from 7:00 and a weekly summary on Mondays, stored on the server for 90 days and never sent. Telegram still receives only identifiers and numbers.
+- Local AI models remain out of scope for now.
+
 ## 2026-12-29 · V14.2 to V14.6 Nexus map, identity, timeline, analytics and Shield · Experimental
 
 - V14.2: interactive map with the router at the centre of the home. Search, filters, zoom, pan, movable nodes, full screen and a side panel. Lines never claim cabling or traffic.

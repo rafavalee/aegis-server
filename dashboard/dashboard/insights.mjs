@@ -1,3 +1,4 @@
+import {diagnoses,gaps,patterns} from './diagnose.mjs';
 // V15 Intelligence. Estatística e regras locais, sem serviços externos nem modelos.
 const median=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
 
@@ -24,22 +25,13 @@ export function diskForecast(points){
   return {perDay,daysLeft:Math.floor(v.at(-1).value/-perDay)};
 }
 
-// Incidentes que começaram com menos de cinco minutos entre si. Coincidência no tempo, não causa.
-export function clusters(rows,now){
-  const recent=rows.filter(r=>r.first>now-7*86400).sort((a,b)=>a.first-b.first),out=[];
-  for(const r of recent){
-    const last=out.at(-1);
-    if(last&&r.first-last.at(-1).first<=300)last.push(r);
-    else out.push([r]);
-  }
-  return out.filter(g=>g.length>1).slice(-5).reverse()
-    .map(g=>({at:g[0].first,titles:g.map(r=>r.title)}));
-}
-
 const METRICS=[['cpu','CPU do servidor','%',5],['ram','Memória usada','GiB',0.3],['temperature','Temperatura do CPU','°C',3],
   ['room','Temperatura do quarto','°C',1],['humidity','Humidade do quarto','%',4]];
 
-export function analyse({host,room,rows,nexus,now}){
+export function analyse({host,room,rows,nexus,now,recent,boot=null,changes=[],episodes}){
+  // A memória guarda 90 dias. Sem ela, usa os incidentes que o Shield ainda tem.
+  const past=(episodes?.length?episodes:(rows??[])).filter(r=>r.id);
+  const learned=patterns(past.map(r=>({rule:r.id,first:r.first})));
   const series={
     cpu:host?.map(p=>({time:p.time/1000,value:p.cpu})),ram:host?.map(p=>({time:p.time/1000,value:p.ram})),
     temperature:host?.map(p=>({time:p.time/1000,value:p.temperature})),
@@ -55,10 +47,21 @@ export function analyse({host,room,rows,nexus,now}){
   if(disk?.daysLeft!==null&&disk?.daysLeft<30)suggestions.push({level:'urgent',title:'Disco pode encher em cerca de '+disk.daysLeft+' dias',
     action:'Revê retenções de backup e volumes Docker antes de apagar qualquer ficheiro.'});
   const day=(rows??[]).filter(r=>r.first>now-86400);
-  return {at:now,metrics,disk,clusters:clusters(rows??[],now),suggestions,
+  return {at:now,metrics,disk,suggestions,learned,
+    diagnoses:diagnoses(past,{boot,changes,stops:gaps(recent),learned},now),
     sources:{host:!!host,room:!!room,incidents:!!rows,nexus:!!nexus},
     summary:{newIncidents:day.length,open:open.length,resolved:(rows??[]).filter(r=>r.resolved>now-86400).length,
       devices:nexus?.devices.length??null,online:nexus?.devices.filter(d=>d.online).length??null}};
+}
+
+const strengths={forte:'provável',possivel:'possível',fraca:'pouco provável'};
+function diagnosisLines(r){
+  const day=(r.diagnoses??[]).filter(d=>d.at>r.at-86400);
+  if(!r.sources.incidents)return ['- Sem dados.'];
+  if(!day.length)return ['- Sem incidentes.'];
+  return day.flatMap(d=>['- '+new Date(d.at*1000).toISOString().slice(11,16)+' UTC · '+d.titles.join(' + '),
+    ...d.hypotheses.map(h=>`  - ${h.cause} (${strengths[h.strength]}): ${[...h.yes,...h.no.map(x=>'Contra: '+x)].join(' ')}`),
+    ...(d.unexplained.length?['  - Por explicar: '+d.unexplained.join(', ')]:[])]);
 }
 
 export function reportText(r){
@@ -73,6 +76,7 @@ export function reportText(r){
     '## Métricas (última hora contra o habitual)',
     ...r.metrics.map(m=>m.state==='insufficient'?`- ${m.name}: dados insuficientes`:
       `- ${m.name}: ${n(m.value)} ${m.unit} (habitual ${n(m.usual)})${m.state==='anomaly'?' · FORA DO HABITUAL':''}`),'',
+    '## Diagnóstico das últimas 24 horas',...diagnosisLines(r),'',
     '## Sugestões',...(r.suggestions.length?r.suggestions.map(s=>`- ${s.title}: ${s.action}`):['- Sem sugestões.']),''].join('\n');
 }
 

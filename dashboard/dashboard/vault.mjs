@@ -29,6 +29,18 @@ export function vaultRoutes(app) {
     if (result.status !== 207) return response.status(502).json({error:'O Nextcloud devolveu HTTP ' + result.status + ' ao listar a pasta.'});
     return response.json({ xml: await result.text() });
   }));
+  // Cada parte falha sozinha: sem partilhas ainda mostra o espaço usado.
+  app.get('/api/vault/estado', route(async (_request,response) => {
+    const ocs = {headers:{'OCS-APIRequest':'true', Accept:'application/json'}};
+    const body = async (path, options, parse) => { try { const r = await upstream(path, options); return r.ok ? parse(await r[parse === quota ? 'text' : 'json']()) : null; } catch { return null; } };
+    const [space, server, shares] = await Promise.all([
+      body(user => '/remote.php/dav/files/' + encodeURIComponent(user) + '/', {method:'PROPFIND',headers:{Depth:'0','Content-Type':'application/xml'},
+        body:'<d:propfind xmlns:d="DAV:"><d:prop><d:quota-used-bytes/><d:quota-available-bytes/></d:prop></d:propfind>'}, quota),
+      body(() => '/status.php', {headers:{Accept:'application/json'}}, serverState),
+      body(() => '/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', ocs, shareSummary)]);
+    if (!space && !server && !shares) return response.status(502).json({error:'O Nextcloud não devolveu o estado.'});
+    return response.json({space, server, shares});
+  }));
   app.get('/api/vault/atividade', route(async (_request,response) => {
     const result = await upstream(() => '/ocs/v2.php/apps/activity/api/v2/activity?format=json&limit=20', {
       headers:{'OCS-APIRequest':'true', Accept:'application/json'},
@@ -41,3 +53,20 @@ export function vaultRoutes(app) {
   }));
 }
 
+export function quota(xml) {
+  const read = name => { const m = new RegExp('<(?:\\w+:)?' + name + '>(-?\\d{1,16})<').exec(xml); return m ? Number(m[1]) : null; };
+  const used = read('quota-used-bytes'), free = read('quota-available-bytes');
+  // O Nextcloud usa valores negativos quando não há limite ou não sabe calcular.
+  return used === null || used < 0 ? null : {used, free:free !== null && free >= 0 ? free : null, unlimited:free === -3};
+}
+export function serverState(v) {
+  return typeof v?.installed === 'boolean' ? {version:String(v.versionstring ?? '').slice(0,20), maintenance:v.maintenance === true, needsUpgrade:v.needsDbUpgrade === true} : null;
+}
+export function shareSummary(v, now = Date.now()) {
+  if (!Array.isArray(v?.ocs?.data)) return null;
+  const list = v.ocs.data, links = list.filter(s => s.share_type === 3);
+  const open = links.filter(s => !s.password && !s.share_with);
+  const expired = s => s.expiration && Date.parse(String(s.expiration).replace(' ', 'T')) < now;
+  return {total:list.length, links:links.length, unprotected:open.length, noExpiry:links.filter(s => !s.expiration).length,
+    review:open.filter(s => !expired(s)).slice(0,10).map(s => ({path:String(s.path ?? '').slice(0,200), expires:s.expiration ? String(s.expiration).slice(0,10) : null}))};
+}

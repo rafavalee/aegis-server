@@ -1,13 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { passwordVerifier } from './password.mjs';
+import { allows } from './accounts.mjs';
 import { authRecord, totpStep } from './totp.mjs';
 
 const cookie = '__Host-aegis-session';
 const lifetime = 12 * 60 * 60 * 1000;
 const loginCookie = 'Path=/; Secure; HttpOnly; SameSite=Strict';
 
-function loginPage(message = '', mfa = false) {
+// Verificada quando a conta não existe, para o tempo de resposta não a denunciar.
+const NOBODY = '0'.repeat(32) + ':' + '0'.repeat(64);
+
+function loginPage(message = '', mfa = false, accounts = false) {
   return `<!doctype html><html lang="pt-PT"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Entrar · Aegis</title><style>
   *{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#0d0e12;color:#f1f0ee;font:16px system-ui}
@@ -16,21 +20,26 @@ function loginPage(message = '', mfa = false) {
   input,button{margin:8px 0 16px;padding:12px;border:1px solid #514a60;border-radius:8px;font:inherit}
   input{background:#0d0e12;color:inherit}button{background:#b4a4d6;color:#171322;cursor:pointer}small{color:#e58e96}
   </style><main><p>AEGIS · SOVEREIGN</p><h1>Entrar</h1>
-  <form method="post" action="/login"><label for="password">Palavra-passe</label>
+  <form method="post" action="/login">${accounts ? '<label for="user">Conta (vazio para a principal)</label><input id="user" name="user" autocomplete="username" autocapitalize="none" maxlength="24">' : ''}<label for="password">Palavra-passe</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required>
-  ${mfa ? '<label for="code">Código de 6 dígitos</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8" required>' : ''}
+  ${mfa ? '<label for="code">Código de 6 dígitos' + (accounts ? ', se a conta o usar' : '') + '</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8"' + (accounts ? '' : ' required') + '>' : ''}
   <button type="submit">Abrir dashboard</button>${message ? '<small role="alert">' + message + '</small>' : ''}</form></main></html>`;
 }
 
-export function installAuth(app, form, origin, hashFile, audit=()=>{}) {
+export function installAuth(app, form, origin, hashFile, audit=()=>{}, listAccounts=()=>[]) {
   if (!origin || new URL(origin).origin !== origin || !origin.startsWith('https://')) {
     throw new Error('Configura AEGIS_ORIGIN com o endereço HTTPS do dashboard.');
   }
   // Relido a cada pedido: ligar ou desligar o MFA não exige reiniciar o container.
   const record = () => authRecord(readFileSync(hashFile, 'utf8'));
   passwordVerifier(record().password);
-  let usedStep = 0;
-  const page = message => loginPage(message, Boolean(record().secret));
+  const usedStep = new Map();
+  // Uma falha a ler as contas nunca impede a entrada da principal.
+  const accounts = () => { try { return listAccounts(); } catch { return []; } };
+  const page = message => {
+    const others = accounts();
+    return loginPage(message, Boolean(record().secret) || others.some(a => a.secret), others.length > 0);
+  };
   const sessions = new Map();
   function event(kind){try{audit(kind);}catch{}}
   function remove(id,kind){if(sessions.delete(id))event(kind);}
@@ -38,12 +47,20 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}) {
   let checking = false;
   function sessionId(request) {
     const value = request.headers.cookie?.match(/(?:^|;\s*)__Host-aegis-session=([a-f0-9]{64})(?=;|$)/)?.[1];
-    if (value && (sessions.get(value) ?? 0) > Date.now()) return value;
+    const session = value && sessions.get(value);
+    // Remover ou mudar uma conta termina as sessões dela no pedido seguinte.
+    if (session && session.expires > Date.now() && (session.name === null || current(session))) return value;
     if (value) remove(value,'expired');
+  }
+  const current = session => accounts().find(a => a.name === session.name && a.password === session.password);
+  // null: conta principal. undefined: sem sessão.
+  function account(request) {
+    const session = sessions.get(sessionId(request));
+    return session && (session.name === null ? null : current(session));
   }
   function prune() {
     const now = Date.now();
-    for (const [id, expiry] of sessions) if (expiry <= now) remove(id,'expired');
+    for (const [id, session] of sessions) if (session.expires <= now) remove(id,'expired');
     while (attempts.length && attempts[0] <= now - 60000) attempts.shift();
   }
 
@@ -70,18 +87,21 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}) {
     attempts.push(Date.now());
     checking = true;
     try {
-      const { password, secret } = record();
-      const correct = await passwordVerifier(password)(request.body?.password);
-      const step = secret && correct ? totpStep(secret, request.body?.code?.replace?.(/ /g, ''), usedStep) : null;
+      const typed = request.body?.user;
+      const name = typeof typed === 'string' && typed.trim() ? typed.trim().toLowerCase() : null;
+      const found = name === null ? record() : accounts().find(a => a.name === name);
+      const { password, secret } = found ?? { password: NOBODY, secret: null };
+      const correct = await passwordVerifier(password)(request.body?.password) && Boolean(found);
+      const step = secret && correct ? totpStep(secret, request.body?.code?.replace?.(/ /g, ''), usedStep.get(name) ?? 0) : null;
       if (!correct || (secret && step === null)) {
         event('failed');
-        return response.status(401).type('html').send(page(secret ? 'Palavra-passe ou código incorretos.' : 'Palavra-passe incorreta.'));
+        return response.status(401).type('html').send(page(record().secret || accounts().length ? 'Dados de entrada incorretos.' : 'Palavra-passe incorreta.'));
       }
-      if (step !== null) usedStep = step;
+      if (step !== null) usedStep.set(name, step);
       remove(sessionId(request),'replaced');
       if (sessions.size >= 32) remove(sessions.keys().next().value,'replaced');
       const id = randomBytes(32).toString('hex');
-      sessions.set(id, Date.now() + lifetime);
+      sessions.set(id, { expires: Date.now() + lifetime, name, password });
       event('login');
       return response.set('Set-Cookie', `${cookie}=${id}; ${loginCookie}; Max-Age=${lifetime / 1000}`).redirect(303, '/');
     } finally {
@@ -93,9 +113,17 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}) {
     response.set('Set-Cookie', `${cookie}=; ${loginCookie}; Max-Age=0`).redirect(303, '/login');
   });
   app.use((request, response, next) => {
-    if (sessionId(request)) return next();
+    const who = account(request);
+    if (who !== undefined) {
+      if (allows(who, request.method, request.path)) return next();
+      return request.path.toLowerCase().startsWith('/api') ? response.status(403).json({ error: 'Sem permissão para esta área.' }) : response.sendStatus(403);
+    }
     if (request.path.startsWith('/api/')) return response.status(401).json({ error: 'Inicia sessão no Aegis.' });
     return response.redirect(303, '/login');
   });
-  return { sessionId, origin, active(){prune();return sessions.size;} };
+  app.get('/api/eu', (request, response) => {
+    const who = account(request);
+    response.json(who ? { name: who.name, admin: false, areas: who.areas } : { name: null, admin: true, areas: null });
+  });
+  return { sessionId, origin, may(request, area) { const who = account(request); return who === null || Boolean(who?.areas.includes(area)); }, active(){prune();return sessions.size;} };
 }

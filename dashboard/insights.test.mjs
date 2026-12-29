@@ -20,9 +20,9 @@ test('disk forecast needs a day of data and a real decline',()=>{
 test('report states missing sources instead of zeros and groups close incidents',()=>{
   const empty=analyse({now:1000000});
   assert.match(reportText(empty),/Incidentes novos: sem dados/);
-  const row=(first,title)=>({first,title,action:'ver',level:'review',state:'active'});
+  const row=(first,title)=>({id:'x.'+title,first,title,action:'ver',level:'review',state:'active'});
   const full=analyse({now:1000000,rows:[row(999000,'A'),row(999100,'B'),row(500000,'C')]});
-  assert.deepEqual(full.clusters.map(c=>c.titles),[['A','B']]);
+  assert.deepEqual(full.diagnoses.map(d=>d.titles),[['A','B'],['C']]);
   assert.equal(full.suggestions.length,3);
 });
 

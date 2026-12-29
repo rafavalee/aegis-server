@@ -1,14 +1,16 @@
 import {useEffect,useState} from 'react';
 import {reportText} from './insights.mjs';
+import {ruleName} from './diagnose.mjs';
+import Diagnoses,{type Diagnosis} from './Diagnoses';
 
 type Metric={id:string;name:string;unit:string;state:'normal'|'anomaly'|'insufficient';value?:number;usual?:number;samples:number};
-type Report={at:number;metrics:Metric[];disk:{perDay:number;daysLeft:number|null}|null;clusters:{at:number;titles:string[]}[];
+type Report={at:number;metrics:Metric[];disk:{perDay:number;daysLeft:number|null}|null;diagnoses:Diagnosis[];learned:{a:string;b:string;hits:number;total:number}[];
   suggestions:{title:string;action:string;level:string}[];sources:Record<string,boolean>;summary:{newIncidents:number;open:number;resolved:number;devices:number|null;online:number|null}};
-const time=(s:number)=>new Date(s*1000).toLocaleString('pt-PT');
 const n=(v?:number)=>v===undefined?'—':v.toFixed(1);
 
 export default function Intelligence(){
   const [data,set]=useState<Report|null>();
+  const [saved,setSaved]=useState<{kind:string;day:string}[]>([]);
   useEffect(()=>{
     const controller=new AbortController();
     let timer:number;
@@ -16,6 +18,8 @@ export default function Intelligence(){
       try{
         const response=await fetch('/api/intelligence',{signal:controller.signal});
         set(response.ok?await response.json():null);
+        const list=await fetch('/api/intelligence/relatorios',{signal:controller.signal});
+        if(list.ok)setSaved(await list.json());
       }catch{if(!controller.signal.aborted)set(null);}
       finally{if(!controller.signal.aborted)timer=window.setTimeout(refresh,60000);}
     }
@@ -31,7 +35,7 @@ export default function Intelligence(){
   return <section className="access-view">
     <span className="eyebrow">Análise local · experimental</span>
     <h1>Intelligence</h1>
-    <p>Compara as medições com o habitual, junta incidentes próximos no tempo e sugere o que verificar. Usa só estatística e regras, no teu servidor.</p>
+    <p>Compara as medições com o habitual, procura causas prováveis para os incidentes e sugere o que verificar. Usa só estatística e regras, no teu servidor.</p>
     {data===undefined&&<p>A analisar…</p>}
     {data===null&&<p role="status">Análise indisponível.</p>}
     {data&&<>
@@ -45,6 +49,7 @@ export default function Intelligence(){
         </div>
         <button type="button" className="command-trigger" onClick={download}>Descarregar relatório</button>
       </div>
+      <Diagnoses list={data.diagnoses} ready={data.sources.incidents}/>
       <div className="access-panel nexus">
         <h2>Anomalias</h2>
         <ul className="nexus-list">{data.metrics.map(m=><li key={m.id}>
@@ -61,10 +66,16 @@ export default function Intelligence(){
         <ul className="nexus-changes">{data.suggestions.map((s,i)=><li key={i}><strong>{s.title}</strong><br/>{s.action}</li>)}</ul>
       </div>
       <div className="access-panel nexus">
-        <h2>Incidentes próximos no tempo</h2>
-        {!data.clusters.length&&<p>Nenhum grupo nos últimos 7 dias.</p>}
-        <ul className="nexus-changes">{data.clusters.map(c=><li key={c.at}><time>{time(c.at)}</time> · {c.titles.join(' + ')}</li>)}</ul>
-        <small>Começaram com menos de 5 minutos de intervalo. Isso não prova que um causou o outro.</small>
+        <h2>Costumam acontecer juntos</h2>
+        {!data.learned.length&&<p>Ainda sem repetições suficientes. Precisa de pelo menos três.</p>}
+        <ul className="nexus-changes">{data.learned.map(p=><li key={p.a+p.b}><strong>{ruleName(p.a)}</strong> e depois <strong>{ruleName(p.b)}</strong> · {p.hits} de {p.total} vezes</li>)}</ul>
+        <small>Em menos de 5 minutos e com mais frequência do que o acaso. Não prova que um causou o outro. Memória local de 90 dias.</small>
+      </div>
+      <div className="access-panel nexus">
+        <h2>Relatórios guardados</h2>
+        {!saved.length&&<p>O primeiro fica pronto às 7h.</p>}
+        <ul className="nexus-changes">{saved.slice(0,14).map(r=><li key={r.kind+r.day}><a href={'/api/intelligence/relatorios/'+r.kind+'/'+r.day}>{r.kind==='diario'?'Diário':'Semanal'} · {r.day.split('-').reverse().join('/')}</a></li>)}</ul>
+        <small>Todos os dias a partir das 7h e às segundas um resumo da semana. Ficam só no servidor, durante 90 dias.</small>
       </div>
     </>}
   </section>;

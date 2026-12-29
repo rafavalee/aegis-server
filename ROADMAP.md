@@ -1,6 +1,6 @@
 # AEGIS · Development roadmap
 
-**29 December 2026** · V14 Nexus deployed, early V15 to V17 features · [CLI](docs/DEPLOYMENT.md) 1.3.0 · [Evidence and limitations](docs/STATUS.md)
+**29 December 2026** · V14 to V17 features deployed, V17 in simulation · [CLI](docs/DEPLOYMENT.md) 1.4.0 · [Evidence and limitations](docs/STATUS.md)
 
 The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope. The versions below are a plan and may change.
 
@@ -28,22 +28,28 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [ ] V14.3 to V14.6: device names and trust, timeline with export, analytics, Shield notices. Installed, still to be observed in use.
 - [ ] V14 remaining: unusual presence patterns and link quality. Both need data the server does not have yet.
 
-### V15 · Intelligence, first slice
-- [ ] Anomaly detection, incident grouping by time, suggestions and report. Experimental, needs days of data to judge.
+### V15 · Intelligence
+- [ ] Anomaly detection and suggestions. Installed, experimental, needs days of data to judge.
+- [ ] Assisted diagnosis with evidence for and against. Installed and corrected after its first real incidents. Accuracy not measured.
+- [ ] Stored daily and weekly reports. Installed, first report not yet observed.
 
-### V16 · Private Ecosystem, first slice
+### V16 · Private Ecosystem
+- [x] Read-only accounts by area, with permission and removal checked on the server.
+- [x] Nextcloud version, shares and public links in Vault, checked on the server.
 - [x] Optional second factor on the dashboard login, enabled on the server.
 - [x] Application portal on the Link page, checked on the server.
 
-### V17 · Autonomy, first slice
+### V17 · Autonomy
+- [x] `aegis verify`, used after two deployments, and the notice centre. Experimental.
+- [ ] Rules engine in simulation. Installed, no decision observed yet.
+- [ ] Service recovery with real execution. Depends on what the simulation records show.
 - [x] Preventive maintenance checks, verified with the server preview. Experimental.
 
 ### Planned
 | Version | Theme | Scope |
 | --- | --- | --- |
-| V15 | Intelligence, remaining | Causal correlation beyond dependency hypotheses, assisted diagnosis, scheduled reports, optional local models |
-| V16 | Private Ecosystem, remaining | Deeper Nextcloud integration, Immich, central users, MFA for the other services, per-service permissions, portal with single sign-on |
-| V17 | Autonomy, remaining | Service recovery, smart rollback, rules engine, central notifications |
+| V15 | Intelligence, remaining | Measured accuracy of the diagnosis against labelled trials, optional local models |
+| V16 | Private Ecosystem, remaining | Immich, MFA for the other services, portal with single sign-on and users shared across services |
 | V18 | Sovereign Platform | Multiple servers, reproducible installation, modular configuration, central management, full documentation, open source distribution |
 
 ## Submission priorities

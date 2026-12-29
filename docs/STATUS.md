@@ -6,6 +6,11 @@
 | --- | --- |
 | V14 Nexus dashboard | A trial build was deployed at 19:38 with CLI 1.3.0: 124 Node tests passed on the server, 1 skipped, and `aegis doctor` reported no warnings. `62d64b6` was kept as reserve. |
 | Nexus collector and scan | Installed. The passive collector alone knew 5 devices, and the scan got answers from 10. Browser check: 12 devices, all five sources current and names supplied by the router. |
+| V15 to V17 dashboard | Deployed in three steps on the evening of 29 December. The last trial build passed 151 Node tests on the server, 1 skipped. `aegis verify` reported keep, with 9 checks and no failures. |
+| V15 diagnosis on real incidents | The first browser check showed a wrong hypothesis: a dashboard update offered as the cause of a traffic peak on a public site. The rule was corrected and a regression test added. Several incidents had no identified cause. Accuracy is not measured. |
+| V16 viewer account | A test account saw only the three areas granted. After removal, its open session was sent to the login page on the next request. |
+| V16 Nextcloud state | Vault read version, shares and public links on the server. |
+| V17 autonomy | The rules loaded and had nothing to decide. No simulated decision has been observed yet. |
 | Backups of the day | Four backup services ended with success. The Chérie and infrastructure copies reached the PC at 20:00 and 20:15. The infrastructure copy was made at 15:35, before Nexus was installed. |
 | Nexus features still to observe | Manual names and joined identities after a deploy, Shield notices, the timeline and the 24-hour analysis need more use or more hours of data. |
 | CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
