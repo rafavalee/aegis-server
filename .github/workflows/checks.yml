@@ -19,5 +19,12 @@ jobs:
       - run: npm test
       - run: npm ci --no-fund --no-audit
       - run: npm run build
-      - run: python3 -m compileall -q ../infrastructure/recovery
+      - run: python3 -m compileall -q ../infrastructure ../scripts
+      - name: Python tests
+        working-directory: .
+        run: |
+          set -e
+          for d in dashboard infrastructure/access infrastructure/atmosphere infrastructure/notifications infrastructure/recovery/drills infrastructure/recovery/status; do
+            (cd "$d" && python3 -B -m unittest discover -p 'test_*.py')
+          done
       - run: find ../infrastructure ../scripts . -path '*/node_modules' -prune -o -name '*.sh' -print0 | xargs -0 -n1 bash -n

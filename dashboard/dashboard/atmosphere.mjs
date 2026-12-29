@@ -10,7 +10,7 @@ export async function atmosphere(req,res, get=fetch){
   try{
     const [status,h]=await Promise.all([read('status'),read('history/'+period)]);
     if(!['waiting','online','sensor_error','offline','collector_offline'].includes(status.state) ||
-      h.interval!==periods.get(period)||!Array.isArray(h.rows)||h.rows.length>1441)throw Error();
+      h.interval!==periods.get(period)||!Array.isArray(h.rows)||h.rows.length>1442)throw Error();
     const rows=h.rows.map(({minuteUTC,t,h,lightPct,total,valid})=>{
       if(![minuteUTC,lightPct,total,valid].every(Number.isFinite) || (valid && ![t,h].every(Number.isFinite)))throw Error();
       return {minuteUTC,t,h,lightPct,total,valid};

@@ -116,6 +116,11 @@ app.get('/api/ensaios/:id', (request, response) => {
   }
 });
 app.use(express.static(fileURLToPath(new URL('./dist/', import.meta.url))));
+// Nunca devolver caminhos ou stack traces, mesmo antes da autenticação.
+app.use((error, _request, response, next) => {
+  if (response.headersSent) return next(error);
+  return response.sendStatus(error.status >= 400 && error.status < 500 ? error.status : 500);
+});
 
 const server = app.listen(Number(process.env.AEGIS_PORT ?? 8090), process.env.AEGIS_BIND ?? '127.0.0.1');
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
