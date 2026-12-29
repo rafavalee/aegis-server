@@ -2,7 +2,7 @@
 from contextlib import closing
 from urllib.error import HTTPError,URLError
 import socket,ssl
-import hashlib, json, os, re, sqlite3, sys, tempfile, time
+import hashlib, importlib.util, json, os, re, sqlite3, sys, tempfile, time
 from pathlib import Path
 from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler, Request
 
@@ -61,6 +61,15 @@ def extra(report,now):
     if days is not None and days<90:lines.append(f'Disco: cerca de {days} dias livres ao ritmo atual')
     return ''.join('\n'+x for x in lines)
 
+def maintenance():
+    # Carregado pelo caminho: com python3 -I a pasta do script não entra no sys.path.
+    try:
+        spec=importlib.util.spec_from_file_location('aegis_maintenance',Path(__file__).with_name('maintenance.py'))
+        module=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.report()
+    except Exception:return ''
+
 DAILY=Path('/etc/aegis-notify-daily')
 SOURCES={'dns':'Pi-hole','backup':'Recovery','docker':'Docker','cf':'Túneis','http':'HTTP',
          'traffic':'Tráfego','waf':'Cloudflare','journal':'Diário','tail':'Tailscale',
@@ -92,7 +101,7 @@ def health(db,v,send,now):
                 else:db.execute('DELETE FROM watch WHERE k=?',(k,))
             db.execute('UPDATE meta SET n=n+1,last=?',(now,))
 
-def digest(db,v,send,now):
+def digest(db,v,send,now,care=lambda:''):
     day=(now//86400-1)*86400
     r=v.get('summary')
     if now%86400<8*3600 or not isinstance(r,dict) or r.get('day')!=day:return
@@ -101,7 +110,7 @@ def digest(db,v,send,now):
     key='daily-'+str(day)
     if db.execute('SELECT 1 FROM sent WHERE k=?',(key,)).fetchone():return
     send('AEGIS · '+time.strftime('%d/%m/%Y UTC',time.gmtime(day))+
-         '\nAbertos {opened} · Encerrados {closed}\nUrgentes {urgent} · Pico de ativos {peak}\nIntervalos observados {slots}/288 · Com dados parciais {gaps}'.format(**r)+extra(v.get('report'),now))
+         '\nAbertos {opened} · Encerrados {closed}\nUrgentes {urgent} · Pico de ativos {peak}\nIntervalos observados {slots}/288 · Com dados parciais {gaps}'.format(**r)+extra(v.get('report'),now)+care())
     with db:
         db.execute('INSERT INTO sent VALUES(?,?)',(key,now))
         db.execute('UPDATE meta SET n=n+1,last=?',(now,))
@@ -215,6 +224,7 @@ def preview():
     try:text=extra(load(now).get('report'),now)
     except Exception:text=''
     print(text.strip() or 'Sem resumo recente. O dashboard escreve-o de 5 em 5 minutos.')
+    print(maintenance().strip() or 'Manutenção: não verificada.')
     return 0
 
 def run():
@@ -228,7 +238,7 @@ def run():
             process(db,v if v is not None else dict(rows=[],changes=[]),telegram,now)
             health(db,v,telegram,now)
             if v:
-                if status['daily']:digest(db,v,telegram,now)
+                if status['daily']:digest(db,v,telegram,now,maintenance)
                 status['state']='ready'
             status['digest']=db.execute("SELECT max(t) FROM sent WHERE k LIKE 'daily-%'").fetchone()[0]
         except Exception as exc:

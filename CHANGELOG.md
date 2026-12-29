@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-29 · V17 Preventive maintenance · Experimental
+
+- The daily Telegram summary adds read-only checks: newer kernel waiting for a reboot, pending security updates, failed services, system disk above 85% and MQTT certificate expiry. A check that cannot run is listed as not verified. Nothing is changed automatically.
+
+## 2026-12-29 · V16 Second factor · Experimental
+
+- Optional TOTP code on the dashboard login, switched with `infrastructure/security/mfa.py`. Codes cannot be reused and the failed attempt limit still applies.
+
 ## 2026-12-29 · V15 Daily report
 
 - The daily Telegram summary adds unusual metrics, tailnet devices online and disk runway. Only fixed names and numbers are sent.

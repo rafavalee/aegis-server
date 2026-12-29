@@ -25,12 +25,18 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 ### V15 · Intelligence, first slice
 - [ ] Anomaly detection, incident grouping by time, suggestions and report. Experimental, needs days of data to judge.
 
+### V16 · Private Ecosystem, first slice
+- [ ] Optional second factor on the dashboard login. Automated tests pass, server check pending.
+
+### V17 · Autonomy, first slice
+- [ ] Preventive maintenance checks in the daily summary. Automated tests pass, server check pending.
+
 ### Planned
 | Version | Theme | Scope |
 | --- | --- | --- |
 | V15 | Intelligence, remaining | Causal correlation, assisted diagnosis, scheduled reports, optional local models |
-| V16 | Private Ecosystem | Deeper Nextcloud integration, Immich, central users, MFA, per-service permissions, private app portal |
-| V17 | Autonomy | Service recovery, checked deployments, smart rollback, rules engine, central notifications, preventive maintenance |
+| V16 | Private Ecosystem, remaining | Deeper Nextcloud integration, Immich, central users, MFA for the other services, per-service permissions, private app portal |
+| V17 | Autonomy, remaining | Service recovery, smart rollback, rules engine, central notifications |
 | V18 | Sovereign Platform | Multiple servers, reproducible installation, modular configuration, central management, full documentation, open source distribution |
 
 ## Submission priorities

@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 dir=/usr/local/lib/aegis-notify
 case "${1:-check}" in
 check)
-  python3 -B -m unittest -v test_notify
+  python3 -B -m unittest -v test_notify test_maintenance
   bash -n locate.sh
   ;;
 enable)
@@ -15,7 +15,7 @@ enable)
     exit 1
   fi
   sudo install -d -o root -g root -m 755 "$dir"
-  sudo install -o root -g root -m 644 notify.py locate.sh "$dir/"
+  sudo install -o root -g root -m 644 notify.py maintenance.py locate.sh "$dir/"
   sudo install -o root -g root -m 644 aegis-notify.{service,timer} /etc/systemd/system/
   sudo install -d -m 700 /etc/aegis-notify
   sudo bash "$dir/locate.sh"
@@ -38,6 +38,7 @@ update)
   bash ./install.sh check
   sudo test -f "$dir/notify.py"
   sudo install -o root -g root -m 644 "$dir/notify.py" "$dir/notify.pre1171"
+  sudo install -o root -g root -m 644 maintenance.py "$dir/maintenance.py"
   stage=$(sudo mktemp "$dir/.notify.XXXXXXXX")
   sudo install -o root -g root -m 644 notify.py "$stage"
   sudo mv -fT "$stage" "$dir/notify.py"

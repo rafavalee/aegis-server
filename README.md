@@ -10,6 +10,10 @@
 
 [Engineering review](docs/STATUS.md) · [Roadmap](ROADMAP.md) · [Shield rules](docs/SHIELD.md) · [Recovery](docs/RECOVERY.md) · [Service audit](SECURITY.md)
 
+## Optional second factor
+
+The dashboard login can require a 6-digit code from an authenticator app. See [infrastructure/security](infrastructure/security/README.md).
+
 ## Project Overview
 
 A browser can tell you that a cloud service is unavailable. AEGIS brings together the evidence needed to ask a more useful question. **What failed first, and which symptoms belong to the same incident?**
