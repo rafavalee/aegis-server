@@ -4,15 +4,11 @@
 
 **Private infrastructure, in view.** A self-hosted dashboard for observing a private server, accessing its services and investigating how failures propagate across them.
 
-**V13.9 deployed · CLI 1.2.0** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
+**V13.9 deployed with early V14 to V17 features · CLI 1.2.1** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
 
 [Overview](#project-overview) · [Capabilities](#platform-capabilities) · [Showcase](#dashboard-showcase) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Getting started](#getting-started)
 
 [Engineering review](docs/STATUS.md) · [Roadmap](ROADMAP.md) · [Shield rules](docs/SHIELD.md) · [Recovery](docs/RECOVERY.md) · [Service audit](SECURITY.md)
-
-## Optional second factor
-
-The dashboard login can require a 6-digit code from an authenticator app. See [infrastructure/security](infrastructure/security/README.md).
 
 ## Project Overview
 
@@ -29,10 +25,13 @@ The project runs on a repurposed ASUS laptop with an Intel Core i5, 8 GB of RAM 
 | **Network security** | Shield combines Pi-hole DNS statistics, query history and rankings. Local blocks present in the 50 most recent queries also appear in the Core chronology. |
 | **Private cloud** | Vault lists Nextcloud directories via WebDAV and requests recent activity through the Activity API. Files are opened in Nextcloud. Directory browsing has been verified in V9. |
 | **Incident detection and correlation** | Ensaios replays stored laboratory observations using independent detection and dependency-based correlation. It shows incident counts, evidence and recovery observations. |
-| **Access control** | The dashboard uses a password-protected dashboard, authenticated API and WebSocket, and private HTTPS access through Tailscale Serve. |
+| **Access control** | A password with an optional authenticator code protects the dashboard, its API and WebSocket. Access is private HTTPS through Tailscale Serve. See [the second factor guide](infrastructure/security/README.md). |
 | **Infrastructure automation** | systemd schedules host-side service probes. Docker restart policies and a host-specific Pi-hole startup unit support recovery after reboot. Inventory collection currently runs on demand. |
 | **Atmosphere (IoT)** | An ESP32 sends indoor temperature, humidity and relative light over MQTT with TLS. The dashboard keeps history, shows comfort analysis, exports CSV and changes device settings with confirmation from the firmware. |
-| **Notifications** | Shield can send incident alerts and a daily digest through Telegram. |
+| **Notifications** | Shield can send incident alerts and a daily digest through Telegram. The digest adds unusual metrics, tailnet presence and preventive maintenance checks. |
+| **Network view (experimental)** | Link records tailnet presence history, lists devices seen by Pi-hole and draws a map with the sensor and running containers. Devices that bypass Pi-hole are not listed. |
+| **Local analysis (experimental)** | Intelligence compares the last hour with usual values, estimates disk runway, groups incidents that start close together and exports a report. It uses statistics and rules, with no AI models. |
+| **Application access (experimental)** | Link gathers the public sites and reaches Pi-hole and Portainer through an SSH tunnel, without exposing new ports. |
 
 [Release status](docs/STATUS.md) separates what runs on the server from what exists only in the repository.
 
@@ -93,11 +92,11 @@ The reboot durations are measured between completed probes. The observer samples
 | Boundary | Implemented measures |
 | --- | --- |
 | **Host and transport** | Debian administration through SSH with key authentication. The dashboard binds to host loopback and is reached via private Tailscale Serve HTTPS. |
-| **Application** | A salted scrypt hash, a throttled login endpoint, 12-hour in-memory sessions and `Secure`, `HttpOnly`, `SameSite=Strict` cookies. API requests and WebSocket handshakes require a session. |
+| **Application** | A salted scrypt hash, an optional time-based second factor with code reuse refused, a throttled login endpoint, 12-hour in-memory sessions and `Secure`, `HttpOnly`, `SameSite=Strict` cookies. API requests and WebSocket handshakes require a session. |
 | **Service integrations** | Nextcloud and Pi-hole credentials are mounted read-only from private host files. The dashboard container runs as a non-root UID with dropped capabilities and reads exported Docker inventory. |
 | **Recovery** | A Nextcloud archive was restored into a separate test stack. The Windows observer logs independently of the server. Automatic Pi-hole recovery was verified after reboot. |
 
-The current application is a private, single-password prototype. Encrypted backups reach a separate PC. Per-user access and off-site recovery remain open.
+The current application is a private, single-user prototype. Encrypted backups reach a separate PC. Per-user access and off-site recovery remain open.
 
 ## Technology Stack
 
@@ -145,7 +144,7 @@ Read the [CLI operator guide](docs/DEPLOYMENT.md) before launching anything. See
 
 ## Development roadmap
 
-The [roadmap](ROADMAP.md) lists the stability work in V13.9, the experimental Nexus slice and the planned versions up to V18. See the [changelog](CHANGELOG.md) for the release history.
+The [roadmap](ROADMAP.md) lists the stability work in V13.9, the first features of V14 to V17 and what remains up to V18. See the [changelog](CHANGELOG.md) for the release history.
 
 **AEGIS Server · Sovereign**
 

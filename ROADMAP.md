@@ -1,6 +1,6 @@
 # AEGIS · Development roadmap
 
-**29 December 2026** · V13.9 deployed · [CLI](docs/DEPLOYMENT.md) 1.2.0 · [Evidence and limitations](docs/STATUS.md)
+**29 December 2026** · V13.9 deployed, early V14 to V17 features · [CLI](docs/DEPLOYMENT.md) 1.2.1 · [Evidence and limitations](docs/STATUS.md)
 
 The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope. The versions below are a plan and may change.
 
@@ -27,7 +27,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 
 ### V16 · Private Ecosystem, first slice
 - [x] Optional second factor on the dashboard login, enabled on the server.
-- [ ] Application portal on the Link page. Automated build passes, server check pending.
+- [x] Application portal on the Link page, checked on the server.
 
 ### V17 · Autonomy, first slice
 - [x] Preventive maintenance checks, verified with the server preview. Experimental.
@@ -35,8 +35,8 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 ### Planned
 | Version | Theme | Scope |
 | --- | --- | --- |
-| V15 | Intelligence, remaining | Causal correlation, assisted diagnosis, scheduled reports, optional local models |
-| V16 | Private Ecosystem, remaining | Deeper Nextcloud integration, Immich, central users, MFA for the other services, per-service permissions, private app portal |
+| V15 | Intelligence, remaining | Causal correlation beyond dependency hypotheses, assisted diagnosis, scheduled reports, optional local models |
+| V16 | Private Ecosystem, remaining | Deeper Nextcloud integration, Immich, central users, MFA for the other services, per-service permissions, portal with single sign-on |
 | V17 | Autonomy, remaining | Service recovery, smart rollback, rules engine, central notifications |
 | V18 | Sovereign Platform | Multiple servers, reproducible installation, modular configuration, central management, full documentation, open source distribution |
 

@@ -1,5 +1,7 @@
 # AEGIS Sovereign · V11.5.5 and CLI 1.1.0
 
+> The installed CLI is now 1.2.1. The sections below record the 1.1.0 release.
+
 ## Deployment record
 
 On 20 December 2026 the operator deployed revision `31bd9c9` on the existing Debian server. The dashboard kept its private HTTPS address. The build passed 52 Node tests and five Python tests. The preview stopped with exit code 0 and both SQLite files passed the CLI integrity check.

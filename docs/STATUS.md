@@ -4,7 +4,7 @@
 
 | Item | State |
 | --- | --- |
-| Dashboard V13.9 with the V14 and first V15 slices (`41ebb0e`) | Deployed with `aegis deploy`, CLI 1.2.1. The previous build is kept as reserve. |
+| Dashboard with the first V14 to V16 features (`62d64b6`) | Deployed with `aegis deploy`, CLI 1.2.1. The previous build is kept as reserve. |
 | CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
 | V13.9 collector | Installed. The previous collector is kept privately on the host. |
 | V14 Nexus presence history | Installed as experimental. It listed the tailnet peers on the server. Availability needs more hours of observation. |
@@ -14,6 +14,9 @@
 | Server Wi-Fi loss | Collector lost the broker, then recovered without intervention. Recovery time not captured. |
 | Daily report extras | `notify.py preview` on the server showed no unusual metrics, 1 of 3 tailnet devices online and all five maintenance checks with nothing to do. First scheduled message with these lines not yet observed. |
 | Second factor | Enabled on the server with `mfa.py ligar` on `41ebb0e`, with a reserve that also supports it. |
+| Network map | Browser check on the server: 14 services for 14 running containers, readable labels, no entry for the server itself as a LAN device. |
+| Application portal | Both administration panels opened through the SSH tunnel. |
+| Intelligence page | Browser check on the server: CPU, memory and CPU temperature compared with usual values. Room metrics still collecting. Detection quality is not evaluated. |
 | Overlapping failure trial | Independent 2, correlated 1 for two known causes. One trial, simulated HTTP fault. |
 
 The state backup has run once. A read-only restore from the encrypted repository on the same host verified 124 files and 5 SQLite databases (`infrastructure/recovery/state/verify-state.py`).
@@ -50,6 +53,6 @@ The five-second window and two-reading confirmation are properties of the trial 
 
 The Windows observer measured 38.18 seconds for LAN SSH and 33.14 seconds for dashboard HTTPS between first failure and first success during one reboot. The roughly five-second sampling interval limits precision. These are reachability intervals, not a full disaster recovery time.
 
-## Release boundary
+## Release boundary of the 16 December baseline
 
-This candidate adds Shield checks, a public build lockfile and deployment examples. Production still runs the previously validated V10 image. The candidate resolves ws 8.23.3 versus 8.23.1 in the recorded image. The Windows build and automated tests are separate from Debian deployment, Docker rebuild and visual acceptance.
+The 16 December candidate added Shield checks, a public build lockfile and deployment examples. Production then still ran the previously validated V10 image. The candidate resolved ws 8.23.3 versus 8.23.1 in the recorded image. The Windows build and automated tests are separate from Debian deployment, Docker rebuild and visual acceptance.
