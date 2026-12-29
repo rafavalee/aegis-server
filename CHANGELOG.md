@@ -1,14 +1,14 @@
 # Changelog
 
-## 2026-12-29 · V13.9 Stability · In the repository
+## 2026-12-29 · V13.9 Stability · Deployed
 
-Installed on the server:
+Recovery and operations:
 
 - The daily encrypted backup now includes the active dashboard history, collector state, Atmosphere and Mosquitto configuration. A read-only restore on the same host verified 124 files and 5 SQLite databases.
 - CLI 1.2.0: `aegis doctor` warns when Atmosphere stops or a scheduled backup fails.
 - The Chérie backup no longer fails on a root-only local folder. This was fixed directly on the host and in the repository.
 
-Not yet installed:
+Collector and dashboard (`a5e9e9b`):
 
 - The collector survives an invalid settings file and no longer overwrites a newer device configuration.
 - The dashboard hides error details, accepts clock-edge history requests and reports an offline ESP32 as having no signal.

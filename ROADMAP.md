@@ -1,6 +1,6 @@
 # AEGIS · Development roadmap
 
-**29 December 2026** · V13.8 deployed · [CLI](docs/DEPLOYMENT.md) 1.2.0 · [Evidence and limitations](docs/STATUS.md)
+**29 December 2026** · V13.9 deployed · [CLI](docs/DEPLOYMENT.md) 1.2.0 · [Evidence and limitations](docs/STATUS.md)
 
 The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope. The versions below are a plan and may change.
 
@@ -11,7 +11,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [x] Report Atmosphere and backup failures in `aegis doctor`.
 - [x] Disconnect and reconnect the ESP32: the panel showed no signal and recovered on its own.
 - [x] Fix collector settings handling and add Python tests to CI.
-- [ ] Install the collector and dashboard changes on the server.
+- [x] Install the collector and dashboard changes on the server.
 - [x] Restore and verify the newly backed up state on the same host.
 - [ ] Restore that state into services on a clean host.
 - [ ] IoT device diagnostics and MQTT security validation.
