@@ -525,3 +525,39 @@ test('Controlo: preview e origens externas sem escrita',async()=>{
   }
  }finally{if(original===undefined)delete process.env.AEGIS_PORT;else process.env.AEGIS_PORT=original}
 })
+
+import {totpCode,totpStep,authRecord,base32} from './dashboard/totp.mjs';
+const otpSecret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+test('Access · TOTP follows RFC 6238, allows 30 s drift and rejects reuse',()=>{
+  assert.equal(base32(otpSecret).toString(),'12345678901234567890');
+  assert.equal(totpCode(base32(otpSecret),1),'287082');
+  assert.equal(totpStep(otpSecret,'287082',0,59_000),1);
+  assert.equal(totpStep(otpSecret,'287082',0,89_000),1);
+  assert.equal(totpStep(otpSecret,'287082',0,125_000),null);
+  assert.equal(totpStep(otpSecret,'287082',1,59_000),null);
+  assert.equal(totpStep(otpSecret,undefined,0,59_000),null);
+  assert.equal(authRecord('aa:bb\n').secret,null);
+  assert.equal(authRecord('aa:bb\ntotp:'+otpSecret+'\n').secret,otpSecret);
+  assert.throws(()=>authRecord('aa:bb\ntotp:curto'));
+});
+test('Access · with MFA enabled the password alone is not enough and a code works once',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'aegis-mfa-'));
+  const file=join(dir,'hash'),pw='fixture-password-long-enough';
+  const record=await passwordHash(pw);
+  writeFileSync(file,record);
+  const handlers={},app={use(){},get(){},post:(path,...list)=>{handlers[path]=list.at(-1);}};
+  installAuth(app,null,'https://aegis.test:8452',file);
+  const login=async body=>{
+    const res={code:0,body:'',set(){return this;},status(c){this.code=c;return this;},type(){return this;},send(b){this.body=b;return this;},redirect(c){this.code=c;return this;}};
+    await handlers['/login']({body,headers:{}},res);
+    return res;
+  };
+  assert.equal((await login({password:pw})).code,303);
+  writeFileSync(file,record+'\ntotp:'+otpSecret+'\n');
+  const refused=await login({password:pw});
+  assert.equal(refused.code,401);
+  assert.match(refused.body,/name="code"/);
+  const code=totpCode(base32(otpSecret),Math.floor(Date.now()/30000));
+  assert.equal((await login({password:pw,code})).code,303);
+  assert.equal((await login({password:pw,code})).code,401);
+});

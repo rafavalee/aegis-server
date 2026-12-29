@@ -24,7 +24,7 @@ jobs:
         working-directory: .
         run: |
           set -e
-          for d in dashboard infrastructure/access infrastructure/atmosphere infrastructure/deployment infrastructure/notifications infrastructure/recovery/drills infrastructure/recovery/state infrastructure/recovery/status; do
+          for d in dashboard infrastructure/access infrastructure/atmosphere infrastructure/deployment infrastructure/notifications infrastructure/recovery/drills infrastructure/recovery/state infrastructure/recovery/status infrastructure/security; do
             (cd "$d" && python3 -B -m unittest discover -p 'test_*.py')
           done
       - run: find ../infrastructure ../scripts . -path '*/node_modules' -prune -o -name '*.sh' -print0 | xargs -0 -n1 bash -n

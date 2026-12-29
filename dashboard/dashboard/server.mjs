@@ -20,7 +20,7 @@ import { readDrills } from './drills.mjs';
 const root = realpathSync(process.env.AEGIS_ENSAIOS ?? './ensaios');
 const app = express();
 app.disable('x-powered-by');
-const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 1 }),
+const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 2 }),
   process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash',kind=>shield?.audit(kind));
 app.use('/api', (_request, response, next) => {
   response.set('Cache-Control', 'no-store');
