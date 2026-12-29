@@ -6,6 +6,7 @@ export const modules = [
   {id:'pihole', name:'Shield', detail:'Pi-hole · Filtragem DNS', icon:'m12 3 8 3v6c0 4-5 8-8 9-3-1-8-5-8-9V6zM9 12l2 2 4-4'},
   {id:'atmosphere', name:'Atmosphere', detail:'Quarto · Clima e luz', icon:'M3 8h10a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M4 16h10a3 3 0 1 1-3 3'},
   {id:'link', name:'Link', detail:'Tailscale · Acesso privado', icon:'m9 9 3-3a4 4 0 0 1 6 6l-3 3m0 0-3 3a4 4 0 0 1-6-6l3-3m0 6 6-6'},
+  {id:'intel', name:'Intelligence', detail:'Anomalias e relatório', icon:'M4 19V5m0 14h16M7 15l4-5 3 3 5-7'},
   {id:'core', name:'Core', detail:'Telemetria do ASUS e sondas', icon:'m12 2 9 5v10l-9 5-9-5V7zm-9 5 9 5 9-5m-9 5v10'},
   {id:'ensaios', name:'Ensaios', detail:'Incidentes e correlação', icon:'M5 3h14v18H5zm3 5h8m-8 4h8m-8 4h5'},
 ] as const;

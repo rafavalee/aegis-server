@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 · V15 Intelligence · Experimental
+
+- Intelligence page: compares the last hour with the usual values, estimates disk runway, groups incidents that start close together, suggests checks and downloads a report. Local statistics and rules, no models.
+- Network map on the Link page (V14 Nexus).
+
 ## 2026-12-29 · V14 Nexus · Experimental
 
 - Presence history, 24-hour availability and new device marks for tailnet peers on the Link page.

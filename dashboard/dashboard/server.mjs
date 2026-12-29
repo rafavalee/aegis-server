@@ -5,6 +5,7 @@ import { installAuth } from './auth.mjs';
 import { vaultRoutes } from './vault.mjs';
 import { piDashboard } from './pihole.mjs';
 import { lanDevices } from './lan.mjs';
+import { analyse } from './insights.mjs';
 import { hostSampler } from './host.mjs';
 import { createHostHistory, historyWindows } from './host-history.mjs';
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
@@ -149,6 +150,18 @@ app.get('/api/servidor/historico', (request, response) => {
     // Live telemetry remains available independently of the historical store.
   }
   return response.status(503).json({ error: 'Histórico do ASUS indisponível.' });
+});
+
+app.get('/api/intelligence', async (_request, response) => {
+  let points = null, room = null;
+  try { points = history?.read('7d').points ?? null; } catch {}
+  try {
+    const r = await fetch('http://127.0.0.1:8123/history/7d', { redirect: 'error', signal: AbortSignal.timeout(4500) });
+    if (r.ok) room = (await r.json()).rows;
+  } catch {}
+  const view = shield?.read();
+  return response.json(analyse({ host: points, room: Array.isArray(room) ? room : null, rows: view?.rows ?? null,
+    nexus: view?.nexus ?? null, now: Math.floor(Date.now()/1000) }));
 });
 
 app.get('/api/servidor/inventario', (_request, response) => {

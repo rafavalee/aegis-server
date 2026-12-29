@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {analyse,deviation,diskForecast,reportText} from './dashboard/insights.mjs';
+import {layout} from './dashboard/netmap.mjs';
+
+const series=(n,step,value)=>Array.from({length:n},(_,i)=>({time:1000000-(n-1-i)*step,value:value(i,n)}));
+
+test('a jump in the last hour is an anomaly; flat data and short history are not',()=>{
+  assert.equal(deviation(series(100,300,(i,n)=>i>=n-12?90:10),1000000,5).state,'anomaly');
+  assert.equal(deviation(series(100,300,()=>10),1000000,5).state,'normal');
+  assert.equal(deviation(series(10,300,()=>10),1000000,5).state,'insufficient');
+});
+
+test('disk forecast needs a day of data and a real decline',()=>{
+  assert.equal(diskForecast(series(20,300,()=>100)),null);
+  assert.equal(diskForecast(series(100,3600,()=>100)).daysLeft,null);
+  assert.ok(diskForecast(series(100,3600,i=>200-i)).daysLeft<6);
+});
+
+test('report states missing sources instead of zeros and groups close incidents',()=>{
+  const empty=analyse({now:1000000});
+  assert.match(reportText(empty),/Incidentes novos: sem dados/);
+  const row=(first,title)=>({first,title,action:'ver',level:'review',state:'active'});
+  const full=analyse({now:1000000,rows:[row(999000,'A'),row(999100,'B'),row(500000,'C')]});
+  assert.deepEqual(full.clusters.map(c=>c.titles),[['A','B']]);
+  assert.equal(full.suggestions.length,3);
+});
+
+test('map places every node inside the drawing',()=>{
+  const nodes=layout({tail:[{ref:'aaaaaaaaaaaa',online:true}],lan:[{ref:1,ip:'192.0.2.1',active:false}],room:'online',services:[{name:'x',up:true}]});
+  assert.equal(nodes.length,4);
+  assert.ok(nodes.every(n=>n.x>0&&n.x<900&&n.y>0&&n.y<540));
+});

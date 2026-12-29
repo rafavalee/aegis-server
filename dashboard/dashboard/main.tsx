@@ -10,6 +10,7 @@ import CoreInventory from './CoreInventory';
 import Recovery from './Recovery.tsx';
 import RecoveryDrills from './RecoveryDrills';
 import AccessDetails from './AccessDetails';
+import Intelligence from './Intelligence';
 import { Command, modules, Symbol } from './Sovereign';
 import type { Theme, View } from './Sovereign';
 import './style.css';
@@ -394,7 +395,7 @@ function App() {
       </header>
       <div className="workspace-content">
         {view === 'live' || view === 'core' ? <Live overview={view === 'live'} navigate={setView}/> :
-          view === 'atmosphere' ? <Atmosphere/> : view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : <Access view={view}/>}
+          view === 'atmosphere' ? <Atmosphere/> : view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : view === 'intel' ? <Intelligence/> : <Access view={view}/>}
       </div>
     </main>
     <Command open={open} close={()=>setOpen(false)} navigate={setView} changeTheme={()=>setTheme(

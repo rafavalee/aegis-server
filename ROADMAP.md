@@ -18,12 +18,16 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 
 ### V14 · Nexus
 - [ ] Presence history and 24-hour availability for tailnet devices. First slice installed, experimental.
-- [ ] Network device discovery, visual topology, connection history, new device alerts, Pi-hole integration.
+- [x] Visual map of tailnet devices, sensor and containers, connection history and Pi-hole device list. Experimental.
+- [ ] Discovery of devices that do not use Pi-hole, and new device alerts for the local network.
+
+### V15 · Intelligence, first slice
+- [ ] Anomaly detection, incident grouping by time, suggestions and report. Experimental, needs days of data to judge.
 
 ### Planned
 | Version | Theme | Scope |
 | --- | --- | --- |
-| V15 | Intelligence | Anomaly detection, event correlation, assisted diagnosis, automatic reports and suggestions, optional local models |
+| V15 | Intelligence, remaining | Causal correlation, assisted diagnosis, scheduled reports, optional local models |
 | V16 | Private Ecosystem | Deeper Nextcloud integration, Immich, central users, MFA, per-service permissions, private app portal |
 | V17 | Autonomy | Service recovery, checked deployments, smart rollback, rules engine, central notifications, preventive maintenance |
 | V18 | Sovereign Platform | Multiple servers, reproducible installation, modular configuration, central management, full documentation, open source distribution |
