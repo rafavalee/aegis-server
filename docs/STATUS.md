@@ -11,7 +11,9 @@
 | ESP32 disconnect and reconnect | Observed on V13.8: no signal while unplugged, automatic recovery, gap in the chart, settings confirmed. |
 | Overlapping failure trial | Independent 2, correlated 1 for two known causes. One trial, simulated HTTP fault. |
 
-Limits: the new state backup has run once and its restore is untested. The server has not been rebuilt on a clean host.
+The state backup has run once. A read-only restore from the encrypted repository on the same host verified 124 files and 5 SQLite databases (`infrastructure/recovery/state/verify-state.py`).
+
+Limits: restoring that state into running services is untested. The server has not been rebuilt on a clean host.
 
 ## 20 December 2026
 

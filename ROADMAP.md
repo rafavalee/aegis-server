@@ -12,7 +12,8 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [x] Disconnect and reconnect the ESP32: the panel showed no signal and recovered on its own.
 - [x] Fix collector settings handling and add Python tests to CI.
 - [ ] Install the collector and dashboard changes on the server.
-- [ ] Restore test of the newly backed up state.
+- [x] Restore and verify the newly backed up state on the same host.
+- [ ] Restore that state into services on a clean host.
 - [ ] IoT device diagnostics and MQTT security validation.
 
 ### V14 · Nexus

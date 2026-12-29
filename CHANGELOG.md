@@ -4,7 +4,7 @@
 
 Installed on the server:
 
-- The daily encrypted backup now includes the active dashboard history, collector state, Atmosphere and Mosquitto configuration. A restore of this new part is still to be tested.
+- The daily encrypted backup now includes the active dashboard history, collector state, Atmosphere and Mosquitto configuration. A read-only restore on the same host verified 124 files and 5 SQLite databases.
 - CLI 1.2.0: `aegis doctor` warns when Atmosphere stops or a scheduled backup fails.
 - The Chérie backup no longer fails on a root-only local folder. This was fixed directly on the host and in the repository.
 
