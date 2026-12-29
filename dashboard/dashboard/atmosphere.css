@@ -1,18 +1,47 @@
-.at-room{max-width:1080px;margin:2rem auto;color:var(--ink);font-size:.92rem}
-.at-room h1,.at-room h2,.at-metrics span{font:400 clamp(2.4rem,5vw,4.6rem)/1.1 var(--display);margin:.35rem 0}
-.at-room h2{font-size:2rem}
-.at-room small,.at-room button{font: .78rem/1.6 var(--mono);color:var(--soft)}
-.at-room button{border:1px solid var(--rule);border-radius:8px;padding:8px 13px;background:transparent;cursor:pointer}
-.at-room button[aria-pressed=true],.at-room button:hover{border-color:var(--accent);background:var(--forest);color:var(--accent)}
-.at-line,.at-room footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
-.at-room [role=status]{color:var(--warning)}
-.at-room [role=status].at-ok,.at-chart b{color:var(--green)}
-.at-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0 16px}
-.at-metrics button{text-align:left;padding:clamp(10px,2vw,24px)}
-.at-metrics span{display:block;color:var(--ink);font-size:clamp(2rem,4vw,3.8rem)}
-.at-head,.at-room footer{border-top:1px solid var(--rule);margin-top:28px;padding-top:20px}
-.at-head button{margin-left:4px}
-.at-chart{margin-top:16px;background:var(--surface);padding:clamp(12px,2vw,24px);border:1px solid var(--rule);border-radius:12px}
-.at-chart svg{display:block;width:100%;height:clamp(140px,20vw,220px);margin-top:8px;cursor:crosshair}
-.at-chart input{width:100%;margin:12px 0 18px;accent-color:var(--accent)}
-@media(max-width:640px){.at-metrics{grid-template-columns:1fr;gap:6px}.at-metrics button{display:flex;align-items:center;justify-content:space-between}.at-metrics span{margin:0}}
+.climate{--tone:var(--accent);max-width:1120px;margin:2rem auto;font: .91rem/1.5 Inter,system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.climate[data-key=h]{--tone:var(--green)}.climate[data-key=lightPct]{--tone:var(--warning)}
+.climate h1,.climate h2,.climate strong{font:400 clamp(2.6rem,5vw,4.6rem)/1.08 var(--display);letter-spacing:-.025em;margin:.2rem 0}
+.climate h2{font-size:clamp(1.65rem,3vw,2.2rem)}
+.climate strong{display:block;font-size:clamp(1.6rem,3vw,2.5rem);color:var(--ink);margin:.45rem 0}
+.climate small,.climate .quiet,.climate details,.climate button,.cl-ext>div,.cl-cards span{font: .78rem/1.6 var(--mono);color:var(--soft)}
+.cl-flex,.climate article p{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cl-device{text-align:right}.cl-device small{display:block;margin-top:8px}.cl-device b{color:var(--warning)}.cl-device b[data-on=true]{color:var(--green)}
+.cl-cards,.cl-bottom,.cl-ext,.cl-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.climate article,.climate button{background:var(--surface);border:1px solid var(--rule);border-radius:14px;text-align:left;padding:clamp(14px,2vw,24px);min-width:0}
+.climate article{margin-top:20px}.cl-cards article,.cl-bottom article{margin-top:0}
+.climate button,.climate summary{cursor:pointer}
+.climate button:hover,.climate button[aria-pressed=true]{border-color:var(--tone);color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,var(--surface))}
+.cl-cards button[aria-pressed=true]{background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tone) 22%,transparent),transparent 80%),var(--surface)}
+.cl-cards button strong{font-size:clamp(2rem,4.4vw,3.8rem)}
+.cl-cards button[aria-pressed=true] small{color:var(--tone)}
+.cl-tabs{display:flex;gap:4px}.cl-tabs button{border-radius:7px;padding:7px 12px}.cl-tabs button:last-child{margin-left:6px}
+.cl-plot{margin-top:18px}.cl-plot b{color:var(--tone)}
+.cl-canvas{display:flex;align-items:stretch;margin:12px 0 6px}
+.cl-canvas aside{display:flex;flex-direction:column;justify-content:space-between;margin-right:10px}
+.cl-canvas svg{min-width:0;width:100%;height:clamp(170px,20vw,245px);cursor:crosshair;color:var(--tone)}
+.cl-plot.mini svg{height:92px;color:var(--accent)}
+.cl-plot input{display:block;width:100%;height:4px;margin:17px 0;accent-color:var(--tone);cursor:pointer}
+.cl-summary,.cl-ext{border-top:1px solid var(--rule);padding-top:16px;margin-bottom:0}
+.cl-summary strong{font-size:1.55rem;margin:0}
+.cl-scroll{overflow:auto;padding:14px 0}
+.cl-grid{display:grid;grid-template-columns:48px repeat(24,minmax(0,1fr));gap:4px;align-items:center;min-width:552px}
+.cl-day{display:contents}.cl-grid small{font-size:.69rem}
+.cl-grid button{padding:0;border:0;background:transparent;border-radius:4px}
+.cl-grid svg{display:block;width:100%;height:clamp(15px,2.2vw,27px)}
+.cl-grid button:hover,.cl-grid button:focus-visible{outline:2px solid var(--ink)}
+.cl-key i{display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 4px;background:#749eeb}
+.cl-key i:nth-child(2){background:#72c2bb}.cl-key i:nth-child(3){background:#b4a4dc}.cl-key i:nth-child(4){background:#e7b878}.cl-key i:nth-child(5){background:#e68484}
+.cl-key:before{content:'';display:inline-block;width:9px;height:9px;background:var(--raised);margin-right:5px}
+.cl-bottom,.cl-ext{grid-template-columns:repeat(2,minmax(0,1fr))}
+.climate progress{width:100%;height:7px;accent-color:var(--green);display:block;margin:0 0 16px}
+.climate details{border-top:1px solid var(--rule);padding:16px 0}
+@media(max-width:740px){
+.climate{margin:1rem auto}.cl-device{text-align:left}.cl-bottom{grid-template-columns:1fr}
+.cl-cards{grid-template-columns:1fr;gap:7px;margin:14px 0}
+.cl-cards>button,.cl-cards>article{display:grid;grid-template-columns:1fr auto;align-items:center;padding:11px 14px}
+.cl-cards strong{grid-column:2;grid-row:1/3;font-size:1.65rem!important}
+.cl-cards span{font-size:.68rem}.cl-tabs button{padding:6px 9px}
+.cl-summary{gap:4px}.cl-summary strong{font-size:1.12rem}.cl-ext strong{font-size:1.4rem}
+.cl-grid{gap:3px}.climate small{font-size:.7rem}
+}
+@media(max-width:740px){.cl-grid{min-width:0;grid-template-columns:36px repeat(24,minmax(0,1fr));gap:2px}.cl-grid small{font-size:.58rem}.cl-grid svg{height:23px}.cl-grid button{overflow:hidden}.cl-day small{font-size:.61rem}}

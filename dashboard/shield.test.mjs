@@ -456,3 +456,24 @@ test('Atmosphere: histórico com duas leituras',async()=>{
  const r=atResponse();await atmosphere({params:{period:'24h'}},r,async url=>({ok:true,json:async()=>url.endsWith('status')?{state:'online'}:{interval:60,rows:[{minuteUTC:1798551780,t:21.75,h:56.5,lightPct:15.6,valid:2,total:2}]}}));
  assert.equal(r.body.rows[0].t,21.75);
 });
+
+import {analyse,mean,trend,csv,local} from './dashboard/climate.ts';
+const roomNow=Date.parse('2026-12-29T13:45:00Z')/1000;
+const roomRow=(age,t=22,valid=2)=>({minuteUTC:roomNow-age,t,h:t===null?null:57,valid,total:2,lightPct:16});
+test('Clima: início sem histórico e valores nulos',()=>{
+ const s=analyse([],[],roomNow);assert.equal(s.delta,null);assert.equal(s.expected,0);assert.equal(s.hours.length,168);assert.equal(mean([roomRow(60,null,0)]),null)
+});
+test('Clima: ponderação e amostras perdidas',()=>{
+ const rows=[roomRow(180,20),roomRow(60,29,1)];assert.equal(mean(rows),23);
+ const a=analyse(rows,[],roomNow);assert.deepEqual([a.expected,a.valid,a.ok],[6,3,2])
+});
+test('Clima: compara apenas quartos de hora comuns',()=>{
+ const a=analyse([],[roomRow(87300,19),roomRow(1800,26),roomRow(900,22)],roomNow);assert.equal(a.delta,3);assert.equal(a.pairs,1)
+});
+test('Clima: tendência e CSV',()=>{
+ const r=Array.from({length:30},(_,i)=>roomRow((i+1)*60,i<15?22:21));assert.equal(trend(r,roomNow,'t'),1);assert.equal(trend([],roomNow,'h'),null);assert.match(csv(r,60),/;22;57;16;2;2/)
+});
+test('Clima: noite e mudança de hora em Lisboa',()=>{
+ assert.equal(local(Date.parse('2026-03-29T01:00Z')/1000),'2026-03-29 02:00');
+ assert.equal(analyse([],[roomRow(14*3600),roomRow(10*3600),roomRow(5*3600)],roomNow).night.length,2)
+});
