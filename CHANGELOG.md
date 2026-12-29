@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-29 · V13.9 Diagnostics
+
+- ESP32 diagnostics on the Atmosphere page: signal, reception, sensor failures, boot time and gaps.
+- `check_mqtt.py` confirms the broker refuses clear text, anonymous and wrong credentials.
+- `reconnect.py` times the recovery after a broker restart and records state changes.
+
 ## 2026-12-29 · V15 Intelligence · Experimental
 
 - Intelligence page: compares the last hour with the usual values, estimates disk runway, groups incidents that start close together, suggests checks and downloads a report. Local statistics and rules, no models.

@@ -1,4 +1,5 @@
 import {useDevice,Device,defaults} from './Device'
+import Diagnostics from './Diagnostics';
 import RoomBrief from './RoomBrief'
 import {useEffect,useState} from 'react'
 import {analyse,csv,mean,stamp,trend,type Metric,type Row} from './climate'
@@ -115,6 +116,7 @@ export default function Atmosphere(){
  {a&&<small>{stamp(a.ts)} · {a.rssi} dBm · Ativo há {duration(a.uptime)}</small>}</div></div>
  {error&&<p>Nova tentativa dentro de 30 segundos.</p>}
  {day&&week&&<>
+ <Diagnostics status={s} rows={day.rows} now={day.now}/>
  <div className="cl-cards">{(Object.keys(names) as Metric[]).map((k,i)=>{
  const change=trend(day.rows,day.now,k)
  const v=k==='t'?t:k==='h'?h:a&&(fresh||s.state==='sensor_error')?a.adc*100/4095:null

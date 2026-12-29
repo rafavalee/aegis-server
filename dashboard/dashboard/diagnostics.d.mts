@@ -1,0 +1,1 @@
+export function diagnose(status:unknown,rows:unknown,now:number):{age:number|null;rssi:number|null;signal:string|null;bootedAt:number|null;reception:number|null;sensorErrors:number|null;gaps:{from:number;to:number;minutes:number}[]};
