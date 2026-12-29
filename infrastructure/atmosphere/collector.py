@@ -49,7 +49,7 @@ def history(now,hours):
     step=60 if hours<=24 else 900 if hours<=168 else 86400
     with closing(sqlite3.connect(DB)) as c:
         c.row_factory=sqlite3.Row
-        rows=c.execute('SELECT ts/?*? AS minuteUTC,round(avg(t),2) AS t,round(avg(h),2) AS h,round(avg(adc)*100/4095,1) AS lightPct,count(t) AS valid,count(*) AS total FROM samples WHERE ts>=? GROUP BY 1 ORDER BY 1',(step,step,now-hours*3600))
+        rows=c.execute('SELECT ts/?*? AS minuteUTC,round(avg(t),2) AS t,round(avg(h),2) AS h,round(avg(adc)*100/4095,1) AS lightPct,count(t) AS valid,count(*) AS total FROM samples WHERE ts>=? AND ts<=? GROUP BY 1 ORDER BY 1',(step,step,now-hours*3600,now))
         return dict(interval=step,rows=[dict(r) for r in rows])
 
 import secrets
@@ -62,16 +62,39 @@ def allowed(v):
         and v[4]!=v[5] and v[6]<v[7] and v[8]<v[9] and v[13]-v[12]>=100)
 desired=[0]+DEFAULT
 seen=None
-def load_cfg():
-    global desired
+known=False  # True quando a configuração desejada vem do disco, do utilizador ou do ESP32
+def save_cfg(values):
     path=Path(DB).with_name('settings.json')
-    if path.exists():
+    tmp=path.with_suffix('.tmp')
+    with tmp.open('w') as f:
+        f.write(json.dumps(values));f.flush();os.fsync(f.fileno())
+    tmp.replace(path)
+def load_cfg():
+    global desired,known
+    path=Path(DB).with_name('settings.json')
+    if not path.exists():return
+    try:
         a=json.loads(path.read_text())
-        if not allowed(a[1:]) or type(a[0])!=int:raise ValueError()
-        desired=a
+        if type(a)!=list or len(a)!=15 or type(a[0])!=int or a[0]<0 or not allowed(a[1:]):raise ValueError()
+    except ValueError:
+        # Guardar para análise e continuar a recolher. O ESP32 devolve a sua configuração.
+        path.replace(path.with_name('settings.corrupt-%d.json'%time.time()))
+        logging.error('settings.json inválido, posto de parte')
+        return
+    desired=a;known=True
 def transmit():
-    with guard:wire=','.join(map(str,desired))
+    with guard:
+        # Sem resposta do ESP32 não se sabe se a revisão local é a mais recente.
+        if not seen or desired[0]<seen[0][0]:return
+        wire=','.join(map(str,desired))
     if online.is_set():m.publish(CMD,wire)
+def adopt(v):
+    """O ESP32 está à frente: o coletor perdeu ou recuou as definições."""
+    global desired,known
+    with guard:
+        if not v[17] or v[0]<0 or (v[0]<=desired[0] and (known or v[0]==0)):return
+        save_cfg(v[:15])
+        desired=v[:15];known=True
 def record_ack(payload):
     global seen
     try:
@@ -80,19 +103,21 @@ def record_ack(payload):
         v=list(map(int,cols[1:]))
         if not allowed(v[1:15]) or v[15] not in (-1,0,1) or not 0<=v[16]<=4095 or v[17] not in (0,1):return
         with guard:seen=(v,int(time.time()))
+        adopt(v)
     except (ValueError,UnicodeError):pass
+    except OSError:logging.error('Falha ao guardar definições')
 def config():
     with guard:
         v,ts=seen or (None,0)
         fresh=bool(v and online.is_set() and 0<=time.time()-ts<100)
-        return dict(version=desired[0],values=desired[1:],applied=v[1:15] if v else DEFAULT,
+        return dict(version=desired[0],values=desired[1:],applied=v[1:15] if v else desired[1:],
             confirmed=bool(fresh and v[:15]==desired and v[17]),firmware='13.8' if v else None,
             display=v[15] if fresh else None,raw=v[16] if fresh else None,last=ts,connected=fresh)
 
 class API(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_POST(self):
-        global desired
+        global desired,known
         if self.path!='/device':return self.send_error(404)
         key=(BASE/'control').read_text().strip()
         if len(key)!=64 or not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+key).encode()):return self.send_error(403)
@@ -101,13 +126,11 @@ class API(BaseHTTPRequestHandler):
             if not 0<n<=512:raise ValueError()
             o=json.loads(self.rfile.read(n))
             if type(o)!=dict or not allowed(o.get('values')):raise ValueError()
+            if not known and not seen:return self.send_error(503)
             if o.get('version')!=desired[0]:return self.send_error(409)
             new=[desired[0]+1]+o['values']
-            path=Path(DB).with_name('settings.json')
-            tmp=path.with_suffix('.tmp')
-            tmp.write_text(json.dumps(new))
-            tmp.replace(path)
-            with guard:desired=new
+            save_cfg(new)
+            with guard:desired=new;known=True
             transmit()
             self.do_GET()
         except (ValueError,TypeError):self.send_error(400)
