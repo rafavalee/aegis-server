@@ -477,3 +477,29 @@ test('Clima: noite e mudança de hora em Lisboa',()=>{
  assert.equal(local(Date.parse('2026-03-29T01:00Z')/1000),'2026-03-29 02:00');
  assert.equal(analyse([],[roomRow(14*3600),roomRow(10*3600),roomRow(5*3600)],roomNow).night.length,2)
 });
+
+import {report,pattern} from './dashboard/room.ts';
+const current137={ts:roomNow,t:22,h:57};
+test('Atmosphere: sem dados ou telemetria antiga',()=>{
+ assert.equal(report([],[],roomNow,null).live,null);
+ assert.equal(report([],[],roomNow,{...current137,ts:roomNow-180}).live,null);
+ assert.equal(report([],[],roomNow,current137).score,null)
+});
+test('Atmosphere: índice e mudança rápida',()=>{
+ const rows=Array.from({length:30},(_,i)=>roomRow((i+1)*60,i<15?28:21));
+ const r=report(rows,[],roomNow,current137);assert.equal(r.score,50);assert.equal(r.live.sharpT,true);
+ assert.equal(report(rows.slice(0,14),[],roomNow,current137).score,null)
+});
+test('Atmosphere: saturação e ponto de orvalho',()=>{
+ const r=report([],[],roomNow,{...current137,h:100});assert.ok(Math.abs(r.live.gap)<.01);assert.ok(r.live.advice.length>=2);
+ assert.equal(report([],[],roomNow,{...current137,h:0}).live,null)
+});
+test('Atmosphere: referência horária robusta',()=>{
+ const rows=[23,21,30,20].flatMap((t,i)=>Array.from({length:4},(_,j)=>roomRow(6300+i*86400-j*900,t,30)));
+ assert.equal(pattern(rows,roomNow).t,2);assert.equal(pattern(rows.slice(0,12),roomNow).t,null)
+});
+test('Atmosphere: intervalos noturnos fechados',()=>{
+ const night=Array.from({length:4},(_,j)=>roomRow(43200-j*900,20,30));
+ assert.equal(report([],night,roomNow,null).sleep.pct,100);
+ assert.equal(report([],night.slice(0,3),roomNow,null).sleep.pct,null)
+});

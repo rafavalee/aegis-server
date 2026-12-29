@@ -1,0 +1,11 @@
+.climate .brief{display:grid;grid-template-columns:104px 1fr minmax(160px,24%);gap:22px;align-items:center;background:linear-gradient(108deg,color-mix(in srgb,var(--accent) 10%,var(--surface)),var(--surface) 68%)}
+.br-score{display:grid;place-items:center}
+.br-score>*{grid-area:1/1}
+.br-score svg{width:100%;fill:none;stroke-width:5}
+.br-score div{font:2.55rem/1 var(--display);text-align:center}
+.br-score small{display:block}
+.climate .brief p{display:block;margin:.45rem 0}
+.br-dew{border-left:1px solid var(--rule);padding-left:20px}
+.br-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:17px 0}
+.br-strip b{display:block;font-weight:500;margin-top:3px}
+@media(max-width:820px){.climate .brief{grid-template-columns:80px 1fr;gap:14px}.br-score div{font-size:2rem}.br-dew{grid-column:1/-1;border:0;border-top:1px solid var(--rule);padding:10px 0 0}.br-strip{grid-template-columns:1fr}.br-strip>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}.br-strip b{font-size:.83rem}}

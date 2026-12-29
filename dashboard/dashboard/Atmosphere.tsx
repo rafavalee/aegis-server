@@ -1,3 +1,4 @@
+import RoomBrief from './RoomBrief'
 import {useEffect,useState} from 'react'
 import {analyse,csv,mean,stamp,trend,type Metric,type Row} from './climate'
 import './atmosphere.css'
@@ -106,7 +107,6 @@ export default function Atmosphere(){
  },[period])
  const day=all['24h'],week=all['7d'],d=all[period],s=day?.status,a=s?.latest
  const fresh=s?.state==='online',t=fresh?a?.t:null,h=fresh?a?.h:null
- const alpha=t!=null&&h?Math.log(h/100)+17.62*t/(243.12+t):null
  return <section className="climate" data-key={metric}>
  <div className="cl-flex"><div><small>QUARTO　/　ESP32</small><h1>Atmosphere</h1></div>
  <div className="cl-device"><b role="status" data-on={fresh}>● {error?'Coletor indisponível':s?labels[s.state]:'A atualizar…'}</b>
@@ -120,7 +120,7 @@ export default function Atmosphere(){
  <small>{names[k]}</small><strong>{f(v,unit(k))}</strong>
  <span>{v==null?'Sem sinal atual':change==null?'A recolher tendência':Math.abs(change)<.05?'→ Estável':(change>0?'↗︎ ':'↘︎ ')+signed(change,i?' pp':' °C')+' / 15 min'}</span>
  </button>})}</div>
- <div className="cl-flex"><span>{t==null||h==null?'Sem avaliação':t<18||t>26||h<35||h>65?'Fora da faixa':'Dentro da faixa'} · Orvalho ≈ {f(alpha==null?null:243.12*alpha/(17.62-alpha),' °C')}</span><small>18–26 °C　/　35–65 % HR</small></div>
+ <RoomBrief rows={day.rows} week={week.rows} now={day.now} reading={fresh?a:null}/>
  <article><div className="cl-flex"><h2>{names[metric]}</h2><div className="cl-tabs">{['24h','7d','90d'].map(p=><button key={p} aria-pressed={period===p} onClick={()=>choose(p)}>{p}</button>)}
  <button disabled={!d?.rows.length} onClick={()=>download(d,period)}>↓ CSV</button></div></div>
  {d?<><small>Médias de {d.interval===60?'1 minuto':d.interval===900?'15 minutos':'1 dia UTC'} · {d.rows.reduce((a,r)=>a+(metric==='lightPct'?r.total:r.valid),0)} leituras</small>
