@@ -2,6 +2,7 @@ import {calendar,monitors} from './overview.mjs';
 import {createHash} from 'node:crypto';
 import {audit,evaluateAccess} from './access.mjs';
 import {publish,delivery} from './notify.mjs';
+import {nexus} from './nexus.mjs';
 import {evaluateEdge} from './edge.ts';
 import {perimeter} from './perimeter.ts';
 import {inventory} from './containers.ts';
@@ -26,7 +27,17 @@ export function openShield(file){
       throw Error('Invalid ledger');
     const log=audit(db);
     const recordDay=calendar(db);
+    let network;
+    try{network=nexus(db);}catch{console.error('Nexus: histórico indisponível.');}
     let view=null;
+    // Experimental: uma falha do Nexus nunca interrompe o Shield.
+    const history=(access,now)=>{
+      try{
+        const r=access?.report;
+        if(r?.tail)network?.observe(r.tail.peers,r.at);
+        return network?.snapshot(now)??undefined;
+      }catch{return undefined;}
+    };
     return {
       audit:log.add,
       read:()=>view,
@@ -74,7 +85,7 @@ export function openShield(file){
         ledger=next;
         const names=[...(ledger.docker?.current?.items??[]),...(ledger.docker?.changes??[])].map(x=>x.name);
         const dockerRefs=Object.fromEntries([...new Set(names)].map(name=>[name,createHash('sha256').update(name).digest('hex').slice(0,8)]));
-        view={checks,days,dockerRefs,access:access?.report,notifications,at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
+        view={checks,days,dockerRefs,access:access?.report,nexus:history(access,now),notifications,at:now,issues,rows:ledger.rows,edge:edge?.report,cloud:cf?.report,docker:ledger.docker};
       },
       close:()=>db.close()
     };
