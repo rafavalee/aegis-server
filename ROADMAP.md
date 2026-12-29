@@ -1,8 +1,31 @@
 # AEGIS · Development roadmap
 
-**20 December 2026** · V11.5.5 deployed · [CLI 1.1.0](docs/DEPLOYMENT.md) · [Evidence and limitations](docs/STATUS.md)
+**29 December 2026** · V13.8 deployed · [CLI](docs/DEPLOYMENT.md) 1.2.0 · [Evidence and limitations](docs/STATUS.md)
 
-The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope.
+The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope. The versions below are a plan and may change.
+
+## Versions
+
+### V13.9 · Stability
+- [x] Back up dashboard, collector, Atmosphere and Mosquitto state.
+- [x] Report Atmosphere and backup failures in `aegis doctor`.
+- [x] Disconnect and reconnect the ESP32: the panel showed no signal and recovered on its own.
+- [x] Fix collector settings handling and add Python tests to CI.
+- [ ] Install the collector and dashboard changes on the server.
+- [ ] Restore test of the newly backed up state.
+- [ ] IoT device diagnostics and MQTT security validation.
+
+### V14 · Nexus
+- [ ] Presence history and 24-hour availability for tailnet devices. Experimental in branch `experiment/v14-nexus`, not installed.
+- [ ] Network device discovery, visual topology, connection history, new device alerts, Pi-hole integration.
+
+### Planned
+| Version | Theme | Scope |
+| --- | --- | --- |
+| V15 | Intelligence | Anomaly detection, event correlation, assisted diagnosis, automatic reports and suggestions, optional local models |
+| V16 | Private Ecosystem | Deeper Nextcloud integration, Immich, central users, MFA, per-service permissions, private app portal |
+| V17 | Autonomy | Service recovery, checked deployments, smart rollback, rules engine, central notifications, preventive maintenance |
+| V18 | Sovereign Platform | Multiple servers, reproducible installation, modular configuration, central management, full documentation, open source distribution |
 
 ## Submission priorities
 
@@ -14,48 +37,14 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 | Research | Measure incorrect grouping | Replay the overlapping HTTP 500 trial, label causes from the intervention log and report counted errors |
 | Submission | Freeze evidence | Record revision, reproducible commands, test date, limitations and a private copy of the demo data |
 
-## 01 · Foundation
-- [x] Debian 13, Docker, Compose, Nextcloud, Pi-hole, Portainer and private Tailscale access.
-- [x] Deploy V10 with separate writable history and read-only reports.
-- [ ] Record disk health, persistent storage and a full cold-start check after hardening.
-
-## 02 · Recovery and data protection · P0
-- [x] Schedule encrypted Chérie and infrastructure backups and independent Windows transfers.
-- [x] Restore Studio and catalogue from PC data. Test V3 roles and database from one server snapshot separately.
-- [x] Verify Pi-hole configuration import, manual Portainer restore and V10 rebuild on the original host.
-- [x] Install retention with protected milestones. See [policy](docs/RECOVERY.md).
-- [ ] Verify first live cleanup and V3 off-host restoration, including application login.
+## Open items carried over
+- [ ] Record disk health, persistent storage and a full cold-start check.
+- [ ] Verify protected backup milestones and V3 off-host restoration, including application login.
 - [ ] Rebuild on a clean host and measure recovery time and data age.
-- [ ] Automate complete Nextcloud backup and restore after external storage is available.
-- [ ] Evaluate six-hour encrypted V4 before retiring legacy copies. Test credential recreation and global settings.
-
-## 03 · Security hardening · P1
-- [x] Review eight host services and record individual outcomes in [SECURITY.md](SECURITY.md).
-- [x] Test rollback and deploy sharp 0.35.6 in Studio and catalogue.
-- [ ] Triage remaining image findings, check dashboard dependencies and verify patch automation.
-- [ ] Review application database privileges, rotation procedures and limited service accounts.
-
-## 04 · Shield · P2
-- [x] Deliver Pi-hole analytics in production.
-- [x] Prepare read-only DNS and recovery findings with regression tests in this candidate.
-- [x] Deploy V11.5.5 and exercise both directions of manual rollback.
-- [x] Validate Docker inventory, shared tunnel mapping, individual HTTP probes and sampled security events on the host.
-- [ ] Verify both themes, stale sources, DNS pause and recovery in isolation. Test automated failure recovery separately.
-- [x] Add persistent incident state, deduplication, acknowledgement and resolution history.
-- [ ] Review privacy before enabling opt-in notifications.
-- [ ] Proposed V11.6 work includes status code breakdowns, availability and latency history, alert correlation and daily summaries.
-
-## Longer-term programme
-
-| Phase | Existing foundation | Next acceptance gate |
-| --- | --- | --- |
-| 05 · Hosting | Portfolio, Studio and public catalogue behind Cloudflare Tunnel | Read-only health, version and deployment history |
-| 06 · Portfolio | Public site | Preview changes and generate a consistent CV from reviewed content |
-| 07 · Nexus | DNS filtering and tailnet inventory | Distinguish observed devices from configured topology |
-| 08 · Pulse | Standalone SmartMail prototype paused | Evaluate an indoor temperature and humidity sensor before authenticated MQTT enrolment |
-| 09 · Private ecosystem | Nextcloud and single-password dashboard | Evaluate Immich, per-user access, recovery and second factors |
-| 10 · Observability | Host history, probes and offline replay | Track coverage gaps and quantify false grouping in repeated trials |
-| 11 · Automation | systemd jobs, CLI deployment and manual rollback history | Rehearse interrupted deployment and review opt-in automation |
+- [ ] Complete Nextcloud backup and restore once external storage is available.
+- [ ] Keep the collector units, broker configuration and certificates procedure of V13.4 in Git.
+- [ ] Triage image findings and review database privileges and credential rotation.
+- [ ] Repeat the correlation trials and report false merges and missed merges.
 
 ## January demonstration
 

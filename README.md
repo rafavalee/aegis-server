@@ -4,7 +4,7 @@
 
 **Private infrastructure, in view.** A self-hosted dashboard for observing a private server, accessing its services and investigating how failures propagate across them.
 
-**V11.5.5 deployed · CLI 1.1.0** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
+**V13.8 deployed · CLI 1.2.0** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
 
 [Overview](#project-overview) · [Capabilities](#platform-capabilities) · [Showcase](#dashboard-showcase) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Getting started](#getting-started)
 
@@ -27,7 +27,10 @@ The project runs on a repurposed ASUS laptop with an Intel Core i5, 8 GB of RAM 
 | **Incident detection and correlation** | Ensaios replays stored laboratory observations using independent detection and dependency-based correlation. It shows incident counts, evidence and recovery observations. |
 | **Access control** | The dashboard uses a password-protected dashboard, authenticated API and WebSocket, and private HTTPS access through Tailscale Serve. |
 | **Infrastructure automation** | systemd schedules host-side service probes. Docker restart policies and a host-specific Pi-hole startup unit support recovery after reboot. Inventory collection currently runs on demand. |
-| **IoT and SmartMail** | SmartMail is paused. Indoor sensing and MQTT remain proposals. |
+| **Atmosphere (IoT)** | An ESP32 sends indoor temperature, humidity and relative light over MQTT with TLS. The dashboard keeps history, shows comfort analysis, exports CSV and changes device settings with confirmation from the firmware. |
+| **Notifications** | Shield can send incident alerts and a daily digest through Telegram. |
+
+[Release status](docs/STATUS.md) separates what runs on the server from what exists only in the repository.
 
 ## Shield and Perimeter
 
@@ -79,7 +82,7 @@ Both strategies replay the same observations. The live-trial analyser confirms c
 
 The reboot durations are measured between completed probes. The observer samples sequentially at roughly five-second intervals, so the timings describe when recovery was observed. AEGIS has also verified Nextcloud backup extraction and an isolated restore with an accessible Nextcloud instance.
 
-**Current limitation.** The trial adapter treats a Nextcloud HTTP 500 as a possible dependency symptom. HTTP 500 alone cannot establish cause. An independent HTTP 500 overlapped a MariaDB outage in the 3 December lab trial. Scoring that trace against the intervention log is pending. The unit suite covers an explicitly labelled local failure in a synthetic trace. Precision, false-grouping rates and analysis effort still require repeated trials.
+**Current limitation.** The trial adapter treats a Nextcloud HTTP 500 as a possible dependency symptom. HTTP 500 alone cannot establish cause. An independent HTTP 500 overlapped a MariaDB outage in the 3 December lab trial. Replayed on 29 December, the correlated strategy reported one incident for two known causes, a false merge. The independent strategy reported two. This is one trial with a simulated HTTP fault. [Trace and scripts](experiments/overlap/README.md). Precision, false-grouping rates and analysis effort still require repeated trials.
 
 ## Security Architecture
 
@@ -100,7 +103,7 @@ The current application is a private, single-password prototype. Encrypted backu
 | Application and data | Node.js 24, Express, WebSocket, SQLite, Node test runner |
 | Host and services | Debian 13, systemd, Docker, Docker Compose, Nextcloud, MariaDB, Redis, Pi-hole, Portainer |
 | Connectivity and observation | Tailscale Serve, SSH, PowerShell |
-| Planned integration | ESP32, MQTT, Mosquitto |
+| Indoor sensing | ESP32, MQTT over TLS, Mosquitto, Python |
 
 
 ## Getting Started
@@ -111,6 +114,8 @@ From the repository root, use Node.js 24 and npm. The tests and replay run local
 cd dashboard
 npm test
 node experiment.mjs
+# Python tests: run in each folder that holds a test_*.py file
+python3 -m unittest discover -p "test_*.py"
 npm ci --no-audit --no-fund
 npm run build
 ```
@@ -136,7 +141,7 @@ Read the [CLI operator guide](docs/DEPLOYMENT.md) before launching anything. See
 
 ## Development roadmap
 
-The next release gate is an isolated browser rehearsal and a verified post-retention backup cycle. The [eleven-phase plan](ROADMAP.md) separates submission evidence from long-term work. See the [changelog](CHANGELOG.md) for the release history.
+The [roadmap](ROADMAP.md) lists the stability work in V13.9, the experimental Nexus slice and the planned versions up to V18. See the [changelog](CHANGELOG.md) for the release history.
 
 **AEGIS Server · Sovereign**
 

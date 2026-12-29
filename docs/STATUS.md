@@ -1,5 +1,18 @@
 # Engineering review
 
+## 29 December 2026
+
+| Item | State |
+| --- | --- |
+| Dashboard V13.8 (`f8c6e9f`) | Deployed. V13.7 kept as reserve. |
+| CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
+| V13.9 collector and dashboard fixes | Tested off the server. Not installed. |
+| V14 Nexus presence history | Experimental branch. Tested with synthetic data only. Not installed. |
+| ESP32 disconnect and reconnect | Observed on V13.8: no signal while unplugged, automatic recovery, gap in the chart, settings confirmed. |
+| Overlapping failure trial | Independent 2, correlated 1 for two known causes. One trial, simulated HTTP fault. |
+
+Limits: the new state backup has run once and its restore is untested. The server has not been rebuilt on a clean host.
+
 ## 20 December 2026
 
 [Deployment and rollback record](DEPLOYMENT.md) · The host returned to revision `31bd9c9` after two manual switches. The following review describes the earlier baseline.
@@ -24,7 +37,7 @@
 | --- | ---: | ---: | --- |
 | MariaDB outage with a dependent Nextcloud failure | 2 | 1 | One fewer incident in this trial |
 | Separate service stops | 2 | 2 | Both failures were retained |
-| Overlapping independent HTTP 500 and database outage | Pending replay | Pending replay | The intervention and recovery were recorded on 3 December. Score against two known causes. |
+| Overlapping independent HTTP 500 and database outage | 2 | 1 | False merge: two known causes reported as one incident (trial of 3 December, replayed on 29 December) |
 
 The five-second window and two-reading confirmation are properties of the trial analysis workflow. A response code alone cannot establish cause. Preserve raw timestamps privately, repeat each condition, report false merges and missed merges separately, and avoid extrapolating a percentage from a single trial.
 
