@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-29 · V13.9 Stability · Deployed
+
+Recovery and operations:
+
+- The daily encrypted backup now includes the active dashboard history, collector state, Atmosphere and Mosquitto configuration. A read-only restore on the same host verified 124 files and 5 SQLite databases.
+- CLI 1.2.0: `aegis doctor` warns when Atmosphere stops or a scheduled backup fails.
+- The Chérie backup no longer fails on a root-only local folder. This was fixed directly on the host and in the repository.
+
+Collector and dashboard (`a5e9e9b`):
+
+- The collector survives an invalid settings file and no longer overwrites a newer device configuration.
+- The dashboard hides error details, accepts clock-edge history requests and reports an offline ESP32 as having no signal.
+- CI runs the Python tests. The overlapping failure trial is recorded with its trace.
+
+## 2026-12-29 · V13.5 to V13.8 Atmosphere
+
+- Bedroom telemetry and history (V13.5), trends, hourly heatmap and CSV export (V13.6).
+- Local comfort analysis and nightly report (V13.7).
+- Authenticated ESP32 controls with settings confirmed over MQTT (V13.8).
+
+## 2026-12-21 to 22 · Shield and recovery
+
+- Shield Intelligence and perimeter analytics, Telegram notifications and daily digest.
+- Passive SSH, sudo, dashboard and Tailscale access monitoring.
+- Recovery drill history, backup ages and scheduler evidence.
+
 ## 2026-12-20 · Sovereign V11.5.5 and CLI 1.1.0
 
 - Added persistent Shield incidents, acknowledgement, notes and post-reboot backup evidence.

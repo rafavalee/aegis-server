@@ -51,6 +51,13 @@ class State(unittest.TestCase):
             lib['export'](self.root, self.out)
         self.assertFalse(self.out.exists())
 
+    def test_restored_state_is_verified(self):
+        verify = runpy.run_path(str(Path(__file__).with_name('verify-state.py')))
+        lib['export'](self.root, self.out)
+        work = self.out.parent / 'work'
+        work.mkdir()
+        self.assertEqual(verify['check'](self.out, work)[1], 2)
+
 
 if __name__ == '__main__':
     unittest.main()
