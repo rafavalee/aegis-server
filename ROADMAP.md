@@ -1,6 +1,6 @@
 # AEGIS · Development roadmap
 
-**29 December 2026** · V13.9 deployed, early V14 to V17 features · [CLI](docs/DEPLOYMENT.md) 1.2.1 · [Evidence and limitations](docs/STATUS.md)
+**29 December 2026** · V14 Nexus deployed, early V15 to V17 features · [CLI](docs/DEPLOYMENT.md) 1.3.0 · [Evidence and limitations](docs/STATUS.md)
 
 The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope. The versions below are a plan and may change.
 
@@ -20,7 +20,13 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 ### V14 · Nexus
 - [ ] Presence history and 24-hour availability for tailnet devices. First slice installed, experimental.
 - [x] Visual map of tailnet devices, sensor and containers, connection history and Pi-hole device list. Experimental.
-- [ ] Discovery of devices that do not use Pi-hole, and new device alerts for the local network.
+- [x] V14.0: CLI 1.3.0 with every Node suite, installed on the server.
+- [ ] V14.0: Atmosphere kept out of Telegram. Script installed, first daily message not yet observed.
+- [ ] V14.0: fixed address for the server, set in Debian with physical access.
+- [x] V14.1: passive device inventory and optional scan, checked on the server. Experimental. The router import was not needed and is untested there.
+- [x] V14.2: interactive map, checked in the browser on the server. Experimental.
+- [ ] V14.3 to V14.6: device names and trust, timeline with export, analytics, Shield notices. Installed, still to be observed in use.
+- [ ] V14 remaining: unusual presence patterns and link quality. Both need data the server does not have yet.
 
 ### V15 · Intelligence, first slice
 - [ ] Anomaly detection, incident grouping by time, suggestions and report. Experimental, needs days of data to judge.

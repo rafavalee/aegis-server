@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-29 · V14.2 to V14.6 Nexus map, identity, timeline, analytics and Shield · Experimental
+
+- V14.2: interactive map with the router at the centre of the home. Search, filters, zoom, pan, movable nodes, full screen and a side panel. Lines never claim cabling or traffic.
+- V14.3: a manual name and trust level for each device. Discovery never changes them, and two windows cannot overwrite each other. A Tailscale peer or MQTT sensor can be joined to its physical device by hand, and separated again. Being online on Tailscale is never taken as being at home.
+- V14.4: timeline of new devices, addresses and classification, with CSV and JSON export. Arrivals and departures are recorded only for devices where that is switched on, are kept for 7 days and are erased when it is switched off. A stopped collector never counts as a departure.
+- V14.5: presence heat map by weekday and hour, daily averages and peaks, share of readings in which the server saw the router, and manufacturers. Only counts are stored, for 35 days. Internet use is not estimated, because there is no traffic source.
+- V14.6: Shield notices for new unclassified devices, a stopped collector and devices marked as important that stop answering for an hour. The first day is a learning period for new devices. Telegram messages carry no device name.
+
+## 2026-12-29 · V14.1 Nexus device inventory · Experimental
+
+- Passive collector reads the ARP and NDP neighbours Debian already knows. One record per device joins it with Pi-hole, Tailscale and MQTT, and tells confirmed from estimated presence. An old ARP entry is never proof of presence.
+- Router list imported by hand from a CSV, used for names and to show how many devices the server actually observes.
+- Optional presence scan with `nmap -sn`, off by default. It asks who is present, checks no ports and refuses to run on another network.
+- Device names come from the router through reverse DNS during the scan, so they update by themselves. The part of a name that repeats the MAC address is removed.
+- Full MAC addresses stay on the server. Hourly presence is kept for two days.
+
+## 2026-12-29 · V14.0 Base
+
+- CLI 1.3.0 runs every Node suite of the revision before a deploy. 1.2.1 ran three of six.
+- The daily Telegram report no longer includes room temperature or humidity. Atmosphere is independent of Telegram.
+
+## 2026-12-29 · V14 New device notice · Experimental
+
+- The daily Telegram summary counts devices that Pi-hole first saw in the last 24 hours. Only the number is sent. Devices that bypass Pi-hole are not counted, and a phone with a rotating private address can appear as new.
+
 ## 2026-12-29 · V16 Application portal · Experimental
 
 - Applications panel on the Link page: public sites, and Pi-hole and Portainer through an SSH tunnel. No new ports are exposed.

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import Nexus from './Nexus';
-import Lan from './Lan';
-import NetMap from './NetMap';
+import Inventory from './Inventory';
 import Apps from './Apps';
 
 type Entry = {name:string; path:string; folder:boolean};
@@ -91,6 +90,8 @@ function Link() {
     refresh();
     return ()=>{controller.abort();window.clearTimeout(timer);};
   },[]);
+  // Uma recolha com mais de um dia já não descreve a rede: o Nexus tem os estados atuais.
+  if(topology&&Date.now()-Date.parse(topology.measuredAt)>86400000)return null;
   return <section className="access-panel">
     <h2>Dispositivos visíveis na tailnet</h2>
     {error && <p role="status">Não foi possível obter a recolha Tailscale.</p>}
@@ -112,6 +113,6 @@ function Link() {
 }
 
 export default function AccessDetails({view}:{view:'vault'|'link'}) {
-  return view === 'vault' ? <Vault/> : <><Apps/><NetMap/><Link/><Nexus/><Lan/></>;
+  return view === 'vault' ? <Vault/> : <><Apps/><Inventory/><Link/><Nexus/></>;
 }
 

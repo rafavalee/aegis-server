@@ -4,8 +4,8 @@ dashboard, coletores, Atmosphere e Mosquitto. O resultado segue para o repositó
 import os, shutil, sqlite3, stat, sys, tarfile, tempfile, time, grp
 from pathlib import Path
 
-ETC = ['aegis-atmosphere', 'aegis-edge', 'aegis-perimeter', 'aegis-notify', 'aegis-notify-daily', 'mosquitto']
-STATE = ['aegis-atmosphere', 'aegis-access', 'aegis-notify', 'aegis-edge', 'aegis-shield', 'aegis-recovery-drills']
+ETC = ['aegis-atmosphere', 'aegis-edge', 'aegis-perimeter', 'aegis-notify', 'aegis-notify-daily', 'aegis-nexus', 'mosquitto']
+STATE = ['aegis-atmosphere', 'aegis-access', 'aegis-nexus', 'aegis-notify', 'aegis-edge', 'aegis-shield', 'aegis-recovery-drills']
 CODE = ['usr/local/lib', 'usr/local/libexec', 'usr/local/sbin', 'usr/local/bin', 'etc/systemd/system']
 REQUIRED = ['var/lib/aegis-atmosphere/room.db', 'etc/aegis-atmosphere/ca.crt', 'etc/mosquitto/atmosphere/acl']
 LIMIT = 1 << 30

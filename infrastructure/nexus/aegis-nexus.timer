@@ -1,0 +1,8 @@
+[Unit]
+Description=AEGIS Nexus every minute
+[Timer]
+OnActiveSec=20s
+OnUnitInactiveSec=60s
+AccuracySec=3s
+[Install]
+WantedBy=timers.target

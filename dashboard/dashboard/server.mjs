@@ -5,10 +5,11 @@ import { installAuth } from './auth.mjs';
 import { vaultRoutes } from './vault.mjs';
 import { piDashboard } from './pihole.mjs';
 import { lanDevices } from './lan.mjs';
+import { readNeighbors, readRouter } from './inventory.mjs';
 import { analyse, digestSummary } from './insights.mjs';
 import { hostSampler } from './host.mjs';
 import { createHostHistory, historyWindows } from './host-history.mjs';
-import { readFileSync, readdirSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -51,18 +52,48 @@ app.get('/api/link/dispositivos', (_request, response) => {
   } catch { return response.json(null); }
 });
 const piData = piDashboard();
+const lanList = async () => lanDevices(await piData.network(), Math.floor(Date.now()/1000),
+  Object.values(networkInterfaces()).flat().map(a => a.address));
 app.get('/api/nexus/rede', async (_request, response) => {
-  const devices = lanDevices(await piData.network(), Math.floor(Date.now()/1000),
-    Object.values(networkInterfaces()).flat().map(a => a.address));
+  const devices = await lanList();
   if (!devices) return response.status(503).json({ error: 'Rede indisponível.' });
   return response.json({ devices });
+});
+// Cada fonte falha sozinha: a ausência de uma não impede as restantes.
+async function networkSources() {
+  const now = Math.floor(Date.now()/1000);
+  const file = (name, read) => { try { return read(JSON.parse(readFileSync('/edge/' + name, 'utf8')), now); } catch { return null; } };
+  const [lan, room] = await Promise.all([lanList().catch(() => null),
+    fetch('http://127.0.0.1:8123/status', { redirect: 'error', signal: AbortSignal.timeout(4500) })
+      .then(async r => r.ok ? (await r.json()).state : null).catch(() => null)]);
+  // O ficheiro só desaparece quando o coletor é retirado de propósito.
+  return { removed: !existsSync('/edge/nexus.json'), neighbors: file('nexus.json', readNeighbors), router: file('router.json', readRouter), lan, room };
+}
+app.get('/api/nexus/inventario', (_request, response) => {
+  const view = shield?.inventory();
+  // Sem o coletor instalado, a interface mantém a lista do Pi-hole.
+  if (!view?.sources.some(s => s.source === 'vizinhos' && s.ok)) return response.status(503).json({ error: 'Coletor Nexus por instalar.' });
+  return response.json(view);
+});
+app.post('/api/nexus/dispositivos/:id', (req, res, next) => {
+  if (req.headers.origin !== auth.origin || req.headers['x-aegis-action'] !== 'nexus') return res.sendStatus(403);
+  if (!req.is('application/json')) return res.sendStatus(415);
+  next();
+}, (req, res) => {
+  express.json({ limit: '1kb', inflate: false })(req, res, error => {
+    if (error) return res.sendStatus(400);
+    try {
+      const status = /^\d{1,9}$/.test(req.params.id) ? shield?.classify(Number(req.params.id), req.body) ?? 503 : 404;
+      return status === 200 ? res.json(shield.inventory()) : res.sendStatus(status);
+    } catch { return res.sendStatus(503); }
+  });
 });
 let shield;
 if(process.env.AEGIS_SHIELD_DB){
   try{
     const {startShield}=await import('./shield-store.mjs');
     shield=startShield({file:process.env.AEGIS_SHIELD_DB,dns:piData.filterState,backup:()=>recovery(reportDir),
-      accessData:()=>JSON.parse(readFileSync('/edge/access.json','utf8')),activeSessions:auth.active,
+      accessData:()=>JSON.parse(readFileSync('/edge/access.json','utf8')),activeSessions:auth.active,network:networkSources,
       edgeData:()=>JSON.parse(readFileSync('/edge/report.json','utf8')),
       cloud:()=>JSON.parse(readFileSync('/perimeter/report.json','utf8')),
       containers:()=>JSON.parse(readFileSync('/shield/docker.json','utf8'))});
@@ -166,9 +197,11 @@ async function intelligence() {
     nexus: view?.nexus ?? null, now: Math.floor(Date.now()/1000) });
 }
 // Só a produção escreve o resumo que o relatório diário do Telegram lê.
+const newDevices = view => view?.sources.some(s => s.source === 'vizinhos' && s.fresh) ? view.devices : null;
 async function writeSummary() {
   try {
-    writeFileSync('/history/report.json.tmp', JSON.stringify(digestSummary(await intelligence())), { mode: 0o600 });
+    writeFileSync('/history/report.json.tmp', JSON.stringify(digestSummary(await intelligence(),
+      newDevices(shield?.inventory()) ?? await lanList().catch(() => null))), { mode: 0o600 });
     renameSync('/history/report.json.tmp', '/history/report.json');
   } catch { console.error('Intelligence: resumo indisponível.'); }
 }

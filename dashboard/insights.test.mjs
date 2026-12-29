@@ -51,3 +51,10 @@ test('real host history has one point every 30 minutes and is still judged',asyn
   assert.deepEqual(r.metrics.slice(0,3).map(m=>m.state),['anomaly','normal','normal']);
   history.close();
 });
+
+test('the summary counts new LAN devices without naming them',()=>{
+  const out=digestSummary(analyse({now:1000000}),[{isNew:true,name:'segredo'},{isNew:false}]);
+  assert.equal(out.newLan,1);
+  assert.ok(!JSON.stringify(out).includes('segredo'));
+  assert.equal(digestSummary(analyse({now:1000000}),null).newLan,null);
+});

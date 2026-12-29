@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {audit,evaluateAccess} from './access.mjs';
 import {publish,delivery} from './notify.mjs';
 import {nexus} from './nexus.mjs';
+import {openInventory,networkFindings} from './inventory.mjs';
 import {evaluateEdge} from './edge.ts';
 import {perimeter} from './perimeter.ts';
 import {inventory} from './containers.ts';
@@ -29,6 +30,8 @@ export function openShield(file){
     const recordDay=calendar(db);
     let network;
     try{network=nexus(db);}catch{console.error('Nexus: histórico indisponível.');}
+    let catalogue;
+    try{catalogue=openInventory(db);}catch{console.error('Nexus: inventário indisponível.');}
     let view=null;
     // Experimental: uma falha do Nexus nunca interrompe o Shield.
     const history=(access,now)=>{
@@ -41,6 +44,12 @@ export function openShield(file){
     return {
       audit:log.add,
       read:()=>view,
+      discover(input,now){
+        try{catalogue?.observe({...input,tail:view?.access?.tail?{at:view.access.at,peers:view.access.tail.peers}:null},now);}
+        catch{console.error('Nexus: recolha não gravada.');}
+      },
+      classify(id,body,now){return catalogue?.classify(id,body,now)??503;},
+      inventory(now){try{return catalogue?.snapshot(now)??null;}catch{return null;}},
       change(uid,command,at){
         if(!view)return 503;
         const {status,next}=amend(ledger,uid,command,at);
@@ -64,6 +73,11 @@ export function openShield(file){
           let web=null;
           try{web=log.snapshot(now,input.active);}catch{}
           access=evaluateAccess(input.accessData,web,now,ledger.accessAt);
+          let map=null;
+          try{map=catalogue?.snapshot(now);}catch{}
+          const extra=networkFindings(map,now);
+          access.findings.push(...extra.findings);
+          access.uncertain.push(...extra.uncertain);
           issues.push(...access.findings);
         }
         if(edge)issues.push(...edge.findings);
@@ -92,7 +106,7 @@ export function openShield(file){
   }catch(error){db.close();throw error;}
 }
 
-export function startShield({file,dns,backup,containers,cloud,edgeData,accessData,activeSessions,interval=30000,clock=()=>Date.now()/1000}){
+export function startShield({file,dns,backup,containers,cloud,edgeData,accessData,network,activeSessions,interval=30000,clock=()=>Date.now()/1000}){
   const store=openShield(file);
   if(accessData)store.audit("restart",clock());
   let timer,closed=false,failed=false;
@@ -113,6 +127,11 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
         backup:b.status==='fulfilled'?b.value:null});
       try{publish(store.read());}catch{console.error("Shield: publicação de alertas indisponível.");}
       failed=false;
+      if(network){
+        const found=await network().catch(()=>null);
+        if(closed)return;
+        if(found)store.discover(found,clock());
+      }
     }catch{
       if(!failed) console.error('Shield: gravação indisponível.');
       failed=true;
@@ -127,5 +146,5 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
     const view=store.read();
     const age=clock()-(view?.at??0);
     return failed || age<0 || age>90 ? null:view;
-  },close(){closed=true;clearTimeout(timer);store.close();}};
+  },inventory:()=>store.inventory(clock()),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
 }

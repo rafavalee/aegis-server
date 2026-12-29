@@ -1,6 +1,6 @@
 # AEGIS Sovereign · V11.5.5 and CLI 1.1.0
 
-> The installed CLI is now 1.2.1. The sections below record the 1.1.0 release.
+> The installed CLI is now 1.3.0. The sections below record the 1.1.0 release.
 
 ## Deployment record
 

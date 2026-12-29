@@ -11,7 +11,7 @@ cat > "$tmp/aegis" <<'CLI'
 """AEGIS deployment CLI. Single host, fixed loopback ports."""
 import argparse,fcntl,http.client,json,os,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
 from pathlib import Path
-V='1.2.1'
+V='1.3.0'
 H=Path.home()
 R=H/'aegis-deployment'
 G=H/'aegis-github'
@@ -87,6 +87,11 @@ def free(port):
         sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
         sock.bind(('127.0.0.1',port))
 def uid():return time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3)
+def suites(src):
+    # Todas as suites da revisão. Uma lista fixa deixava de fora as mais recentes.
+    names=sorted(p.name for p in src.glob('*.test.mjs'))
+    need({'experiment.test.mjs','recovery.test.mjs','shield.test.mjs'}<=set(names),'Suites de testes em falta')
+    return names
 def build(base,ref):
     def git(*args):return cmd('git','-C',G,*args)
     sha=git('rev-parse','--verify','--end-of-options',ref+'^{commit}')
@@ -103,7 +108,7 @@ def build(base,ref):
         # Only the three public top-level runtime files need additional read access.
         for item in ('package.json','experiment.mjs','analisar-ensaio.mjs'):
             (src/item).chmod(0o644)
-        print('Testes Node',docker('run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges:true','--user','1000:1000','--tmpfs','/tmp:rw,noexec,nosuid,size=32m,mode=1777','--mount',f'type=bind,src={src},dst=/src,readonly','-w','/src',base['Image'],'node','--test','experiment.test.mjs','recovery.test.mjs','shield.test.mjs').split('ℹ tests')[-1])
+        print('Testes Node',docker('run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges:true','--user','1000:1000','--tmpfs','/tmp:rw,noexec,nosuid,size=32m,mode=1777','--mount',f'type=bind,src={src},dst=/src,readonly','-w','/src',base['Image'],'node','--test',*suites(src)).split('ℹ tests')[-1])
         sp.run(['/usr/bin/python3','-I','-B','-c',"import sys,unittest;sys.path.insert(0,'.');unittest.main(module='test_edge')"],cwd=src,check=True)
         image='aegis-release:'+sha[:12]+'-'+secrets.token_hex(3)
         docker('build','--quiet','--label','org.opencontainers.image.revision='+sha,'--label',LABEL+'=build','-t',image,'-f',str(src/'Dockerfile.dashboard'),str(src))
@@ -147,6 +152,10 @@ def health():
         if show(n+'.timer','-p','ActiveState').get('ActiveState')!='active':
             problems+=1;print('AVISO temporizador inativo:',n)
         if show(n+'.service','-p','Result').get('Result')!='success':
+            problems+=1;print('AVISO última execução falhou:',n)
+    # Opcionais: só contam quando estão ligados.
+    for n in ('aegis-nexus','aegis-nexus-scan'):
+        if show(n+'.timer','-p','ActiveState').get('ActiveState')=='active' and show(n+'.service','-p','Result').get('Result')!='success':
             problems+=1;print('AVISO última execução falhou:',n)
     print('Serviços e backups:',str(problems)+' avisos' if problems else 'sem avisos')
 def retain():
@@ -350,9 +359,9 @@ CLI
 sudo -v
 if [[ -e "$target" || -L "$target" ]]; then
   if ! cmp -s "$tmp/aegis" "$target"; then
-    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "5063ba7a94a131a4d81fca6e6f002194e7570200dd12bfa16a2cb41d8bf172f7" ]] || { echo "CLI diferente da 1.2.0 original. Preservada."; exit 1; }
+    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "4789c3ce7d670a91d23c10ad67c51eb87ed6cda23ca390488ccfb3ac79b01b39" ]] || { echo "CLI diferente da 1.2.1 original. Preservada."; exit 1; }
     mkdir -p "$HOME/aegis-deployment"
-    cp -n "$target" "$HOME/aegis-deployment/aegis-1.2.0.bak"
+    cp -n "$target" "$HOME/aegis-deployment/aegis-1.2.1.bak"
     staged=$(sudo mktemp /usr/local/bin/.aegis.XXXXXXXX)
     sudo install -o root -g root -m 755 "$tmp/aegis" "$staged"
     sudo mv -T "$staged" "$target"

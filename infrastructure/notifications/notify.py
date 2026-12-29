@@ -12,6 +12,8 @@ PUBLIC=Path('/var/lib/aegis-edge/public/notifications.json')
 DATA=Path('/var/lib/aegis-notify/outbox.sqlite')
 HOSTS=('rafaelvale.dev','share.rafaelvale.dev','cheriejewelrystore.com')
 RULES={'access.web':'Dashboard · falhas repetidas','access.ssh':'SSH · falhas repetidas',
+ 'access.collector':'Rede · recolha do Nexus parada',
+ 'access.devices':'Rede · equipamento novo por classificar',
  'dns.disabled':'Pi-hole · filtragem desativada',
  'backup.hash':'Chérie · integridade por confirmar','backup.failed':'Chérie · backup falhou',
  'backup.result':'Chérie · resultado desconhecido','backup.age':'Chérie · backup antigo',
@@ -22,6 +24,8 @@ for i,h in enumerate(HOSTS):
 
 def label(rule):
     if re.fullmatch(r'access[.]peer[.][a-f0-9]{12}',rule):return 'Tailscale · novo dispositivo visível'
+    # Sem o nome: pode identificar uma pessoa.
+    if re.fullmatch(r'access[.]lost[.][0-9]{1,9}',rule):return 'Rede · equipamento importante sem responder'
     if rule.startswith('cf.tunnel.'):return 'Cloudflare · túnel degradado ou indisponível'
     if rule.startswith('docker.socket.'):return 'Docker · socket montado'
     if rule.startswith('docker.privileged.'):return 'Docker · modo privilegiado'
@@ -43,7 +47,8 @@ def load(now):
     except (OSError,ValueError):pass
     return v
 
-METRICS={'cpu':'CPU','ram':'memória','temperature':'temperatura do CPU','room':'temperatura do quarto','humidity':'humidade do quarto'}
+# O Atmosphere é independente do Telegram: nenhuma medição do quarto entra aqui.
+METRICS={'cpu':'CPU','ram':'memória','temperature':'temperatura do CPU'}
 
 def extra(report,now):
     # Acrescenta ao resumo diário. Só nomes fixos e números, e só com um relatório recente.
@@ -57,6 +62,8 @@ def extra(report,now):
     lines=[]
     if known('checked'):lines.append('Fora do habitual: '+(', '.join(known('anomalies')) or 'nada'))
     online,total,days=count('online'),count('devices'),count('diskDays')
+    fresh=count('newLan')
+    if fresh:lines.append(f'Rede local: {fresh} dispositivo(s) novo(s) nas últimas 24 h, ver a página Link')
     if online is not None and total is not None:lines.append(f'Tailnet: {online}/{total} online')
     if days is not None and days<90:lines.append(f'Disco: cerca de {days} dias livres ao ritmo atual')
     return ''.join('\n'+x for x in lines)

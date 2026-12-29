@@ -8,7 +8,21 @@ L=/usr/local/lib/aegis-infrastructure
 U=aegis-infrastructure-backup
 C=/etc/systemd/system/$U.service.d/60-state.conf
 [[ $EUID == 0 && -f $L/with-debian.py ]] || { echo "Executa com sudo no servidor preparado."; exit 1; }
-[[ ! -e $C ]] || { echo "Já instalado."; exit 0; }
+if [[ -e $C ]]; then
+ # Já instalado: só atualiza a lista do que é copiado, guardando a anterior para repor.
+ cmp -s export-state.py "$L/export-state.py" && { echo "Já instalado e atualizado."; exit 0; }
+ cp -p "$L/export-state.py" "$L/export-state.py.bak"
+ install -m644 export-state.py "$L/"
+ if systemctl start $U.service; then
+  journalctl -u $U.service -n 6 --no-pager
+  echo 'Lista do estado atualizada.'
+  exit 0
+ fi
+ mv "$L/export-state.py.bak" "$L/export-state.py"
+ journalctl -u $U.service -n 12 --no-pager || true
+ echo 'Falhou. Lista anterior reposta.'
+ exit 1
+fi
 systemctl cat $U.service | grep -q with-debian.py || { echo "Unidade diferente do esperado. Sem alterações."; exit 1; }
 restore(){
  trap - ERR

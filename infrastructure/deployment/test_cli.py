@@ -30,6 +30,22 @@ class Health(unittest.TestCase):
         self.assertIn('1 avisos', out)
 
 
+    def test_optional_nexus_collector(self):
+        self.assertIn('falhou: aegis-nexus', self.run_health({'aegis-nexus.service'}))
+        self.assertIn('sem avisos', self.run_health({'aegis-nexus.timer', 'aegis-nexus.service',
+                                                     'aegis-nexus-scan.timer', 'aegis-nexus-scan.service'}))
+
+
+class Suites(unittest.TestCase):
+    def test_every_suite_of_the_revision_runs(self):
+        cli = {'__name__': 'aegis_cli'}
+        exec(compile(source, 'aegis', 'exec'), cli)
+        dashboard = Path(__file__).resolve().parents[2] / 'dashboard'
+        self.assertEqual(cli['suites'](dashboard), sorted(p.name for p in dashboard.glob('*.test.mjs')))
+        with self.assertRaises(RuntimeError):
+            cli['suites'](Path(__file__).parent)
+
+
 class Cleanup(unittest.TestCase):
     def test_vanished_container_does_not_stop_cleanup(self):
         cli = {'__name__': 'aegis_cli'}

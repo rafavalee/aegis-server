@@ -1,0 +1,21 @@
+[Unit]
+Description=AEGIS Nexus optional presence scan of the home network
+After=network-online.target
+ConditionPathExists=/etc/aegis-nexus/home.json
+[Service]
+Type=oneshot
+User=aegis
+Group=aegis
+StateDirectory=aegis-nexus
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-nexus/scan.py
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6 AF_PACKET
+UMask=0077
+Nice=10
+TimeoutStartSec=300

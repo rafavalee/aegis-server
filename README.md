@@ -2,72 +2,95 @@
 
 # AEGIS Server
 
-**Private infrastructure, in view.** A self-hosted dashboard for observing a private server, accessing its services and investigating how failures propagate across them.
+**Private infrastructure, in view.** One self-hosted dashboard for a home server: its services, its network, its security and the evidence behind every failure.
 
-**V13.9 deployed with early V14 to V17 features · CLI 1.2.1** &nbsp; / &nbsp; **Validated on Debian 13** &nbsp; / &nbsp; **Research prototype**
+**V14 Nexus · CLI 1.3.0** &nbsp; / &nbsp; **Runs on Debian 13** &nbsp; / &nbsp; **Research prototype**
 
-[Overview](#project-overview) · [Capabilities](#platform-capabilities) · [Showcase](#dashboard-showcase) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Getting started](#getting-started)
+[Showcase](#dashboard-showcase) · [Capabilities](#platform-capabilities) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Security](#security-architecture) · [Getting started](#getting-started)
 
-[Engineering review](docs/STATUS.md) · [Roadmap](ROADMAP.md) · [Shield rules](docs/SHIELD.md) · [Recovery](docs/RECOVERY.md) · [Service audit](SECURITY.md)
+[Engineering review](docs/STATUS.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Shield rules](docs/SHIELD.md) · [Recovery](docs/RECOVERY.md) · [Service audit](SECURITY.md)
+
+![AEGIS Overview with the topographic relief, the module cards and live server telemetry](docs/assets/screenshots/overview-v14.webp)
 
 ## Project Overview
 
 A browser can tell you that a cloud service is unavailable. AEGIS brings together the evidence needed to ask a more useful question. **What failed first, and which symptoms belong to the same incident?**
 
-The project runs on a repurposed ASUS laptop with an Intel Core i5, 8 GB of RAM and a 480 GB SSD. Nextcloud, Pi-hole and Tailscale provide the underlying services. AEGIS supplies the application layer that measures them, presents their data in one interface and replays controlled failures against two detection strategies. A separate Windows observer records loss of reachability when the host itself is offline.
+The project runs on a repurposed ASUS laptop with an Intel Core i5, 8 GB of RAM and a 480 GB SSD. Nextcloud, Pi-hole and Tailscale provide the underlying services. AEGIS measures them, presents their data in one interface and replays controlled failures against two detection strategies. A separate Windows observer records loss of reachability when the host itself is offline.
 
-## Platform Capabilities
+Three rules guide the design:
 
-| Domain | Current capability |
-| --- | --- |
-| **Infrastructure management** | Core displays Docker container state and Nextcloud backup archive metadata from a host-side inventory. Link displays the local Tailscale node and visible peers from the same collection workflow. These are timestamped snapshots. |
-| **System observability** | Live CPU, RAM, storage, uptime and CPU temperature when supported. SQLite retains rolling host history. The dashboard exposes one-hour, 24-hour and seven-day views and leaves gaps visible when measurements stop. |
-| **Network security** | Shield combines Pi-hole DNS statistics, query history and rankings. Local blocks present in the 50 most recent queries also appear in the Core chronology. |
-| **Private cloud** | Vault lists Nextcloud directories via WebDAV and requests recent activity through the Activity API. Files are opened in Nextcloud. Directory browsing has been verified in V9. |
-| **Incident detection and correlation** | Ensaios replays stored laboratory observations using independent detection and dependency-based correlation. It shows incident counts, evidence and recovery observations. |
-| **Access control** | A password with an optional authenticator code protects the dashboard, its API and WebSocket. Access is private HTTPS through Tailscale Serve. See [the second factor guide](infrastructure/security/README.md). |
-| **Infrastructure automation** | systemd schedules host-side service probes. Docker restart policies and a host-specific Pi-hole startup unit support recovery after reboot. Inventory collection currently runs on demand. |
-| **Atmosphere (IoT)** | An ESP32 sends indoor temperature, humidity and relative light over MQTT with TLS. The dashboard keeps history, shows comfort analysis, exports CSV and changes device settings with confirmation from the firmware. |
-| **Notifications** | Shield can send incident alerts and a daily digest through Telegram. The digest adds unusual metrics, tailnet presence and preventive maintenance checks. |
-| **Network view (experimental)** | Link records tailnet presence history, lists devices seen by Pi-hole and draws a map with the sensor and running containers. Devices that bypass Pi-hole are not listed. |
-| **Local analysis (experimental)** | Intelligence compares the last hour with usual values, estimates disk runway, groups incidents that start close together and exports a report. It uses statistics and rules, with no AI models. |
-| **Application access (experimental)** | Link gathers the public sites and reaches Pi-hole and Portainer through an SSH tunnel, without exposing new ports. |
-
-[Release status](docs/STATUS.md) separates what runs on the server from what exists only in the repository.
-
-## Shield and Perimeter
-
-Shield tracks DNS filtering, backup results, container configuration changes and Cloudflare tunnel status. A background collector records incidents in SQLite. Operators can acknowledge an incident and add investigation notes.
-
-Perimeter checks each public service separately. The sharing gateway deliberately returns 404 at its root. A successful root check leaves document delivery untested. Cloudflare security events are sampled by zone and can include subdomains.
-
-[Deployment and rollback evidence](docs/DEPLOYMENT.md) · [Shield history](docs/SHIELD.md)
+- **Say what is known.** Confirmed, estimated and missing data look different. A stopped collector never reads as good news.
+- **Keep it private.** The dashboard is reached only over the private network, and network alerts never name a device.
+- **Leave a way back.** Every deployment is tested in isolation first and keeps the previous version ready.
 
 ## Dashboard Showcase
 
-![Real capture of the AEGIS V9 Vault view with the Sovereign sidebar and navigation](docs/assets/screenshots/vault-v9.webp)
+### Nexus: the home network
 
-*AEGIS V9 in Obsidian mode. This crop of the live Vault view excludes browser chrome, hostnames and file data.*
+![Nexus map with example devices around the router, the server, its services and a detail panel](docs/assets/screenshots/nexus-demo-v14.webp)
 
-Sovereign uses the original contour mark, an obsidian palette with restrained violet accents and editorial typography supported by monospaced telemetry. The interface also offers a Porcelain theme and system appearance. The animated relief in Overview and Core uses React Bits.
+*Example data. The interface is real, the devices are invented.*
+
+Nexus joins ARP, NDP, Pi-hole, Tailscale, MQTT and an optional presence scan into one inventory. Each device has a manual name, a trust level and a presence state. A timeline, presence analysis and Shield notices build on the same records. See [how discovery works and what it cannot see](infrastructure/nexus/README.md).
+
+| Core: host telemetry and recovery | Atmosphere: indoor sensing |
+| --- | --- |
+| ![Core with CPU, memory, disk and temperature history](docs/assets/screenshots/core-v14.webp) | ![Atmosphere with temperature, humidity, light and comfort analysis](docs/assets/screenshots/atmosphere-v14.webp) |
+| **Intelligence: unusual values and suggestions** | **Trials: what failed first?** |
+| ![Intelligence comparing the last hour with usual values](docs/assets/screenshots/intelligence-v14.webp) | ![Incident replay comparing independent detection with dependency correlation](docs/assets/screenshots/trials-v14.webp) |
+
+![Shield incident history and the time of the last valid reading from each source](docs/assets/screenshots/shield-v14.webp)
+
+*Shield: seven days of incidents and the last valid reading from each source. Captures of the running server on 29 December 2026, cropped, with identifiers removed.*
+
+Sovereign uses the original contour mark, an obsidian palette with restrained violet accents and editorial typography supported by monospaced telemetry. The interface is in Portuguese and also offers a Porcelain theme and system appearance. The animated relief uses React Bits.
+
+## Platform Capabilities
+
+| Module | What it does |
+| --- | --- |
+| **Overview and Core** | Live CPU, memory, storage, uptime and CPU temperature, with one-hour, 24-hour and seven-day history that leaves gaps visible. Service probes, Docker inventory and recovery exercises. |
+| **Shield** | Follows DNS filtering, backups, container configuration, public sites, Cloudflare tunnels, SSH and web access. Records incidents that can be acknowledged and annotated. |
+| **Link and Nexus** *(experimental)* | Interactive map and inventory of the home network, manual names and trust, timeline with export, and presence analysis. Also opens public sites, and Pi-hole and Portainer through an SSH tunnel. |
+| **Atmosphere** | An ESP32 sends indoor temperature, humidity and relative light over MQTT with TLS. History, comfort analysis, CSV export and device settings confirmed by the firmware. |
+| **Intelligence** *(experimental)* | Compares the last hour with usual values, estimates disk runway and groups incidents that start close together. Statistics and rules, with no AI models. |
+| **Vault** | Browses Nextcloud folders over WebDAV and shows recent activity. Files open in Nextcloud. |
+| **Trials** | Replays laboratory failures with independent detection and dependency correlation, side by side. |
+| **Notifications** | Telegram incident alerts and a daily digest with unusual host metrics, tailnet presence and preventive maintenance checks. It never includes room measurements or device names. |
+| **Operations** | A command line tool that tests each revision, checks it in a preview, copies the databases, switches and can roll back. |
+
+[Release status](docs/STATUS.md) separates what was verified on the server from what still needs observation.
 
 ## System Architecture
 
-![System architecture showing Tailscale HTTPS access, the Debian Docker host, probes, SQLite, incident replay, an independent observer and the planned ESP32 path](docs/assets/architecture.svg)
+![System architecture showing Tailscale HTTPS access, the Debian Docker host, probes, SQLite, incident replay, an independent observer and the ESP32 sensing path](docs/assets/architecture.svg)
 
-Tailscale Serve forwards private HTTPS traffic to Express on the ASUS loopback interface. The React client reads authenticated REST endpoints and receives live updates over WebSocket. Host-side probes record observations in SQLite. The dashboard collects host telemetry separately and reads the Docker and tailnet inventories from exported files.
+Tailscale Serve forwards private HTTPS traffic to Express on the ASUS loopback interface. The React client reads authenticated REST endpoints and receives live updates over WebSocket. Host-side probes record observations in SQLite. The dashboard collects host telemetry separately and reads the Docker, network and tailnet inventories from files exported by small systemd collectors, so it never holds the Docker socket or network privileges.
 
 The laboratory runs a restored Nextcloud stack separately from the primary installation. The analysis engine takes its recorded observations and action log as input. On the Windows PC, the observer writes a separate UTC-stamped CSV containing LAN TCP checks and an HTTPS check of the AEGIS login page.
+
+## Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| Interface | React, TypeScript, Vite, CSS, React Bits |
+| Application and data | Node.js 24, Express, WebSocket, SQLite, Node test runner |
+| Host and services | Debian 13, systemd, Docker, Docker Compose, Nextcloud, MariaDB, Redis, Pi-hole, Portainer |
+| Connectivity and observation | Tailscale Serve, SSH, PowerShell |
+| Indoor sensing | ESP32, MQTT over TLS, Mosquitto, Python |
 
 ## Custom Engineering
 
 | AEGIS code | Responsibility |
 | --- | --- |
-| Sovereign React interface | Module navigation, theme persistence, command palette, status and history views, and side-by-side incident replay. |
+| Sovereign React interface | Module navigation, theme persistence, command palette, network map, status and history views, and side-by-side incident replay. |
 | Express API and live channel | Authenticated data endpoints, WebSocket snapshots, cached Pi-hole queries, and Nextcloud WebDAV and activity reads. |
-| Authentication | Password hashing with scrypt, login attempt throttling, bounded sessions and server-side logout. |
-| Probes and collection | Nextcloud HTTP probe, MariaDB SQL probe, Pi-hole DNS check, Debian telemetry, and host-side snapshots of Docker, backups and the tailnet. |
-| Experimental tooling | Replay engine, SQLite trial adapter, controlled MariaDB and Nextcloud fault scripts, regression tests and an independent PowerShell observer. |
+| Authentication | Password hashing with scrypt, optional time-based codes, login throttling, bounded sessions and server-side logout. |
+| Incident ledger | Shield rules, episode tracking, operator notes and sources that can be uncertain without closing an incident. |
+| Probes and collectors | Service probes, Debian telemetry, Docker and perimeter snapshots, the MQTT collector and the Nexus network collector. |
+| Deployment and recovery | The `aegis` tool, encrypted state backup, restore exercises and a Windows observer. |
+| Experimental tooling | Replay engine, trial adapter, controlled fault scripts and regression tests. |
 
 Debian, Docker Compose, Nextcloud, MariaDB, Redis, Pi-hole, Portainer and Tailscale are third-party systems configured or integrated by the project. React Bits provides the topography component. AEGIS implements the surrounding interface, instrumentation, integration and analysis.
 
@@ -97,17 +120,6 @@ The reboot durations are measured between completed probes. The observer samples
 | **Recovery** | A Nextcloud archive was restored into a separate test stack. The Windows observer logs independently of the server. Automatic Pi-hole recovery was verified after reboot. |
 
 The current application is a private, single-user prototype. Encrypted backups reach a separate PC. Per-user access and off-site recovery remain open.
-
-## Technology Stack
-
-| Layer | Technologies |
-| --- | --- |
-| Interface | React, TypeScript, Vite, CSS, React Bits |
-| Application and data | Node.js 24, Express, WebSocket, SQLite, Node test runner |
-| Host and services | Debian 13, systemd, Docker, Docker Compose, Nextcloud, MariaDB, Redis, Pi-hole, Portainer |
-| Connectivity and observation | Tailscale Serve, SSH, PowerShell |
-| Indoor sensing | ESP32, MQTT over TLS, Mosquitto, Python |
-
 
 ## Getting Started
 
@@ -144,7 +156,7 @@ Read the [CLI operator guide](docs/DEPLOYMENT.md) before launching anything. See
 
 ## Development roadmap
 
-The [roadmap](ROADMAP.md) lists the stability work in V13.9, the first features of V14 to V17 and what remains up to V18. See the [changelog](CHANGELOG.md) for the release history.
+The [roadmap](ROADMAP.md) covers the V13.9 stability work, the V14 network features, the first features of V15 to V17 and what remains up to V18.
 
 **AEGIS Server · Sovereign**
 

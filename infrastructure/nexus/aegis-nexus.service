@@ -1,0 +1,19 @@
+[Unit]
+Description=AEGIS Nexus passive neighbour inventory
+After=network-online.target
+[Service]
+Type=oneshot
+User=aegis
+Group=aegis
+StateDirectory=aegis-nexus
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-nexus/neighbors.py
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+ReadWritePaths=/var/lib/aegis-edge/public
+UMask=0077
+TimeoutStartSec=30

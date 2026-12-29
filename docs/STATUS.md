@@ -4,7 +4,10 @@
 
 | Item | State |
 | --- | --- |
-| Dashboard with the first V14 to V16 features (`62d64b6`) | Deployed with `aegis deploy`, CLI 1.2.1. The previous build is kept as reserve. |
+| V14 Nexus dashboard | A trial build was deployed at 19:38 with CLI 1.3.0: 124 Node tests passed on the server, 1 skipped, and `aegis doctor` reported no warnings. `62d64b6` was kept as reserve. |
+| Nexus collector and scan | Installed. The passive collector alone knew 5 devices, and the scan got answers from 10. Browser check: 12 devices, all five sources current and names supplied by the router. |
+| Backups of the day | Four backup services ended with success. The Chérie and infrastructure copies reached the PC at 20:00 and 20:15. The infrastructure copy was made at 15:35, before Nexus was installed. |
+| Nexus features still to observe | Manual names and joined identities after a deploy, Shield notices, the timeline and the 24-hour analysis need more use or more hours of data. |
 | CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
 | V13.9 collector | Installed. The previous collector is kept privately on the host. |
 | V14 Nexus presence history | Installed as experimental. It listed the tailnet peers on the server. Availability needs more hours of observation. |

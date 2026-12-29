@@ -77,9 +77,12 @@ export function reportText(r){
 }
 
 // Só identificadores e números saem daqui: nomes de dispositivos e textos de incidentes ficam no servidor.
-export function digestSummary(r){
+// O Atmosphere fica fora do Telegram: só seguem métricas do servidor.
+const HOST=new Set(['cpu','ram','temperature']);
+export function digestSummary(r,lan){
   return {at:r.at,
-    checked:r.metrics.filter(m=>m.state!=='insufficient').map(m=>m.id),
-    anomalies:r.metrics.filter(m=>m.state==='anomaly').map(m=>m.id),
+    newLan:Array.isArray(lan)?lan.filter(d=>d.isNew).length:null,
+    checked:r.metrics.filter(m=>HOST.has(m.id)&&m.state!=='insufficient').map(m=>m.id),
+    anomalies:r.metrics.filter(m=>HOST.has(m.id)&&m.state==='anomaly').map(m=>m.id),
     online:r.summary.online,devices:r.summary.devices,diskDays:r.disk?.daysLeft??null};
 }

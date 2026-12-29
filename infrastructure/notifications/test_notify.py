@@ -47,6 +47,8 @@ class Relay(unittest.TestCase):
         for k in ('backup.failed','dns.disabled','docker.socket.a','cf.tunnel.1','edge.peak2','edge.errors0'):
             self.assertTrue(notify.label(k))
         self.assertFalse(notify.label('unknown'))
+        for k in ('access.collector','access.devices','access.lost.12'):self.assertTrue(notify.label(k))
+        self.assertFalse(notify.label('access.lost.x'))
     def test_production(self):
         with tempfile.TemporaryDirectory() as tmp,patch.object(notify,'ROOT',Path(tmp)),patch.object(notify,'LIVE',Path(tmp)/'live'):
             p=Path(tmp)/'history-test';p.mkdir()
@@ -141,3 +143,6 @@ class Extra(unittest.TestCase):
         self.assertNotIn('script',text)
         self.assertEqual(notify.extra(report,5000),'')
         self.assertEqual(notify.extra(None,1100),'')
+        self.assertEqual(notify.extra(dict(at=1000,checked=['room','humidity'],anomalies=['room']),1100),'')
+        self.assertIn('2 dispositivo(s) novo(s)',notify.extra(dict(at=1000,newLan=2),1100))
+        self.assertEqual(notify.extra(dict(at=1000,newLan=0),1100),'')
