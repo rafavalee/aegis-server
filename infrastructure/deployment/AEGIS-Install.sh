@@ -11,7 +11,7 @@ cat > "$tmp/aegis" <<'CLI'
 """AEGIS deployment CLI. Single host, fixed loopback ports."""
 import argparse,fcntl,http.client,json,os,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
 from pathlib import Path
-V='1.1.0'
+V='1.2.0'
 H=Path.home()
 R=H/'aegis-deployment'
 G=H/'aegis-github'
@@ -135,6 +135,20 @@ def event(action,key):
         with (R/'history.jsonl').open('a') as f:
             print(json.dumps(dict(utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),action=action,container=c['Name'],revision=revision(c))),file=f)
     except Exception:print('Histórico de operações indisponível.',file=sys.stderr)
+def health():
+    # Avisos sobre o que o dashboard não troca. Não interrompem o doctor.
+    problems=0
+    def show(*a):
+        return dict(x.split('=',1) for x in cmd('systemctl','show',*a).splitlines() if '=' in x)
+    for n in ('atmosphere','atmosphere-mqtt'):
+        if show('aegis-'+n+'.service','-p','ActiveState').get('ActiveState')!='active':
+            problems+=1;print('AVISO serviço parado: aegis-'+n)
+    for n in ('aegis-access','aegis-notify','aegis-drill-status','aegis-infrastructure-backup','aegis-cherie-backup','aegis-nextcloud-backup','cherie-backup'):
+        if show(n+'.timer','-p','ActiveState').get('ActiveState')!='active':
+            problems+=1;print('AVISO temporizador inativo:',n)
+        if show(n+'.service','-p','Result').get('Result')!='success':
+            problems+=1;print('AVISO última execução falhou:',n)
+    print('Serviços e backups:',str(problems)+' avisos' if problems else 'sem avisos')
 def retain():
     # Only complete deployment snapshots created by 1.1+. Keep manual backups forever.
     copies=sorted((p for p in R.glob('auto-*') if p.is_dir() and not p.is_symlink() and (p/'.complete').is_file()),reverse=True)
@@ -296,6 +310,7 @@ def main():
             print('Login 200 • API 401 • Shield com DNS recente')
             for n in ('edge','perimeter','shield-docker','recovery-status'):
                 print(n,cmd('systemctl','is-active','aegis-'+n+'.timer'))
+            health()
     elif op=='backup':
         dst=R/('snapshot-'+uid());snapshot(hist(c),dst);print(dst)
     elif op=='logs':sp.run(['sudo','-n','docker','--host=unix:///var/run/docker.sock','logs','--tail','50',c['Id']],check=True)
@@ -328,9 +343,9 @@ CLI
 sudo -v
 if [[ -e "$target" || -L "$target" ]]; then
   if ! cmp -s "$tmp/aegis" "$target"; then
-    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "032270a0daca2874d7f6fb5cb180f986fc0dfcf04463a4ce61d72b11e8be062f" ]] || { echo "CLI diferente da 1.0.1 original. Preservada."; exit 1; }
+    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "64330089b54907a33c274be03be5c2951af20baaaf5ea4dd838d3e212ede6041" ]] || { echo "CLI diferente da 1.1.0 original. Preservada."; exit 1; }
     mkdir -p "$HOME/aegis-deployment"
-    cp -n "$target" "$HOME/aegis-deployment/aegis-1.0.1.bak"
+    cp -n "$target" "$HOME/aegis-deployment/aegis-1.1.0.bak"
     staged=$(sudo mktemp /usr/local/bin/.aegis.XXXXXXXX)
     sudo install -o root -g root -m 755 "$tmp/aegis" "$staged"
     sudo mv -T "$staged" "$target"

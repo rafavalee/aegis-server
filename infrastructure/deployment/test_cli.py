@@ -1,0 +1,34 @@
+import io, re, unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+script = Path(__file__).with_name('AEGIS-Install.sh').read_text()
+source = re.search(r"<<'CLI'\n(.*?)\nCLI\n", script, re.S)[1]
+
+
+class Health(unittest.TestCase):
+    def run_health(self, failing=()):
+        cli = {'__name__': 'aegis_cli'}
+        exec(compile(source, 'aegis', 'exec'), cli)
+        def cmd(*args):
+            unit, key = args[2], args[4]
+            if unit in failing:
+                return key + '=failed'
+            return key + ('=success' if key == 'Result' else '=active')
+        cli['cmd'] = cmd
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cli['health']()
+        return out.getvalue()
+
+    def test_healthy(self):
+        self.assertIn('sem avisos', self.run_health())
+
+    def test_failed_backup_is_reported(self):
+        out = self.run_health({'aegis-cherie-backup.service'})
+        self.assertIn('falhou: aegis-cherie-backup', out)
+        self.assertIn('1 avisos', out)
+
+
+if __name__ == '__main__':
+    unittest.main()
