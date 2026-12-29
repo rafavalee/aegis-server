@@ -38,3 +38,13 @@ test('the summary for Telegram carries only identifiers and numbers',()=>{
   assert.deepEqual([out.online,out.devices,out.diskDays],[1,1,null]);
   assert.doesNotMatch(JSON.stringify(out),/segredo|nome-privado/);
 });
+
+test('real host history has one point every 30 minutes and is still judged',async()=>{
+  const {createHostHistory}=await import('./dashboard/host-history.mjs');
+  const history=createHostHistory(':memory:'),now=Date.now();
+  for(let t=now-3*86400000;t<=now;t+=60000)
+    history.record({measuredAt:new Date(t).toISOString(),cpuPercent:t>now-3600000?90:10,memory:{used:3e9},disk:{free:2e11},temperature:48});
+  const r=analyse({host:history.read('7d',now).points,now:Math.floor(now/1000)});
+  assert.deepEqual(r.metrics.slice(0,3).map(m=>m.state),['anomaly','normal','normal']);
+  history.close();
+});

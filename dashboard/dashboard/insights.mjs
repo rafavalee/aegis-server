@@ -5,7 +5,7 @@ const median=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2
 export function deviation(points,now,floor){
   const valid=points.filter(p=>Number.isFinite(p.value)&&p.time<=now);
   const recent=valid.filter(p=>p.time>now-3600),past=valid.filter(p=>p.time<=now-3600);
-  if(recent.length<3||past.length<36)return {state:'insufficient',samples:past.length};
+  if(recent.length<2||past.length<36)return {state:'insufficient',samples:past.length};
   const usual=median(past.map(p=>p.value));
   const spread=Math.max(1.4826*median(past.map(p=>Math.abs(p.value-usual))),floor);
   const value=recent.reduce((s,p)=>s+p.value,0)/recent.length;

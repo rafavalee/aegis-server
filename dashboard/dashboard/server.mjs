@@ -164,12 +164,16 @@ async function intelligence() {
     nexus: view?.nexus ?? null, now: Math.floor(Date.now()/1000) });
 }
 // Só a produção escreve o resumo que o relatório diário do Telegram lê.
-if (process.env.AEGIS_PORT === '8110') setInterval(async () => {
+async function writeSummary() {
   try {
     writeFileSync('/history/report.json.tmp', JSON.stringify(digestSummary(await intelligence())), { mode: 0o600 });
     renameSync('/history/report.json.tmp', '/history/report.json');
   } catch { console.error('Intelligence: resumo indisponível.'); }
-}, 300000).unref();
+}
+if (process.env.AEGIS_PORT === '8110') {
+  setTimeout(writeSummary, 60000).unref();
+  setInterval(writeSummary, 300000).unref();
+}
 app.get('/api/intelligence', async (_request, response) => {
   response.json(await intelligence());
 });
