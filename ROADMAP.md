@@ -47,6 +47,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 
 ### V18 · Sovereign Platform
 - [x] `aegis init` and installation checker, used on a clean Debian virtual machine.
+- [ ] Guided installer for a new server. Tested against a simulated one, still to be run on a clean machine.
 - [x] Rebuild the dashboard and its history from the PC backup in a virtual machine: 5 min 13 s after Debian was installed.
 - [ ] Rebuild the remaining services, and repeat on physical hardware.
 - [x] Atmosphere units, broker configuration and first-time installer in Git. Tested with a real broker on loopback, not on a new server.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-30 · Guided installer
+
+- `instalar.py` asks what to install, shows the plan and runs one confirmed step at a time on a new Debian. It recognises what is already there and resumes after a failure. Tested against a simulated server, not yet on a new machine.
+- `bases.sh` installs Docker, Pi-hole, Nextcloud, Portainer, the Nextcloud backup and the Pi-hole boot unit, and refuses when they exist.
+
+## 2026-12-30 · Monthly restore drill, usual traffic and requests for help
+
+- One command rehearses every backup: Nextcloud, Chérie, Immich and Atmosphere. It runs on the second day of each month and a failure reaches the daily Telegram summary. The dashboard shows the four results.
+- Intelligence keeps the requests of each public site per hour and compares the last hour with the same hour on other days. It needs three days before it says anything.
+- When Autonomy has a proposal, or an approved recovery fails, Telegram asks for a person with a fixed sentence. The command is never sent.
+- The drill status reader has an installer.
+
 ## 2026-12-30 · Stricter backup check, public links, priorities and image fixes
 
 - An outside review showed that `verify-state.py` accepted a copy whose required files were empty. It now opens each required database, checks its tables and that it has records, reads the certificate, the active version and the broker configuration, and requires Nexus devices when Nexus is installed. The case is a regression test.

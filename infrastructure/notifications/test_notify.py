@@ -149,6 +149,15 @@ class Consolidation(unittest.TestCase):
         self.v['changes']=[dict(at=self.t+1,name='pessoa-secreta',kind='added')]
         notify.process(self.db,self.v,self.msg.append,self.t+10)
         self.assertNotIn('secreta',self.msg[0]);self.assertIn('ref.',self.msg[0])
+    def test_a_proposal_asks_once_with_fixed_words(self):
+        self.v['asks']=[dict(key='u1:site',kind='site',name='rafael-vale-portfolio-portfolio-1'),dict(key='falhou:179',kind='falhou',name='pessoa-secreta'),dict(key='u2:site',kind='site',name=None),
+                        dict(key='u3:x',kind='apagar tudo',name='x'),dict(key='$(x)',kind='dns'),'texto']
+        for _ in range(2):notify.process(self.db,self.v,self.msg.append,self.t+10)
+        self.assertEqual(len(self.msg),1)
+        self.assertIn('Autonomy · pode reiniciar Portfólio · aprova no servidor',self.msg[0])
+        self.assertIn('Precisa de ti · a recuperação falhou',self.msg[0])
+        self.assertNotIn('secreta',self.msg[0]);self.assertNotIn('apagar',self.msg[0])
+        self.assertEqual(len(self.msg[0].splitlines()),3)
     def test_a_short_automatic_container_is_silent(self):
         change=lambda at,name,kind:dict(at=self.t+at,name=name,kind=kind)
         self.v['changes']=[change(1,'brave_hopper','added'),change(61,'brave_hopper','removed')]

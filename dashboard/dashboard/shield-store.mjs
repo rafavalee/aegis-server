@@ -6,11 +6,12 @@ import {openSettings} from './settings.mjs';
 import {openPortal} from './portal.mjs';
 import {openCapacity} from './capacity.mjs';
 import {openServices} from './services.mjs';
+import {openTraffic} from './traffic.mjs';
 import {nexus} from './nexus.mjs';
 import {openInventory,networkFindings} from './inventory.mjs';
 import {readAccounts} from './accounts.mjs';
 import {openDiary} from './diary.mjs';
-import {openAutonomy} from './autonomy.mjs';
+import {openAutonomy,readRecoveries} from './autonomy.mjs';
 import {evaluateEdge} from './edge.ts';
 import {perimeter} from './perimeter.ts';
 import {inventory} from './containers.ts';
@@ -43,8 +44,8 @@ export function openShield(file){
     try{autonomy=openAutonomy(db);}catch{console.error('Autonomy: armazenamento indisponível.');}
     let settings;
     try{settings=openSettings(db);}catch{console.error('Settings: preferências indisponíveis.');}
-    let portal,capacity,services;
-    try{portal=openPortal(db);capacity=openCapacity(db);services=openServices(db);}catch{console.error('Portal: preferências indisponíveis.');}
+    let portal,capacity,services,traffic;
+    try{portal=openPortal(db);capacity=openCapacity(db);services=openServices(db);traffic=openTraffic(db);}catch{console.error('Portal: preferências indisponíveis.');}
     let diary;
     try{diary=openDiary(db);}catch{console.error('Intelligence: memória indisponível.');}
     let view=null;
@@ -65,6 +66,7 @@ export function openShield(file){
       portal:()=>portal??null,
       capacity:()=>capacity??null,
       services:()=>services??null,
+      traffic:()=>traffic??null,
       read:()=>view,
       discover(input,now){
         try{catalogue?.observe({...input,tail:view?.access?.tail?{at:view.access.at,peers:view.access.tail.peers}:null},now);}
@@ -150,7 +152,7 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
       if(accessData){try{access=accessData();}catch{}}
       store.record({...(accessData?{accessData:access,active:activeSessions?.()}:{}),...(edgeData?{edgeData:reportEdge}:{}),...(cloud?{cloud:perimeterReport}:{}),...(containers?{containers:report}:{}),now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
         backup:b.status==='fulfilled'?b.value:null});
-      try{const p=store.settings();publish(store.read(),p?.read(),p?.current(clock()));}catch{console.error("Shield: publicação de alertas indisponível.");}
+      try{const p=store.settings();publish(store.read(),p?.read(),p?.current(clock()),{plans:store.autonomy()?.view(clock())?.current,recoveries:readRecoveries((process.env.AEGIS_SHIELD_DIR??'/shield')+'/recuperacoes.json')});}catch{console.error("Shield: publicação de alertas indisponível.");}
       failed=false;
       if(network){
         const found=await network().catch(()=>null);
@@ -171,5 +173,5 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
     const view=store.read();
     const age=clock()-(view?.at??0);
     return failed || age<0 || age>90 ? null:view;
-  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),settings:()=>store.settings(),portal:()=>store.portal(),capacity:()=>store.capacity(),services:()=>store.services(),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
+  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),settings:()=>store.settings(),portal:()=>store.portal(),capacity:()=>store.capacity(),services:()=>store.services(),traffic:()=>store.traffic(),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
 }

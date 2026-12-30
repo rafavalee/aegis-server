@@ -432,6 +432,7 @@ test('Recovery · histórico sem campos privados',()=>{
   assert.equal(d.runs.length,30);
   assert.equal(d.runs[0].state,'passed');
   assert.equal(JSON.stringify(d).includes('private'),false);
+  assert.deepEqual([4,5,1].map(n=>drillSummary({at:120,runs:[{...r,tests:Array(n).fill(t)}]},125).runs[0]?.tests.length),[4,undefined,undefined]);
 });
 test('Recovery · leitura antiga não confirma o temporizador',()=>{
   const d=drillSummary({at:120,runs:[],active:true,last:'passed'},600);

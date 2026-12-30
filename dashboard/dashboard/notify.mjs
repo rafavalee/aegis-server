@@ -13,10 +13,16 @@ export function feed(view){
       at,name,kind:detail==='Entrou no inventário'?'added':detail==='Saiu do inventário'?'removed':'changed'
     }))};
 }
-export function publish(view,settings=null,maintenance=null){
+// O que a Autonomy propõe e o que falhou depois de aprovado. São pedidos de ajuda: levam só a regra e o nome do container.
+export function asks({plans=[],recoveries=null}={},now){
+  const name=t=>/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}$/.test(t)?t:null;
+  return [...plans.filter(p=>p.verdict==='faria').map(p=>({key:p.uid+':'+p.rule,kind:p.rule,name:/^(site|tunnel)$/.test(p.rule)?name((p.action??'').split(' ').at(-1)):null})),
+    ...(recoveries??[]).filter(r=>r.result==='falhou'&&now-r.at<3600).map(r=>({key:'falhou:'+r.at,kind:'falhou',name:name(r.target)}))].slice(0,20);
+}
+export function publish(view,settings=null,maintenance=null,help={}){
   if(process.env.AEGIS_PORT!=='8110'||!view)return;
   const file='/history/notify.json';
-  writeFileSync(file+'.tmp',JSON.stringify(filterFeed(feed(view),settings,maintenance,view.at)),{mode:0o600});
+  writeFileSync(file+'.tmp',JSON.stringify({...filterFeed(feed(view),settings,maintenance,view.at),asks:maintenance?[]:asks(help,view.at)}),{mode:0o600});
   renameSync(file+'.tmp',file);
 }
 export function delivery(){

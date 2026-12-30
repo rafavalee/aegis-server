@@ -8,7 +8,10 @@
 .rd129 .rd-total{font:clamp(38px,7cqw,65px)/1.1 var(--display);margin-top:12px}
 .rd129 .rd-test{border-top:1px solid var(--rule);margin:14px 0;padding-top:12px;line-height:2}
 .rd129 .rd-dot{display:inline-block;width:9px;height:9px;background:var(--accent);border-radius:2px;margin-right:8px}
+.rd129{--rd-4:#c98a16}
 .rd129 .rd-1{background:var(--green)}
+.rd129 .rd-2{background:var(--soft)}
+.rd129 .rd-3{background:var(--rd-4)}
 .rd129 [data-result]{color:var(--warning)}
 .rd129 [data-result=passed]{color:var(--green)}
 .rd129 [data-result=failed],.rd129 [data-result=error]{color:var(--red)}

@@ -350,3 +350,6 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 .fl-upload label:focus-within {outline:2px solid var(--ink);outline-offset:2px}
 .fl-upload ul {flex-basis:100%;margin:0;padding:0;list-style:none}
 .fl-upload progress {width:120px;accent-color:var(--data-1);vertical-align:middle}
+.tf-day {grid-column:1/-1;display:flex;align-items:flex-end;gap:2px;height:44px;margin-top:8px}
+.tf-day i {flex:1;min-height:2px;border-radius:2px 2px 0 0;background:var(--accent)}
+.tf-day i[data-known=false] {background:var(--rule)}

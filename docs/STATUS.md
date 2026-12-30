@@ -34,6 +34,9 @@ Three trial installations on the server. Read-only audit after the third: 104 ch
 | Gateway image | System packages updated on top of the published image. The shared address answered 404 before and after, as expected. Not scanned again yet. |
 | MariaDB administrator | Locked for connections from other containers. The application and the local administrator still enter. |
 | State backup, strict check | The last copy passed: 139 files, 5 databases and 19 Nexus devices. |
+| Restore drill of every backup | Run on the server by its own service: Nextcloud, Chérie, Immich and Atmosphere restored in isolation in 64.7 s, all passed. Same host and same disk, so it does not prove recovery after losing the machine. |
+| Usual traffic by hour and requests for help | Installed as the tenth trial: 208 Node tests on the server, 21 checks with no failures. Traffic needs three days of records. No request for help has been needed yet. |
+| Guided installer | Written and tested against a simulated server. Not yet run on a new machine. |
 | Prepared, not installed | The agent for other machines. |
 
 ## 29 December 2026

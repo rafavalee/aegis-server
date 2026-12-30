@@ -1,0 +1,11 @@
+[Unit]
+Description=AEGIS ensaio de restauro de todas as cópias
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-ensaio/ensaio.py
+UMask=0077
+Nice=10
+PrivateTmp=yes
+TimeoutStartSec=2h

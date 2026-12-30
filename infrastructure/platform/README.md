@@ -1,5 +1,31 @@
 # Instalar ou reconstruir o AEGIS
 
+## Instalação guiada
+
+Num Debian 13 novo, com o nome `aegis-server`, o utilizador `aegis` (UID e GID 1000) e `sudo`:
+
+```bash
+sudo apt-get install -y git
+git clone https://github.com/rafavalee/aegis-server.git ~/aegis-github
+cd ~/aegis-github && python3 -I -B infrastructure/platform/instalar.py
+```
+
+Pergunta que partes queres, qual é o IP do servidor e onde ficam as cópias das fotografias. Mostra o plano e corre um passo de cada vez, sempre depois de carregares em Enter. Cada passo é confirmado antes do seguinte. Se algo falhar, para aí e continua no mesmo sítio quando repetires o comando.
+
+| Comando | O que faz |
+| --- | --- |
+| `instalar.py` | Continua onde ficou |
+| `instalar.py plano` | Só mostra o que está feito e o que falta |
+| `instalar.py mudar` | Volta às perguntas |
+
+**És tu que fazes:** entrar na tua conta Tailscale, criar as contas do Nextcloud e do Immich, e escrever as palavras-passe. Nenhuma fica nas escolhas guardadas.
+
+**Estado:** testado com um servidor simulado, passo a passo. Ainda não correu numa máquina nova.
+
+Os serviços de base também se instalam um a um com `bases.sh`. Recusa continuar se já existirem.
+
+## Verificar
+
 O verificador diz o que falta e qual é o passo seguinte. Só lê.
 
 ```bash
@@ -10,9 +36,7 @@ python3 -I -B infrastructure/platform/check.py --todos  # inclui opções e lacu
 
 Os componentes, a ordem e os ficheiros de cada um estão em `components.json`.
 
-## Primeira instalação
-
-Precisas de Debian 13, com o nome `aegis-server` e o utilizador `aegis` com UID e GID 1000. Segue o verificador até ao Pi-hole e depois:
+## Só o dashboard, à mão
 
 ```bash
 bash infrastructure/deployment/AEGIS-Install.sh
@@ -40,7 +64,6 @@ Usa uma máquina virtual com Debian 13 no PC, com 4 GiB de memória e 30 GiB de 
 ## O que ainda não é reproduzível
 
 - **ESP32:** com credenciais novas, precisa de novo firmware por USB. Se repuseres `/etc/aegis-atmosphere` e `/etc/mosquitto/atmosphere` do backup e mantiveres o IP, continua a funcionar sem lhe mexer.
-- **Estado dos ensaios de restauro:** sem instalador.
 - **Nome e utilizador fixos:** o CLI só aceita `aegis-server` e `aegis`.
 - O dashboard já foi reconstruído de raiz numa máquina virtual, em 5 min 13 s depois do Debian. Um servidor físico e os restantes serviços continuam por ensaiar.
 

@@ -7,7 +7,7 @@ const status=s=>states.includes(s)?s:'unknown';
 export function summary(data,now=Date.now()/1000){
   if(!num(data?.at,now+30)||!Array.isArray(data.runs))return null;
   const runs=data.runs.slice(0,30).map(r=>{
-    if(!num(r?.at,data.at+1)||!Array.isArray(r.tests)||r.tests.length!==2)return null;
+    if(!num(r?.at,data.at+1)||!Array.isArray(r.tests)||r.tests.length<2||r.tests.length>4)return null;
     const tests=r.tests.map(t=>({state:status(t?.state),seconds:num(t?.seconds,86400),age:num(t?.age,r.at)}));
     const seconds=num(r.seconds,86400);
     let state=status(r.state);

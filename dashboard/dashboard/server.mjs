@@ -2,6 +2,7 @@ import {deviceRoutes} from './device.mjs'
 import { atmosphere } from './atmosphere.mjs';
 import express from 'express';
 import { installAuth } from './auth.mjs';
+import { habits } from './traffic.mjs';
 import { vaultRoutes } from './vault.mjs';
 import { piDashboard } from './pihole.mjs';
 import { lanDevices } from './lan.mjs';
@@ -372,6 +373,7 @@ setInterval(keepSizes, 600000).unref();
 // Um inventário Docker por minuto diz que containers estavam a correr.
 const inventoryNow = () => JSON.parse(readFileSync(SHIELD + '/docker.json', 'utf8'));
 function keepServices() {
+  try { shield?.traffic()?.record(shield.read()?.edge, Date.now()/1000); } catch { /* Sem relatório dos sites, estas horas ficam em branco. */ }
   try { shield?.services()?.record(inventoryNow()); } catch { /* Sem inventário, este minuto não conta. */ }
 }
 setTimeout(keepServices, 15000).unref();
@@ -384,6 +386,9 @@ app.get('/api/intelligence/servicos', (_request, response) => {
   const rows = store.rows();
   return response.json({ dependencies: dependencies({ running: docker?.items.map(c => c.name) ?? null, rows: view.rows, fresh: Boolean(docker) && now - docker.at < 300 }),
     containers: [7, 30, 90].map(days => ({ days, services: containerShare(rows, now, days) })) });
+});
+app.get('/api/intelligence/trafego', (_request, response) => {
+  try { return response.json(habits(shield.traffic().rows(), Date.now()/1000)); } catch { return response.status(503).json({ error: 'Tráfego indisponível.' }); }
 });
 const capacityView = () => {
   const store = shield?.capacity();

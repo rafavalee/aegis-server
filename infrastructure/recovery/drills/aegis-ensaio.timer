@@ -1,0 +1,8 @@
+[Unit]
+Description=AEGIS ensaio de restauro, uma vez por mês
+[Timer]
+OnCalendar=*-*-02 06:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10min
+[Install]
+WantedBy=timers.target

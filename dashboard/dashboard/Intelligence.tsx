@@ -4,6 +4,7 @@ import {ruleName} from './diagnose.mjs';
 import Periods from './Periods';
 import Capacity from './Capacity';
 import Services from './Services';
+import Traffic from './Traffic';
 import Diagnoses,{type Diagnosis} from './Diagnoses';
 
 type Metric={id:string;name:string;unit:string;state:'normal'|'anomaly'|'insufficient';value?:number;usual?:number;samples:number};
@@ -63,6 +64,7 @@ export default function Intelligence(){
         </li>)}</ul>
       </div>
       <Periods/>
+      <Traffic/>
       <Services/>
       <Capacity/>
       <div className="access-panel nexus">

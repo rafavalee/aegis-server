@@ -1,3 +1,5 @@
+import {habits,openTraffic} from './dashboard/traffic.mjs';
+import {asks} from './dashboard/notify.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,writeFileSync} from 'node:fs';
@@ -81,4 +83,24 @@ test('Acessos · guarda a conta sem perder o histórico, e a versão antiga cont
   db.prepare('INSERT INTO access_v1(at,kind) VALUES (?,?)').run(T-10,'login');
   assert.deepEqual(log.snapshot(T,1).events.map(e=>[e.kind,e.who]),[['login',null],['failed',null],['logout','ana'],['login','Principal'],['login',null]]);
   assert.equal(audit(db).snapshot(T,1).logins,3);
+});
+test('Tráfego · guarda horas fechadas e compara com a mesma hora noutros dias',()=>{
+  const db=new DatabaseSync(':memory:'),t=openTraffic(db),hour=Math.floor(T/3600),end=hour*3600+1500;
+  const trend=(h,v,n=4)=>Array.from({length:n},(_,k)=>({at:h*3600+900*(k+1),value:v}));
+  // Quatro janelas de 15 minutos com 10 pedidos são 40 numa hora. A hora em curso e as leituras estragadas ficam de fora.
+  t.record({at:end,end,traffic:[{trend:[...trend(hour-1,10),...trend(hour,99,1),{at:1.5,value:1},{at:end,value:-1}]},{trend:trend(hour-1,7,1)},{error:true}]},T);
+  assert.deepEqual(t.rows().map(r=>[r.hour,r.site,r.requests]),[[hour-1,0,40]]);
+  t.record({at:end,end,traffic:[{trend:trend(hour-1,99)}]},T);
+  assert.equal(t.rows()[0].requests,40,'a mesma leitura não conta duas vezes');
+  const day=(d,requests)=>({hour:hour-1-24*d,site:0,requests}),now=hour*3600+60;
+  assert.deepEqual([habits([],now)[0].state,habits([day(1,40),day(0,40)],now)[0].state],['unknown','learning']);
+  const past=[day(4,100),day(3,130),day(2,110),day(1,900)];
+  assert.deepEqual([[day(0,120)],[day(0,400)],[day(0,20)]].map(x=>{const h=habits([...past,...x],now)[0];return [h.usual,h.state];}),[[130,'usual'],[130,'high'],[130,'low']]);
+  assert.equal(habits([day(4,1),day(3,1),day(2,1),day(0,9)],now)[0].state,'usual','poucos pedidos não são um pico');
+});
+test('Escalonamento · só segue a regra e um nome de container válido',()=>{
+  const plans=[{uid:'u1',rule:'site',verdict:'faria',action:'sudo docker restart web-1'},{uid:'u2',rule:'dns',verdict:'faria',action:'sudo docker exec pihole pihole enable'},{uid:'u3',rule:'site',verdict:'espera'},{uid:'u4',rule:'tunnel',verdict:'faria',action:'x $(rm)'}];
+  assert.deepEqual(asks({plans,recoveries:[{at:T-10,target:'web-1',result:'falhou'},{at:T-10,target:'b',result:'recuperado'},{at:T-9999,target:'c',result:'falhou'}]},T),
+    [{key:'u1:site',kind:'site',name:'web-1'},{key:'u2:dns',kind:'dns',name:null},{key:'u4:tunnel',kind:'tunnel',name:null},{key:'falhou:'+(T-10),kind:'falhou',name:'web-1'}]);
+  assert.deepEqual(asks({},T),[]);
 });

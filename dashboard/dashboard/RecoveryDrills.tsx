@@ -6,7 +6,7 @@ type State=keyof typeof labels;
 type Test={state:State;seconds:number|null;age:number|null};
 type Run={at:number;state:State;seconds:number|null;tests:Test[]};
 type Feed={at:number;active:boolean|null;last:State;stale:boolean;runs:(Run|null)[]};
-const names=['Nextcloud','Chérie'];
+const names=['Nextcloud','Chérie','Immich','Atmosphere'],colours=['var(--accent)','var(--green)','var(--soft)','var(--rd-4)'];
 const date=(t:number)=>new Date(t*1000).toLocaleString('pt-PT',{timeZone:'UTC',dateStyle:'short',timeStyle:'short'});
 const duration=(s:number|null)=>s===null?'—':s.toLocaleString('pt-PT',{maximumFractionDigits:2})+' s';
 const age=(s:number|null)=>s===null?'—':Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min';
@@ -55,14 +55,15 @@ export default function RecoveryDrills(){
       <div className="rd-history">{rows.map((r,j)=>r?<button key={r.at} aria-pressed={item===r} onClick={()=>pick(r.at)} className="rd-row">
         <span>{date(r.at)} <small data-result={r.state}>{labels[r.state]}</small></span>
         {r.tests.map((t,i)=><span className="rd-line" key={i}><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
-        <rect width="100" height="6" fill="var(--rule)"/><rect width={(t.seconds??0)*100/max} height="6" fill={i?'var(--green)':'var(--accent)'}/></svg>
+        <rect width="100" height="6" fill="var(--rule)"/><rect width={(t.seconds??0)*100/max} height="6" fill={colours[i]}/></svg>
         <span aria-label={names[i]+' '+duration(t.seconds)}>{duration(t.seconds)}</span></span>)}
       </button>:<p key={j}>Registo ilegível</p>)}</div>
-      <small>Seleciona um ensaio para consultar as duas cópias.</small>
+      <small>Seleciona um ensaio para consultar cada cópia.</small>
       </div></div>
       <details><summary>O que foi testado e o que falta validar</summary>
-      <p>Nextcloud · ficheiros, MariaDB, leitura de utilizadores e página de login. Falta autenticação real.</p>
+      <p>Nextcloud · base importada e cada ficheiro que ela conhece comparado com o arquivo. O ensaio de 21 de dezembro também abriu a página de login. Falta autenticação real.</p>
       <p>Chérie · arquivo local, PostgreSQL e permissões. Faltam o arranque da loja, as fotos externas e a confirmação da cópia no PC para este ensaio.</p>
+      <p>Immich · base e até 50 fotografias, byte a byte. Atmosphere · certificados, credenciais e histórico, com um broker temporário.</p>
       <p>O laboratório usa o próprio servidor. A recuperação após perda do disco continua por testar.</p></details>
     </>}
   </section>;

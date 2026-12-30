@@ -39,6 +39,11 @@ try{
     assert.equal((await call('/sw.js')).status,200);
   });
   await check('o Shield junta as fontes',()=>until(async()=>{const v=await get('/api/shield/incidents');return v.docker.current.items.length===10&&v.edge&&v.access.journal;}));
+  await check('tráfego habitual por hora',async()=>{
+    await until(async()=>(await get('/api/intelligence/trafego'))[0].hours>=20,40);
+    const s=(await get('/api/intelligence/trafego'))[0];
+    assert.equal(s.state,'learning');assert.ok(s.latest.requests>0);
+  });
   await check('dependências, tempo a correr e recuperações',async()=>{
     const v=await get('/api/intelligence/servicos');
     assert.ok(v.dependencies.length>=9&&v.dependencies.every(n=>n.state==='ok'),JSON.stringify(v.dependencies.filter(n=>n.state!=='ok')));

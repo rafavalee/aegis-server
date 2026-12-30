@@ -43,7 +43,7 @@ Só na rede privada. Cada rota também responde em `/api/v1/…`: usa esse ender
 | `/api/shield/extensoes` | pihole | [Extensões](../infrastructure/extensions/README.md) |
 | `/api/intelligence` | intel | Anomalias, diagnóstico e sugestões |
 | `/api/intelligence/periodos` | intel | 7, 30 e 90 dias, padrões e disponibilidade |
-| `/api/intelligence/servicos` | intel | Dependências com a origem provável e tempo a correr de cada container |
+| `/api/intelligence/servicos`, `/api/intelligence/trafego` | intel | Dependências com a origem provável e tempo a correr de cada container |
 | `/api/intelligence/capacidade` | intel | Previsão de disco, bases de dados, Docker e discos |
 | `/api/intelligence/metricas.csv` | intel | Médias por hora |
 | `/api/intelligence/relatorios`, `/api/intelligence/relatorios/TIPO/DIA` | intel | Relatórios `diario`, `semanal` e `mensal`. Com `?ver=1`, uma página para ler ou imprimir |

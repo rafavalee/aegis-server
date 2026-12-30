@@ -57,6 +57,16 @@ def docker(found,now=float('inf')):
         else:out.append(([k],'Docker · '+text+' · '+{'added':'a correr','removed':'parou','changed':'configuração alterada'}[c['kind']]))
     return out
 
+ASKS={'site':'pode reiniciar','tunnel':'pode reiniciar','dns':'pode voltar a ligar o Pi-hole','collector':'pode reiniciar a recolha da rede','backup':'pode repetir o backup da Chérie'}
+def ask(a):
+    """Escalonamento: a Autonomy tem uma proposta, ou uma recuperação aprovada falhou."""
+    if not isinstance(a,dict) or not re.fullmatch(r'[a-z0-9:-]{3,80}',str(a.get('key',''))):return None
+    kind,name=a.get('kind'),a.get('name')
+    named=isinstance(name,str) and re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}',name)
+    if kind=='falhou':return 'Precisa de ti · a recuperação falhou'+(' · '+service(name) if named else '')
+    if kind not in ASKS or (kind in ('site','tunnel') and not named):return None
+    return 'Autonomy · '+ASKS[kind]+(' '+service(name) if kind in ('site','tunnel') else '')+' · aprova no servidor com aegis-agir'
+
 def load(now):
     s=json.loads((ROOT/'state.json').read_text())
     key,path=LIVE.read_text().strip().split()
@@ -192,6 +202,10 @@ def process(db,v,send,now):
         if postpone(c,v['changes'],now):continue
         k=hashlib.sha256(json.dumps([c['at'],c['name'],c['kind']]).encode()).hexdigest()
         if not known(k):found.append((k,c))
+    # Só frases fixas: o dashboard indica a regra, nunca o texto nem o comando.
+    for a in (v.get('asks') or [])[:20]:
+        text=ask(a)
+        if text and not known('ask '+a['key']):items['ask '+a['key']]=text
     groups={}
     for keys,text in docker(sorted(found,key=lambda x:x[1]['at']),now):
         items[keys[0]]=text;groups[keys[0]]=keys

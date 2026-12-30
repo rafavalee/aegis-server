@@ -26,6 +26,10 @@ def history(root):
             if d['schema'] != 1 or d['scope'] != 'same-host-isolated':
                 raise ValueError()
             tests = [d['tests'].get(k, {}) for k in ('nextcloud','cherie')]
+            # Os ensaios mais recentes também cobrem estes. A ordem é fixa e o dashboard conta com ela.
+            for k in ('immich','atmosphere'):
+                if k not in d['tests']:break
+                tests.append(d['tests'][k])
             records.append(dict(at=stamp(d['startedAt']), state=state(d['result']), seconds=number(d.get('elapsedSeconds')),
                                 tests=[dict(state=state(t.get('result')),seconds=number(t.get('elapsedSeconds')),age=number(t.get('ageSecondsAtStart'))) for t in tests]))
         except (ValueError,TypeError,OSError,KeyError,AttributeError,OverflowError):
