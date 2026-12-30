@@ -309,10 +309,10 @@ def databases():
             info('V11.9', 'A aplicação Chérie usa uma conta administradora da base. Funciona, mas pode mais do que precisa')
     db = [c['Name'].lstrip('/') for c in containers() if re.search(r'mariadb', c['Config']['Image'])]
     if db:
-        text = docker('exec', db[0], 'sh', '-c', 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot -N -B -e "select User,Host,Super_priv,Grant_priv,Create_user_priv from mysql.user where User<>\'\' order by 1,2"')[1]
-        users = [l.split('\t') for l in text.splitlines() if l.count('\t') == 4]
-        ok(bool(users), 'V11.9', 'MariaDB: ' + '; '.join(f"{u[0]}@{u[1]}" + (' administrador' if 'Y' in u[2:] else ' sem administração') for u in users), 'Não consegui listar as contas MariaDB')
-        if any(u[0] == 'root' and u[1] == '%' for u in users):
+        text = docker('exec', db[0], 'sh', '-c', 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot -N -B -e "select u.User,u.Host,u.Super_priv,u.Grant_priv,u.Create_user_priv,coalesce(json_value(g.Priv,\'$.account_locked\'),0) from mysql.user u join mysql.global_priv g on g.User=u.User and g.Host=u.Host where u.User<>\'\' order by 1,2"')[1]
+        users = [l.split('\t') for l in text.splitlines() if l.count('\t') == 5]
+        ok(bool(users), 'V11.9', 'MariaDB: ' + '; '.join(f"{u[0]}@{u[1]}" + (' administrador' if 'Y' in u[2:5] else ' sem administração') + (', bloqueado' if u[5] not in ('0', 'false') else '') for u in users), 'Não consegui listar as contas MariaDB')
+        if any(u[0] == 'root' and u[1] == '%' and u[5] in ('0', 'false') for u in users):
             info('V11.9', 'root da MariaDB aceita outros containers da mesma rede. A porta não está publicada')
 
 
@@ -341,6 +341,11 @@ def published(data, known, texts):
     return len(text) > 200 and any(plain(text) in plain(t) for t in texts)
 
 
+def templates(script):
+    """Unidades que um instalador escreve a partir de um modelo. O que ele preenche pode variar numa linha, o resto não."""
+    return [re.compile(re.sub(r'\\\$(?:N|L|D|NET|HIDE|2)(?![A-Za-z])', r'[^\\n]*', re.escape(m))) for m in re.findall(r'<<UNIT\n(.*?)^UNIT$', script, re.S | re.M)]
+
+
 def missing_code():
     """Junta num ficheiro à parte o código que corre no servidor e não está no Git, com as linhas suspeitas ocultadas."""
     known, texts = set(), []
@@ -348,6 +353,8 @@ def missing_code():
         if q.is_file() and not {'.git', 'node_modules'} & set(q.parts) and q.suffix in ('', '.py', '.sh', '.mjs', '.service', '.timer', '.conf') and q.stat().st_size < 200000:
             known.add(hashlib.sha256(q.read_bytes()).hexdigest())
             texts.append(q.read_text(errors='replace'))
+    source = GIT / 'infrastructure/extensions/install.sh'
+    made = templates(source.read_text()) if source.is_file() else []
     found = []
     for base in ('/usr/local/sbin', '/usr/local/bin', '/usr/local/lib', '/usr/local/libexec', '/etc/systemd/system'):
         for p in sorted(Path(base).glob('**/*')) if Path(base).is_dir() else []:
@@ -356,6 +363,8 @@ def missing_code():
             if not re.search(r'aegis|cherie|nextcloud|drill|rehears|restore', str(p), re.I) or p.stat().st_size > 200000:
                 continue
             data = p.read_bytes()
+            if p.name.startswith('aegis-ext-') and any(m.fullmatch(data.decode(errors='replace')) for m in made):
+                continue
             if not published(data, known, texts):
                 found.append((p, data.decode(errors='replace')))
     ok(not found, 'V12', 'Todo o código instalado está no Git', f'{len(found)} ficheiros instalados não estão no Git ou são diferentes')
@@ -468,8 +477,8 @@ def backups():
     for n in timers:
         t, s = unit(n + '.timer', 'ActiveState', 'LastTriggerUSec'), unit(n + '.service', 'Result', 'ExecStart')
         good = t.get('ActiveState') == 'active' and s.get('Result') == 'success'
-        ok(good, 'V10', f"{n}: ativo, última com sucesso ({t.get('LastTriggerUSec') or 'nunca correu'})",
-           f"{n}: {t.get('ActiveState')}, resultado {s.get('Result')} ({t.get('LastTriggerUSec') or 'nunca correu'})")
+        ok(good, 'V10', f"{n}: ativo, última com sucesso ({t.get('LastTriggerUSec') or 'ainda não desde o arranque'})",
+           f"{n}: {t.get('ActiveState')}, resultado {s.get('Result')} ({t.get('LastTriggerUSec') or 'ainda não desde o arranque'})")
     if 'cherie-backup' in timers:
         info('V10.3', 'O trabalho antigo cherie-backup ainda existe. Falta decidir se fica')
     for n in ('aegis-nextcloud-backup',) + tuple(t for t in timers if 'drill' in t or 'ensaio' in t):

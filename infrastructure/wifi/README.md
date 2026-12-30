@@ -14,4 +14,6 @@ bash infrastructure/wifi/install.sh retirar
 - `ensaiar` prova a recuperação na placa verdadeira. Se a ligação não voltar em 5 minutos, o servidor desfaz a opção do driver e reinicia.
 - Se o servidor passar a sair por cabo, o vigia não faz nada.
 
+O ensaio de 30 de dezembro correu na placa verdadeira: o driver foi recarregado e a ligação voltou sem reiniciar. Falta ver o vigia agir sozinho numa queda real.
+
 Não protege de uma falha do router ou da internet. O cabo continua a ser a solução certa.

@@ -37,6 +37,13 @@ class Audit(unittest.TestCase):
         body = 'wait for 192.0.2.108\n' + 'line\n' * 60
         self.assertTrue(audit.published(body.replace('192.0.2.', '192.168.1.').encode(), set(), ['header\n' + body + 'footer']))
         self.assertFalse(audit.published((body + 'changed').encode(), set(), [body]))
+    def test_units_written_by_the_extension_installer(self):
+        made = audit.templates((Path(audit.__file__).parents[1] / 'extensions/install.sh').read_text())
+        self.assertEqual(len(made), 2)
+        unit = '[Unit]\nDescription=AEGIS extension ligacao every 15min\n[Timer]\nOnBootSec=2min\nOnUnitInactiveSec=15min\n[Install]\nWantedBy=timers.target\n'
+        self.assertTrue(any(m.fullmatch(unit) for m in made))
+        self.assertFalse(any(m.fullmatch(unit + 'ExecStart=/bin/sh\n') for m in made))
+
 
 
 if __name__ == '__main__':
