@@ -1,5 +1,5 @@
-import socket, struct, threading, unittest
-import ligacao as l, registos as r
+import socket, ssl, struct, subprocess, tempfile, threading, time, unittest
+import certificados as c, imagens as m, ligacao as l, registos as r
 
 
 class Included(unittest.TestCase):
@@ -43,6 +43,37 @@ class Included(unittest.TestCase):
         self.assertEqual(r.journal('Archived and active journals take up 1.5G in the file system.'), int(1.5 * r.GIB))
         many = r.judge([box('container-com-nome-comprido-' + str(i) * 9) for i in range(9)], 0, lambda p: 0)
         self.assertLessEqual(max(len(x[1]) for x in many), 200)
+
+
+    def test_available_updates(self):
+        images = {'nginx:1': ['nginx@sha256:a'], 'redis:7': ['redis@sha256:b'], 'minha:local': [], 'x:1': ['x@sha256:c'], 'y@sha256:d': ['y@sha256:d']}
+
+        def ask(name):
+            if name == 'x:1':
+                raise OSError()
+            return {'nginx:1': 'sha256:a', 'redis:7': 'sha256:novo'}[name]
+        out = m.judge(images, ask)
+        self.assertEqual([x[0] for x in out], ['review', 'unknown', 'ok'])
+        self.assertIn('redis:7', out[0][1])
+        self.assertIn('1 imagens iguais às publicadas, 2', out[2][1])
+
+    def test_certificates(self):
+        day = 86400
+        self.assertEqual(c.judge('A', lambda: 30 * day, 0), ('ok', 'A: válido mais 30 dias'))
+        self.assertEqual(c.judge('A', lambda: 5 * day, 0)[0], 'review')
+        self.assertEqual(c.judge('A', lambda: -2 * day, 0), ('review', 'A: expirou há 2 dias'))
+        self.assertEqual(c.judge('A', lambda: {}['x'], 0)[0], 'unknown')
+
+        def wrong():
+            error = ssl.SSLCertVerificationError()
+            error.verify_message = "Hostname mismatch, certificate is not valid for 'privado.exemplo.ts.net'."
+            raise error
+        self.assertEqual(c.judge('Acesso privado', wrong, 0), ('review', 'Acesso privado: certificado recusado, Hostname mismatch'))
+
+    def test_certificate_file_is_read_with_openssl(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '40', '-subj', '/CN=x', '-keyout', d + '/k', '-out', d + '/c'], check=True, capture_output=True)
+            self.assertIn(c.judge('MQTT', lambda: c.file(d + '/c'), time.time())[1], ('MQTT: válido mais 39 dias', 'MQTT: válido mais 40 dias'))
 
 
 if __name__ == '__main__':

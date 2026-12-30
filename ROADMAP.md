@@ -59,7 +59,8 @@ Installed on the server on 30 December. An item is ticked only after it is seen 
 - [ ] V14.7 and V14.8: duplicates, device types, filters, weekly routine, upright map for phones.
 - [ ] V15: 7, 30 and 90 day comparison, availability, monthly report, disk and database forecast, disk ageing.
 - [ ] V16: application portal with favourites, Vault search, preview, download and older versions. Prepared: Immich, calendar, contacts and notes.
-- [ ] V17: planned maintenance, quiet hours, calendar, comparison after each deploy. Prepared: one approved recovery action at a time, from the terminal.
+- [x] V17: one approved recovery action at a time, from the terminal. One full trial with a real fault.
+- [ ] V17: planned maintenance, quiet hours, calendar, comparison after each deploy.
 - [ ] V18: installable app, modules, extensions, demonstration, integration tests, guides, draft releases. Prepared: read-only agent for other machines.
 
 ### Planned

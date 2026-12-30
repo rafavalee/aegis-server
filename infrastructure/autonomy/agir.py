@@ -3,11 +3,12 @@
 O dashboard propõe e não executa. Este programa lê a proposta mas não corre o comando que lá vem escrito: escolhe a ação por si,
 a partir da lista fechada em /etc/aegis-autonomy/permitido.json.
 Uso: aegis-agir [ver] | aegis-agir executar REGRA | aegis-agir registo"""
-import contextlib, fcntl, json, os, re, sqlite3, subprocess, sys, time
+import contextlib, fcntl, json, os, re, sqlite3, subprocess, sys, tempfile, time
 from pathlib import Path
 
 ETC = Path('/etc/aegis-autonomy/permitido.json')
 STATE = Path('/var/lib/aegis-autonomy')
+PUBLIC = Path('/var/lib/aegis-shield/recuperacoes.json')
 DEPLOY = Path('/home/aegis/aegis-deployment')
 DOCKER = ['docker', '--host=unix:///var/run/docker.sock']
 ENV = {'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C.UTF-8'}
@@ -23,8 +24,9 @@ def sh(*args, timeout=60):
 
 
 class Executor:
-    def __init__(self, etc=ETC, state=STATE, deploy=DEPLOY, run=sh, clock=time.time, sleep=time.sleep, owner=0):
+    def __init__(self, etc=ETC, state=STATE, deploy=DEPLOY, run=sh, clock=time.time, sleep=time.sleep, owner=0, public=None):
         self.etc, self.state, self.deploy, self.run, self.now, self.sleep, self.owner = etc, state, deploy, run, clock, sleep, owner
+        self.public = public
 
     def allowed(self):
         info = self.etc.lstat()
@@ -84,6 +86,29 @@ class Executor:
             f.write(json.dumps(dict(at=int(self.now()), **entry), ensure_ascii=False) + '\n')
             f.flush()
             os.fsync(f.fileno())
+        self.publish()
+
+    def publish(self):
+        """Resumo para o dashboard, que só o lê. Falhar aqui nunca trava uma recuperação."""
+        if self.public is None:
+            return
+        items, start = [], {}
+        for e in self.log():
+            if e['result'] == 'iniciado':
+                start[e['target']] = len(items)
+                items.append(dict(at=e['at'], target=e['target'], incident=e['incident'][:200], result='incompleto', seconds=None))
+            elif e['target'] in start:
+                i = items[start.pop(e['target'])]
+                i.update(result=e['result'], seconds=e['at'] - i['at'])
+        try:
+            with tempfile.NamedTemporaryFile('w', dir=self.public.parent, prefix='.', delete=False) as f:
+                json.dump(dict(schema=1, items=items[-50:]), f, ensure_ascii=False)
+                os.fchmod(f.fileno(), 0o640)
+                if os.geteuid() == 0:
+                    os.fchown(f.fileno(), 0, 1000)
+            os.replace(f.name, self.public)
+        except OSError:
+            print('Aviso: o resumo para o dashboard não foi atualizado.', file=sys.stderr)
 
     def container(self, name):
         done = self.run(*DOCKER, 'container', 'inspect', name)
@@ -146,9 +171,10 @@ class Executor:
 
 
 def main(argv, e=None, ask=input):
-    e = e or Executor()
+    e = e or Executor(public=PUBLIC)
     action = argv[1] if len(argv) > 1 else 'ver'
     if action == 'registo' and len(argv) == 2:
+        e.publish()
         for r in e.log()[-30:]:
             print(time.strftime('%d/%m %H:%M', time.localtime(r['at'])), r['result'], r['target'], '·', r['incident'])
     elif action == 'ver' and len(argv) <= 2:

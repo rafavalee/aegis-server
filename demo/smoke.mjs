@@ -38,7 +38,13 @@ try{
     for(const i of m.icons)assert.equal((await call(i.src)).headers.get('content-type'),'image/png');
     assert.equal((await call('/sw.js')).status,200);
   });
-  await check('o Shield junta as fontes',()=>until(async()=>{const v=await get('/api/shield/incidents');return v.docker.current.items.length===6&&v.edge&&v.access.journal;}));
+  await check('o Shield junta as fontes',()=>until(async()=>{const v=await get('/api/shield/incidents');return v.docker.current.items.length===10&&v.edge&&v.access.journal;}));
+  await check('dependências, tempo a correr e recuperações',async()=>{
+    const v=await get('/api/intelligence/servicos');
+    assert.ok(v.dependencies.length>=9&&v.dependencies.every(n=>n.state==='ok'),JSON.stringify(v.dependencies.filter(n=>n.state!=='ok')));
+    assert.equal(v.containers[1].services[0].name,'loja-demo-1');
+    assert.equal((await get('/api/autonomy')).recoveries[0].result,'recuperado');
+  });
   await check('o Nexus reconhece equipamentos, tipos e um possível duplicado',async()=>{
     await until(async()=>(await get('/api/nexus/inventario')).devices.length>=8);
     const v=await get('/api/nexus/inventario'),by=n=>v.devices.find(d=>d.name===n);

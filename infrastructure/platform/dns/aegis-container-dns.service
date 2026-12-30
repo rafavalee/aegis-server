@@ -1,0 +1,20 @@
+[Unit]
+Description=AEGIS, DNS dos containers que arrancaram antes da rede
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/lib/aegis-shield/container-dns.sh corrigir nextcloud-app-1
+TimeoutStartSec=300
+Restart=on-failure
+RestartSec=60
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

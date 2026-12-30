@@ -7,6 +7,8 @@ import {createHostHistory} from '../dashboard/dashboard/host-history.mjs';
 import {openInventory} from '../dashboard/dashboard/inventory.mjs';
 import {openDiary} from '../dashboard/dashboard/diary.mjs';
 import {openCapacity} from '../dashboard/dashboard/capacity.mjs';
+import {openServices} from '../dashboard/dashboard/services.mjs';
+import {SITE_CONTAINERS} from '../dashboard/dashboard/site.mjs';
 
 export const PASSWORD='demonstracao-aegis';
 const HOUR=3600,DAY=86400,ref=n=>String(n).repeat(12).slice(0,12);
@@ -48,6 +50,9 @@ export async function seed(base,now=Math.floor(Date.now()/1000)){
   }
   const change=db.prepare('INSERT INTO iq_change VALUES (?,?)');
   change.run(now-3*DAY,'aegis-release-demo-1');change.run(now-3600,'aegis-release-demo-2');
+  openServices(db);
+  const ran=db.prepare('INSERT INTO sv_day VALUES (?,?,?,1440)');
+  for(let d=1;d<=21;d++)for(const [name,lost] of [['nextcloud-app-1',d===6?18:0],['nextcloud-db-1',0],['pihole-pihole-1',d===12?4:0],['loja-demo-1',d%9===0?31:0],['aegis-dashboard',1]])ran.run(Math.floor(now/DAY)-d,name,1440-lost);
   db.close();
   refresh(base,now);
 }
@@ -68,7 +73,10 @@ export function refresh(base,now=Math.floor(Date.now()/1000)){
     waf:[{total:21,previous:18,actions:{block:15,managed_challenge:6},limitReached:false},{total:3,previous:4,actions:{log:3},limitReached:false}],telegram:'off'});
   put(join(base,'edge/notifications.json'),{at,state:'ready',count:12,last:Math.floor(at/DAY)*DAY,daily:true,digest:null});
   const names=['nextcloud-app-1','nextcloud-db-1','nextcloud-redis-1','pihole-pihole-1','portainer-portainer-1','loja-demo-1'];
-  put(join(base,'shield/docker.json'),{at,items:names.map(name=>({name,privileged:false,socket:name.startsWith('portainer'),readonly:name.startsWith('loja'),network:'other',user:'custom',restart:'unless-stopped'}))});
+  // O conector e os sites também correm, para o quadro de dependências ter tudo o que precisa.
+  const running=[...names,'demo-tunnel-1',...SITE_CONTAINERS.map(r=>r.source.slice(1).replaceAll('\\','')+'-1')];
+  put(join(base,'shield/recuperacoes.json'),{schema:1,items:[{at:at-30*HOUR,target:'loja-demo-1',incident:'Site sem resposta',result:'recuperado',seconds:24}]});
+  put(join(base,'shield/docker.json'),{at,items:running.map(name=>({name,privileged:false,socket:name.startsWith('portainer'),readonly:name.startsWith('loja'),network:'other',user:'custom',restart:'unless-stopped'}))});
   const check=(id,area,level,text,how=null)=>({id,area,level,text,how});
   put(join(base,'shield/posture.json'),{schema:1,at,checks:[check('disk.space','Armazenamento','ok','Disco do sistema a 24%, 320 GiB livres'),check('disk.sda','Armazenamento','ok','Saúde de sda: sem erros'),
     check('user.login','Contas','ok','Só a conta aegis pode iniciar sessão'),check('ssh.root','SSH','ok','Recusa entradas de root'),check('ufw','Firewall','ok','UFW ativo'),check('net.fixed','Rede','review','Endereço dado pelo router. Só é permanente com uma reserva','Reserva o IP do servidor na página do router')],

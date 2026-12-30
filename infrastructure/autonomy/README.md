@@ -2,7 +2,7 @@
 
 O dashboard continua sem conseguir executar nada: só propõe. Este programa corre no terminal, como root, e faz **uma ação de cada vez, depois de a aprovares**.
 
-**Estado:** testado em desenvolvimento com containers verdadeiros, um que recupera e outro que cai em ciclo. Ainda não instalado no servidor.
+**Estado:** instalado, sem nada autorizado por omissão. Recuperou um site verdadeiro a 30 de dezembro de 2026. O ensaio completo está em `experiments/autonomy`.
 
 ## O que o impede de fazer estragos
 

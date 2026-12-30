@@ -133,6 +133,18 @@ def containers(items, images=None, now=0):
     return out, [dict(name=n, containers=sorted(v)) for n, v in sorted(nets.items())], sorted(rows, key=lambda r: r['name'])
 
 
+def outside(items, read, names=('nextcloud-app-1',)):
+    """Um container que arranca antes da rede fica sem DNS até reiniciar. Só interessa nos que precisam da Internet."""
+    out = []
+    for c in items or []:
+        name = c['Name'].lstrip('/')
+        if name in names:
+            found = re.search(r'^# ExtServers: \[(?:host\()?([^\])]+)', read(c.get('ResolvConfPath') or '') or '', re.M)
+            lost = bool(found) and found[1].startswith(('127.', '::1'))
+            out.append(item('docker.dns.' + name, 'Docker', None if not found else not lost, name + (' chega à Internet pelo nome' if found else ': DNS por confirmar'), name + ' arrancou sem DNS e não recebe atualizações', 'bash infrastructure/platform/dns/install.sh instalar'))
+    return out
+
+
 def pinned(image):
     """Uma etiqueta móvel, como latest, muda sem aviso numa atualização."""
     if '@sha256:' in image or re.fullmatch(r'(sha256:)?[0-9a-f]{12,64}', image):
@@ -236,7 +248,7 @@ def collect():
     seen = {d['name']: health(d['name']) for d in physical(listing)}
     checks = [*disks(listing, seen.get, shutil.disk_usage('/')),
               *accounts(Path('/etc/passwd').read_text(), Path('/etc/group').read_text()), *ssh(run('sshd', '-T')), *firewall(run('ufw', 'status', 'verbose')),
-              *network(run('ip', '-j', '-4', 'addr'), run('ip', '-4', 'route', 'show', 'default')), *checks,
+              *network(run('ip', '-j', '-4', 'addr'), run('ip', '-4', 'route', 'show', 'default')), *checks, *outside(items, soft),
               item('secrets', 'Credenciais', not leaked if keys else None, 'Nenhuma credencial pode ser lida por todos' if keys else 'Credenciais por confirmar', 'Legíveis por todos: ' + ', '.join(leaked))]
     du = lambda path: run('nice', '-n', '19', 'du', '-sxB1', '--', path, timeout=25)
     model = ' '.join(x for x in (soft('/sys/class/dmi/id/sys_vendor'), soft('/sys/class/dmi/id/product_name')) if x)[:120]

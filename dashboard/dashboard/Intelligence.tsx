@@ -3,6 +3,7 @@ import {reportText} from './insights.mjs';
 import {ruleName} from './diagnose.mjs';
 import Periods from './Periods';
 import Capacity from './Capacity';
+import Services from './Services';
 import Diagnoses,{type Diagnosis} from './Diagnoses';
 
 type Metric={id:string;name:string;unit:string;state:'normal'|'anomaly'|'insufficient';value?:number;usual?:number;samples:number};
@@ -63,6 +64,7 @@ export default function Intelligence(){
         <small>{data.disk?(data.disk.daysLeft===null?'Espaço em disco sem descida relevante.':'Ao ritmo atual, o disco dura cerca de '+data.disk.daysLeft+' dias.'):'Previsão de disco: precisa de um dia de histórico.'}</small>
       </div>
       <Periods/>
+      <Services/>
       <Capacity/>
       <div className="access-panel nexus">
         <h2>Sugestões</h2>

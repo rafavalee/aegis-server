@@ -5,7 +5,7 @@ type Verdict='faria'|'espera'|'recusa';
 type Decision={rule:string;uid:string;title:string;verdict:Verdict;reason:string;action:string|null};
 type Rule={id:string;name:string;limit:number;enabled:boolean;minutes:number;revision:number;hours:{from:number;to:number}|null};
 type View={at:number|null;stale:boolean;suspended:boolean;maintenance:{finish:number;note:string}|null;current:Decision[];log:(Decision&{id:number;at:number;ended:number|null})[];rules:Rule[];
-  stats:{would:number;alone:number;median:number|null;refused:number}};
+  stats:{would:number;alone:number;median:number|null;refused:number};recoveries?:{at:number;target:string;incident:string;result:'recuperado'|'falhou'|'incompleto';seconds:number|null}[]|null};
 const verdicts:Record<Verdict,string>={faria:'Atuava agora',espera:'A aguardar',recusa:'Não atuava'};
 const time=(s:number)=>new Date(s*1000).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'});
 const minutes=(s:number)=>Math.max(1,Math.round(s/60))+' min';
@@ -74,6 +74,12 @@ export default function Autonomy(){
         <h2>Regras</h2>
         <ul className="au-rules">{data.rules.map(r=><RuleRow key={r.id+r.revision} rule={r} save={save}/>)}</ul>
         <small>Todas param se a leitura não for atual, se houver outra causa provável, ou até 10 min depois de um arranque ou alteração. Bases de dados nunca entram.</small>
+      </div>
+      <div className="access-panel nexus">
+        <h2>Recuperações feitas</h2>
+        {!data.recoveries?.length&&<p>Nenhuma. A execução é feita no terminal, uma de cada vez e com a tua aprovação.</p>}
+        {!!data.recoveries?.length&&<ul className="nexus-changes nx-events">{data.recoveries.map(r=><li key={r.at+r.target}><time>{time(r.at)}</time><strong>{r.incident}</strong>
+          <span>{r.result==='recuperado'?'Recuperado':r.result==='falhou'?'Não recuperou. Precisa de ti':'Ficou a meio. Confirma o serviço'} · {r.target}{r.seconds!==null&&' · '+r.seconds+' s'}</span></li>)}</ul>}
       </div>
       <div className="access-panel nexus">
         <h2>Teria valido a pena?</h2>

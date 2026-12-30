@@ -10,12 +10,18 @@ Three trial installations on the server. Read-only audit after the third: 104 ch
 | Daily report and Telegram summary | Both ran on schedule on the morning of 30 December. |
 | Atmosphere restore drill | First run on the server: six checks passed in 3 s, from the encrypted backup to a temporary folder. |
 | Night backups | Chérie, infrastructure and Nextcloud ended with success. Retention ran after the infrastructure backup. |
+| Controlled recovery, end to end | One trial. The portfolio was stopped on purpose, the incident opened after about 6 min, the proposal came at 1005 s, a person approved it and the site was confirmed at 1044 s. The incident closed 281 s later. [Record](../experiments/autonomy/README.md) |
+| Nextcloud apps | Calendar, Contacts and Notes installed. Calendar sync confirmed on a phone. |
+| Telegram without room data | The message of 08:00 was read by the operator and has no temperature, humidity or light. |
+| Image updates | Redis updated and checked. The gateway already had the latest published image, which still lists five critical findings. |
+| Certificates and link | First readings: public sites valid for 66 and 73 days, private access 57, MQTT 728. No loss to the router, 1 ms from the DNS filter. |
+| Dependencies, uptime and extensions | Installed as the fifth trial of the day: 201 Node tests passed on the server, 1 skipped, and 21 checks with no failures. |
 | CLI 1.5.0 | Installed. `aegis verify` reported keep, with 21 checks and no failures in 5 minutes. |
 | Nexus analysis, periods, capacity, portal and maintenance | Installed. 195 Node tests passed on the server, 1 skipped. `aegis verify` reported keep, with 21 checks and no failures. The pages have not all been reviewed in the browser yet. |
 | Server address | Assigned by DHCP. A reservation on the router is pending. Pi-hole waits for this exact address on the Wi-Fi interface at boot, so moving to cable needs that unit changed first. |
 | Private name on the server itself | The server does not resolve its own tailnet name. Nextcloud answers 200 on its tailnet address. |
 | Sessions, notices per service, Vault upload and chart style | Installed as the third trial of the day. 196 Node tests passed on the server, 1 skipped. `aegis verify` reported keep, with 21 checks and no failures. Not yet reviewed in the browser. |
-| Prepared, not installed | Immich, calendar, contacts and notes, controlled recovery, agent for other machines, optional extensions. |
+| Prepared, not installed | Immich and the agent for other machines. |
 
 ## 29 December 2026
 

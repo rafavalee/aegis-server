@@ -2,7 +2,9 @@
 
 São aplicações do próprio Nextcloud: não há containers, portas nem palavras-passe novas. Os dados ficam na mesma base e na mesma pasta que já entram no backup do Nextcloud.
 
-**Estado:** preparado. Ainda não instalado no servidor.
+**Estado:** instalado a 30 de dezembro de 2026, com Calendar 6.7.2, Contacts 8.10.2 e Notes 6.1.2. Falta confirmar a sincronização com o telemóvel.
+
+Se aparecer `was not found on the appstore`, confirma primeiro o DNS do container: `bash ../platform/dns/install.sh ver`. O Docker copia o DNS quando o container arranca, e um arranque antes do Wi-Fi deixa-o sem nenhum.
 
 ```bash
 cd ~/aegis-github/infrastructure/nextcloud

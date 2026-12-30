@@ -16,7 +16,7 @@ mkdir -p "$OUT"
 WORK=$(mktemp -d /var/tmp/aegis-imagens.XXXXXX)
 trap 'rm -rf -- "$WORK"' EXIT
 mkdir "$WORK/cache"
-box=(run --rm --cap-drop ALL --security-opt no-new-privileges:true --user "$(id -u):$(id -g)" --memory 2g -e HOME=/tmp --tmpfs /tmp:rw,size=1500m -v "$WORK/cache:/cache")
+box=(run --rm --cap-drop ALL --security-opt no-new-privileges:true --user "$(id -u):$(id -g)" --memory 2g -e HOME=/tmp -e TMPDIR=/cache --tmpfs /tmp:rw,size=1500m -v "$WORK/cache:/cache")
 "${D[@]}" pull --quiet "$TOOL" >/dev/null
 echo 'A transferir a base de vulnerabilidades. Pode demorar alguns minutos.'
 "${D[@]}" "${box[@]}" "$TOOL" image --quiet --cache-dir /cache --download-db-only

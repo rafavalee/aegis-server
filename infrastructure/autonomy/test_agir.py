@@ -127,6 +127,16 @@ class Agir(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'mais do que uma'):
             self.e.execute('site', lambda _: 'loja-1')
 
+    def test_the_dashboard_gets_a_summary_it_can_only_read(self):
+        self.e.public = self.d / 'recuperacoes.json'
+        self.assertTrue(self.e.execute('site', lambda _: 'loja-1'))
+        self.assertEqual(json.loads(self.e.public.read_text()), dict(schema=1, items=[dict(at=NOW, target='loja-1', incident='Falha u1', result='recuperado', seconds=0)]))
+        self.assertEqual(self.e.public.stat().st_mode & 0o777, 0o640)
+        self.e.note(rule='site', target='loja-1', incident='x', result='iniciado')
+        self.assertEqual(json.loads(self.e.public.read_text())['items'][-1]['result'], 'incompleto')
+        self.e.public = self.d / 'nao-existe' / 'x.json'
+        self.e.publish()
+
     def test_units_and_pihole(self):
         self.propose('collector', 'u3', 'sudo systemctl restart aegis-nexus.timer')
         self.propose('dns', 'u4', 'sudo docker exec pihole-1 pihole enable')

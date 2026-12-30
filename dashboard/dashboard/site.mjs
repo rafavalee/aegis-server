@@ -13,3 +13,13 @@ export const APPS=[
   {id:'portainer',name:'Portainer',detail:'Containers',url:'https://localhost:9443',local:true,container:/^portainer(-|$)/},
   ...SITES.map((host,site)=>({id:'site'+site,name:host,detail:'Site público',url:'https://'+host,site})),
 ];
+// Quem precisa de quem. rules: basta um incidente aberto. all: só quando todos estão abertos ao mesmo tempo.
+export const DEPENDS=[
+  {id:'internet',name:'Ligação à Internet',all:SITES.map((_,i)=>'edge.http'+i),given:/(^|-)(tunnel|cloudflared)(-|$)/},
+  {id:'tunnel',name:'Túnel Cloudflare',container:/(^|-)(tunnel|cloudflared)(-|$)/,needs:['internet']},
+  ...SITES.map((name,i)=>({id:'site'+i,name,container:SITE_CONTAINERS[i],rules:['edge.http'+i],needs:['tunnel']})),
+  {id:'mariadb',name:'MariaDB',container:/^nextcloud-db(-|$)/},
+  {id:'redis',name:'Redis',container:/^nextcloud-redis(-|$)/},
+  {id:'nextcloud',name:'Nextcloud',container:/(^|-)nextcloud-app(-|$)/,needs:['mariadb','redis']},
+  {id:'pihole',name:'Pi-hole',container:/^pihole(-|$)/,rules:['dns.disabled']},
+];

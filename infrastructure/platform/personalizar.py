@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = 'dashboard/dashboard/site.mjs'
-FILES = [SITE, 'dashboard/edge.py', 'dashboard/perimeter.py', 'dashboard/setup-edge.sh', 'infrastructure/notifications/notify.py']
+FILES = [SITE, 'dashboard/edge.py', 'dashboard/perimeter.py', 'dashboard/setup-edge.sh', 'infrastructure/notifications/notify.py', 'infrastructure/extensions/certificados.py']
 HOST = re.compile(r'(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}')
 NAME = re.compile('[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}')
 LINES = {'sites': re.compile(r"(export const SITES=\[)([^\]]*)(\];)"), 'containers': re.compile(r'(export const SITE_CONTAINERS=\[)([^\]]*)(\];)')}

@@ -107,6 +107,15 @@ class Posture(unittest.TestCase):
         self.assertIsNone(p.containers([c])[2][0]['version'])
         self.assertEqual([p.age(x, now) for x in ('0001-01-01T00:00:00Z', '1980-01-01T00:00:01Z', None, 'x', '2027-02-01T00:00:00Z')], [None] * 5)
 
+    def test_a_container_that_started_before_the_network_has_no_dns(self):
+        items = [dict(Name='/nextcloud-app-1', ResolvConfPath='/x'), dict(Name='/outro', ResolvConfPath='/x')]
+        level = lambda text: [i['level'] for i in p.outside(items, lambda path: text)]
+        self.assertEqual(level('nameserver 127.0.0.11\n# ExtServers: [host(127.0.0.1) host(::1)]\n'), ['review'])
+        self.assertEqual(level('nameserver 127.0.0.11\n# ExtServers: [host(192.0.2.1)]\n'), ['ok'])
+        self.assertEqual(level('nameserver 127.0.0.11\n# ExtServers: [192.0.2.1]\n'), ['ok'])
+        self.assertEqual(level(None), ['unknown'])
+        self.assertEqual(p.outside(None, None), [])
+
     def test_moving_tags(self):
         for image, fixed in (('pihole/pihole:latest', False), ('redis:alpine', False), ('nextcloud', False), ('mariadb:lts', False), ('localhost:5000/app', False),
                              ('cherie-studio:v0.4.6-x', True), ('a/b@sha256:' + 'a' * 64, True), ('0eb6913e54c0', True), ('portfolio:local', True)):

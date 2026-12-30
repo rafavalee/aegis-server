@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-12-30 · Dependencies, uptime and first controlled recovery
+
+- First real recovery on the server: fault, detection, proposal, approval and confirmation, in 17 min 24 s. See `experiments/autonomy`.
+- Intelligence shows what each service needs. When a base fails, the services above it appear as affected, with the likely origin.
+- Intelligence shows how long each container was running, from one reading per minute.
+- Autonomy and the notices list the recoveries that were made. The dashboard only reads that summary.
+- New extensions: available image updates and certificate expiry. Neither downloads nor changes anything.
+- `implantar.sh` can return to the previous version by itself, only when the command allows it. `limpar.sh` removes unused untagged images after showing them.
+- `atualizar-nextcloud.sh` updates MariaDB and Nextcloud within the same release line, after a full verified copy. Tested with a simulated Docker, not yet used on the server.
+- `atualizar.sh` finds services behind a Compose profile, such as the tunnel, and says why it stopped when a Compose file no longer opens. Before, it ended without a word.
+
+## 2026-12-30 · Image updates with a way back
+
+- First image scan on the server, with Trivy 0.69.3: 14 images, 26 critical findings counted per image, 16 of them with a fix. A finding does not prove that it can be exploited here.
+- `infrastructure/platform/atualizar.sh` updates one container at a time, checks it and returns to the previous image if it fails. Databases and Nextcloud are left out. Tested with real containers in development, first used on the server with Redis.
+- `bases.py` ran on the server. One point to review: MariaDB accepts root from other containers of its network. No database port is open outside the server.
+
+## 2026-12-30 · Autonomy finds a stopped container
+
+- The Docker inventory lists running containers only, so the rule for a site that stops answering refused to act when its container had stopped, which is the main case. It now looks in the changes of the last day, and still refuses when more than one name fits.
+- `experiments/autonomy/ensaio.sh` stops the portfolio on purpose, waits for the proposal, asks for approval and measures each stage. Putting the site back is scheduled in systemd before the stop.
+
+## 2026-12-30 · Calendar, contacts, notes and container DNS
+
+- Nextcloud has Calendar 6.7.2, Contacts 8.10.2 and Notes 6.1.2. Sync with a phone is not confirmed yet.
+- The first attempt failed because the Nextcloud container had no DNS. Docker had started it on 28 December before the Wi-Fi was ready, and it kept `127.0.0.1` as its only server. A restart fixed it.
+- A boot service restarts Nextcloud only if it started without DNS, and the server report shows the state. Not yet seen working in a real boot.
+
 ## 2026-12-30 · Sessions, API v1 and reviews · Installed as a trial
 
 - Shield, Access lists open sessions and can end the others.

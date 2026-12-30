@@ -41,6 +41,8 @@ sudo bash install.sh remove example  # retira-a
 | --- | --- | --- |
 | `example.py` | Reinício pedido e pacotes por atualizar | `install.sh example.py 1h` |
 | `ligacao.py` | Perdas e atraso até ao router e ao DNS | `install.sh ligacao.py 15min rede` |
+| `imagens.py` | Imagens com uma versão mais recente publicada. Não descarrega nada | `install.sh imagens.py 1d docker` |
+| `certificados.py` | Validade dos certificados dos sites, do acesso privado e do MQTT | `install.sh certificados.py 12h rede` |
 | `registos.py` | Tamanho dos registos e containers sem limite | `install.sh registos.py 6h docker` |
 
 `rede` e `docker` abrem o que está fechado por omissão. O acesso ao Docker equivale a root.

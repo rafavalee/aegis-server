@@ -7,7 +7,7 @@ import { piDashboard } from './pihole.mjs';
 import { lanDevices } from './lan.mjs';
 import { readNeighbors, readRouter } from './inventory.mjs';
 import { analyse, digestSummary } from './insights.mjs';
-import { notices } from './autonomy.mjs';
+import { notices, readRecoveries } from './autonomy.mjs';
 import { gaps } from './diagnose.mjs';
 import { AREAS as NOTICE_AREAS, MODULES } from './settings.mjs';
 import { diskGrowth, restarts, webTrends } from './trends.mjs';
@@ -34,6 +34,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { analisarEnsaio } from '../analisar-ensaio.mjs';
 import { readLive } from './live.mjs';
 import { recovery } from './recovery.mjs';
+import { containerShare, dependencies } from './services.mjs';
 import { readDrills } from './drills.mjs';
 
 // As pastas só mudam na demonstração. Em produção são as montagens do container.
@@ -274,7 +275,7 @@ const guarded = name => [(req, res, next) => {
   next();
 }, express.json({ limit: '1kb', inflate: false })];
 app.get('/api/autonomy', (_request, response) => {
-  try { return response.json(shield.autonomy().view(Date.now()/1000)); } catch { return response.status(503).json({ error: 'Autonomia indisponível.' }); }
+  try { return response.json({ ...shield.autonomy().view(Date.now()/1000), recoveries: readRecoveries(SHIELD + '/recuperacoes.json') }); } catch { return response.status(503).json({ error: 'Autonomia indisponível.' }); }
 });
 app.post('/api/autonomy/regras/:id', ...guarded('autonomy'), (request, response) => {
   try {
@@ -332,7 +333,7 @@ app.post('/api/avisos/manutencao', ...guarded('avisos'), (request, response) => 
 app.get('/api/avisos', (_request, response) => {
   try {
     const now = Math.floor(Date.now()/1000), diary = shield.diary(), autonomy = shield.autonomy();
-    return response.json({ now, seen: autonomy.seen(), items: notices({ episodes: diary?.episodes(), log: autonomy.log(),
+    return response.json({ now, seen: autonomy.seen(), items: notices({ episodes: diary?.episodes(), log: autonomy.log(), recoveries: readRecoveries(SHIELD + '/recuperacoes.json'),
       inventory: shield.inventory(), reports: diary?.reports(), now }) });
   } catch { return response.status(503).json({ error: 'Avisos indisponíveis.' }); }
 });
@@ -367,6 +368,22 @@ function keepSizes() {
 }
 setTimeout(keepSizes, 30000).unref();
 setInterval(keepSizes, 600000).unref();
+// Um inventário Docker por minuto diz que containers estavam a correr.
+const inventoryNow = () => JSON.parse(readFileSync(SHIELD + '/docker.json', 'utf8'));
+function keepServices() {
+  try { shield?.services()?.record(inventoryNow()); } catch { /* Sem inventário, este minuto não conta. */ }
+}
+setTimeout(keepServices, 15000).unref();
+setInterval(keepServices, 60000).unref();
+app.get('/api/intelligence/servicos', (_request, response) => {
+  const view = shield?.read(), store = shield?.services(), now = Date.now()/1000;
+  if (!view || !store) return response.status(503).json({ error: 'Serviços indisponíveis.' });
+  let docker = null;
+  try { docker = inventoryNow(); } catch {}
+  const rows = store.rows();
+  return response.json({ dependencies: dependencies({ running: docker?.items.map(c => c.name) ?? null, rows: view.rows, fresh: Boolean(docker) && now - docker.at < 300 }),
+    containers: [7, 30, 90].map(days => ({ days, services: containerShare(rows, now, days) })) });
+});
 const capacityView = () => {
   const store = shield?.capacity();
   let server = null;

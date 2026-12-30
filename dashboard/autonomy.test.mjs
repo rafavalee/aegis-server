@@ -18,6 +18,14 @@ test('Autonomy · one failing site is restarted by name, after the wait',()=>{
   assert.equal(one([row('edge.http2',300)],{settings:{site:{enabled:true,minutes:5}}})[0],'faria');
   assert.deepEqual(decide([row('edge.http2')],{settings:{site:{enabled:false}}}),[]);
 });
+test('Autonomy · a stopped container is found in the recent changes',()=>{
+  const gone={containers:NAMES.slice(1),changes:[{at:T-900,name:third+'-gateway-1'},{at:T-900,name:'cherie-db-1'}]};
+  assert.deepEqual(one([row('edge.http2')],gone),['faria','sudo docker restart '+third+'-gateway-1']);
+  assert.match(decide([row('edge.http2')],gone)[0].reason,/parado/);
+  assert.equal(one([row('edge.http2')],{...gone,changes:[{at:T-90000,name:third+'-gateway-1'}]})[0],'recusa');
+  assert.equal(one([row('edge.http2')],{...gone,changes:[...gone.changes,{at:T-800,name:third+'-gateway-2'}]})[0],'recusa');
+  assert.deepEqual(one([row('edge.http2')],{changes:[{at:T-900,name:third+'-gateway-0'}]}),['faria','sudo docker restart '+third+'-gateway-1']);
+});
 test('Autonomy · never acts on doubt, shared causes, recent changes or a fresh boot',()=>{
   assert.equal(one([row('edge.http2',1200,{state:'uncertain'})])[0],'recusa');
   const shared=decide([row('cf.tunnel.a'),row('edge.http2')]);

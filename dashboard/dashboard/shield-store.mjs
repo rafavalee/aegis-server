@@ -5,6 +5,7 @@ import {publish,delivery} from './notify.mjs';
 import {openSettings} from './settings.mjs';
 import {openPortal} from './portal.mjs';
 import {openCapacity} from './capacity.mjs';
+import {openServices} from './services.mjs';
 import {nexus} from './nexus.mjs';
 import {openInventory,networkFindings} from './inventory.mjs';
 import {readAccounts} from './accounts.mjs';
@@ -42,8 +43,8 @@ export function openShield(file){
     try{autonomy=openAutonomy(db);}catch{console.error('Autonomy: armazenamento indisponível.');}
     let settings;
     try{settings=openSettings(db);}catch{console.error('Settings: preferências indisponíveis.');}
-    let portal,capacity;
-    try{portal=openPortal(db);capacity=openCapacity(db);}catch{console.error('Portal: preferências indisponíveis.');}
+    let portal,capacity,services;
+    try{portal=openPortal(db);capacity=openCapacity(db);services=openServices(db);}catch{console.error('Portal: preferências indisponíveis.');}
     let diary;
     try{diary=openDiary(db);}catch{console.error('Intelligence: memória indisponível.');}
     let view=null;
@@ -63,6 +64,7 @@ export function openShield(file){
       settings:()=>settings??null,
       portal:()=>portal??null,
       capacity:()=>capacity??null,
+      services:()=>services??null,
       read:()=>view,
       discover(input,now){
         try{catalogue?.observe({...input,tail:view?.access?.tail?{at:view.access.at,peers:view.access.tail.peers}:null},now);}
@@ -169,5 +171,5 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
     const view=store.read();
     const age=clock()-(view?.at??0);
     return failed || age<0 || age>90 ? null:view;
-  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),settings:()=>store.settings(),portal:()=>store.portal(),capacity:()=>store.capacity(),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
+  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),settings:()=>store.settings(),portal:()=>store.portal(),capacity:()=>store.capacity(),services:()=>store.services(),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
 }
