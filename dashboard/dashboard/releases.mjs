@@ -2,7 +2,8 @@
 const HOUR=3600,DAY=86400;
 const mean=v=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
 export function compareReleases({changes=[],hours=[],episodes=[],windows=[],now}){
-  const list=changes.filter(c=>/^aegis-release-/.test(c.name)&&c.at<=now).sort((a,b)=>a.at-b.at);
+  // Cada deploy regista a saída da versão antiga e a entrada da nova: contam como um só.
+  const list=changes.filter(c=>/^aegis-release-/.test(c.name)&&c.at<=now).sort((a,b)=>a.at-b.at||a.name.localeCompare(b.name)).filter((c,i,all)=>!all[i+1]||all[i+1].at-c.at>120);
   return list.map((c,i)=>{
     const from=Math.max(c.at-DAY,list[i-1]?.at??0),to=Math.min(c.at+DAY,list[i+1]?.at??now,now);
     // A hora do próprio deploy fica de fora dos dois lados.

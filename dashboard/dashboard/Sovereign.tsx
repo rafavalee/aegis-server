@@ -8,7 +8,7 @@ export const modules = [
   {id:'atmosphere', name:'Atmosphere', detail:'Quarto · Clima e luz', icon:'M3 8h10a3 3 0 1 0-3-3M2 12h17a2 2 0 1 0-2-2M4 16h10a3 3 0 1 1-3 3'},
   {id:'link', name:'Link', detail:'Tailscale · Acesso privado', icon:'m9 9 3-3a4 4 0 0 1 6 6l-3 3m0 0-3 3a4 4 0 0 1-6-6l3-3m0 6 6-6'},
   {id:'intel', name:'Intelligence', detail:'Anomalias e relatório', icon:'M4 19V5m0 14h16M7 15l4-5 3 3 5-7'},
-  {id:'autonomy', name:'Autonomy', detail:'Regras em simulação', icon:'M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'},
+  {id:'autonomy', name:'Autonomy', detail:'Regras e recuperações', icon:'M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'},
   {id:'core', name:'Core', detail:'Telemetria do ASUS e sondas', icon:'m12 2 9 5v10l-9 5-9-5V7zm-9 5 9 5 9-5m-9 5v10'},
   {id:'ensaios', name:'Ensaios', detail:'Incidentes e correlação', icon:'M5 3h14v18H5zm3 5h8m-8 4h8m-8 4h5'},
 ] as const;

@@ -176,6 +176,14 @@ test('Map · every node has its own place inside the canvas',()=>{
   const names=nodes.filter(n=>n.group==='externo');
   for(const a of names)for(const b of names)if(a!==b)assert.ok(Math.abs(a.x-b.x)>=165||Math.abs(a.y-b.y)>=50,'nomes sobrepostos');
 });
+test('Map · with a normal number of devices no name covers another',()=>{
+  for(let n=1;n<=18;n++){
+    const devices=[{id:900,kind:'fisico',role:'router'},{id:901,kind:'fisico',role:'servidor'},{id:902,kind:'sensor'},{id:903,kind:'tailnet'},{id:904,kind:'tailnet'},{id:905,kind:'tailnet'},...Array.from({length:n},(_,i)=>({id:i,kind:'fisico'}))];
+    const {nodes}=place({devices,services:[{name:'a',up:true}]}),home=nodes.filter(x=>x.device!==null&&x.device<900);
+    for(const a of home)for(const b of nodes)if(a!==b&&!b.side)assert.ok(Math.abs(a.x-b.x)>=120||Math.abs(a.y-b.y)>=44,n+' '+a.key+' '+b.key);
+    assert.ok(home.every(x=>x.x>=20&&x.y>=20&&x.y<=canvas.height-40));
+  }
+});
 test('Map · on a phone everything fits the width and hidden devices are counted',()=>{
   const devices=Array.from({length:42},(_,i)=>({id:i,kind:i<32?'fisico':i<40?'tailnet':'sensor',role:i===0?'router':i===1?'servidor':null}));
   const {nodes,links,hidden,size}=place({devices,services:Array.from({length:20},(_,i)=>({name:'s'+i,up:true})),tall:true});

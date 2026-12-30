@@ -25,6 +25,15 @@ export function serviceName(name){
 }
 // V14.2: router ao centro da casa, servidor como ponto de observação, relações lógicas à direita.
 export const canvas={width:1160,height:680};
+// Até 18 equipamentos cabem em dois arcos à esquerda do router, com espaço para o nome e o endereço de cada um.
+function arcs(n){
+  const outer=n<=9?n:Math.ceil(n*0.6),inner=n-outer;
+  const arc=(count,shift)=>Array.from({length:count},(_,i)=>{
+    const y=count===1?335:50+570*i/(count-1);
+    return {x:Math.round(90+110*((y-335)/285)**2+shift),y:Math.round(y)};
+  });
+  return [...arc(outer,0),...arc(inner,150)];
+}
 export function place({devices=[],services=[],tall=false}){
   if(tall)return portrait(devices,services);
   const router=devices.find(d=>d.role==='router'),server=devices.find(d=>d.role==='servidor');
@@ -32,10 +41,11 @@ export function place({devices=[],services=[],tall=false}){
     {key:'server',group:'casa',x:690,y:340,size:26,device:server?.id??null}];
   const links=[];
   const home=devices.filter(d=>d.kind==='fisico'&&!d.role).slice(0,40);
+  const seats=home.length<=18?arcs(home.length):null;
   home.forEach((d,i)=>{
     const angle=(56+248*(home.length===1?0.5:i/(home.length-1)))*Math.PI/180;
     const reach=home.length>11?[1,0.72,0.46][i%(home.length>24?3:2)]:1;
-    nodes.push({key:'d'+d.id,group:'casa',x:Math.round(360+270*reach*Math.cos(angle)),y:Math.round(330+260*reach*Math.sin(angle)),size:11,device:d.id});
+    nodes.push({key:'d'+d.id,group:'casa',...(seats?.[i]??{x:Math.round(360+270*reach*Math.cos(angle)),y:Math.round(330+260*reach*Math.sin(angle))}),size:11,device:d.id});
     links.push(['router','d'+d.id,'casa']);
     if(d.also?.length)links.push(['server','d'+d.id,'logica']);
   });

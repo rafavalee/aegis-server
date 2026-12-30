@@ -61,7 +61,6 @@ export default function Intelligence(){
           <span>{n(m.value)} {m.value!==undefined&&m.unit}<small>última hora</small></span>
           <span>{n(m.usual)} {m.usual!==undefined&&m.unit}<small>habitual</small></span>
         </li>)}</ul>
-        <small>{data.disk?(data.disk.daysLeft===null?'Espaço em disco sem descida relevante.':'Ao ritmo atual, o disco dura cerca de '+data.disk.daysLeft+' dias.'):'Previsão de disco: precisa de um dia de histórico.'}</small>
       </div>
       <Periods/>
       <Services/>

@@ -16,6 +16,8 @@ Three trial installations on the server. Read-only audit after the third: 104 ch
 | Image updates | Redis updated and checked. The gateway already had the latest published image, which still lists five critical findings. |
 | Certificates and link | First readings: public sites valid for 66 and 73 days, private access 57, MQTT 728. No loss to the router, 1 ms from the DNS filter. |
 | Dependencies, uptime and extensions | Installed as the fifth trial of the day: 201 Node tests passed on the server, 1 skipped, and 21 checks with no failures. |
+| Review in the browser | The nine pages were used against the server. Search, filters, order, device details, periods, reports, maintenance, quiet hours, silence per service, rules, file search and versions behaved as expected. Eight defects were found and fixed in the sixth trial: 204 Node tests on the server, 21 checks without failures, fixes seen in the browser. |
+| Tunnel connector | Updated with `atualizar.sh`. The public site answered 200 before and after. |
 | CLI 1.5.0 | Installed. `aegis verify` reported keep, with 21 checks and no failures in 5 minutes. |
 | Nexus analysis, periods, capacity, portal and maintenance | Installed. 195 Node tests passed on the server, 1 skipped. `aegis verify` reported keep, with 21 checks and no failures. The pages have not all been reviewed in the browser yet. |
 | Server address | Assigned by DHCP. A reservation on the router is pending. Pi-hole waits for this exact address on the Wi-Fi interface at boot, so moving to cable needs that unit changed first. |

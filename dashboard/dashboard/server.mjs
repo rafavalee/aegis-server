@@ -274,15 +274,16 @@ const guarded = name => [(req, res, next) => {
   if (!req.is('application/json')) return res.sendStatus(415);
   next();
 }, express.json({ limit: '1kb', inflate: false })];
+const autonomyView = () => shield.autonomy().view(Date.now()/1000, readRecoveries(SHIELD + '/recuperacoes.json'));
 app.get('/api/autonomy', (_request, response) => {
-  try { return response.json({ ...shield.autonomy().view(Date.now()/1000), recoveries: readRecoveries(SHIELD + '/recuperacoes.json') }); } catch { return response.status(503).json({ error: 'Autonomia indisponível.' }); }
+  try { return response.json(autonomyView()); } catch { return response.status(503).json({ error: 'Autonomia indisponível.' }); }
 });
 app.post('/api/autonomy/regras/:id', ...guarded('autonomy'), (request, response) => {
   try {
     const status = shield.autonomy().change(request.params.id, request.body);
     if (status !== 200) return response.sendStatus(status);
     simulate();
-    return response.json(shield.autonomy().view(Date.now()/1000));
+    return response.json(autonomyView());
   } catch { return response.sendStatus(503); }
 });
 app.get('/api/autonomy/agenda', (_request, response) => {
@@ -411,14 +412,12 @@ app.get('/api/intelligence', async (_request, response) => {
 
 app.get('/api/servidor/inventario', (_request, response) => {
   try {
-    const path = join(reportDir, 'inventory.tsv');
-    const [measuredAt, ...lines] = readFileSync(path, 'utf8').trimEnd().split('\n');
-    const separator = lines.indexOf('');
-    const containers = (separator === -1 ? lines : lines.slice(0, separator)).filter(Boolean)
-      .map(line => line.split('\t')).map(([name, image, state, status]) => ({ name, image, state, status }));
-    const backups = (separator === -1 ? [] : lines.slice(separator + 1)).filter(Boolean)
-      .map(line => line.split('\t')).map(([time, size, name]) => ({ time: Number(time) * 1000, size: Number(size), name }));
-    return response.json({ measuredAt, containers, backups });
+    const docker = inventoryNow(), now = Date.now()/1000;
+    if (!(now - docker.at < 600)) return response.json(null);
+    let details = [];
+    try { details = posture().containers; } catch { /* Sem relatório do servidor, ficam só os nomes. */ }
+    const by = new Map(details.map(c => [c.name, c]));
+    return response.json({ measuredAt: docker.at, containers: docker.items.map(({ name }) => ({ name, version: by.get(name)?.version ?? null, days: by.get(name)?.days ?? null, restarts: by.get(name)?.restarts ?? null })) });
   } catch {
     return response.json(null);
   }

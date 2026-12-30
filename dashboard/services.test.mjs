@@ -5,7 +5,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {containerShare,dependencies,openServices} from './dashboard/services.mjs';
-import {notices,readRecoveries} from './dashboard/autonomy.mjs';
+import {notices,openAutonomy,readRecoveries} from './dashboard/autonomy.mjs';
+import {compareReleases} from './dashboard/releases.mjs';
 import {DEPENDS,SITES,SITE_CONTAINERS} from './dashboard/site.mjs';
 
 const DAY=86400,T=20000*DAY;
@@ -49,4 +50,16 @@ test('Autonomy · o resumo das recuperações é validado e chega aos avisos',()
   assert.deepEqual(notices({recoveries:readRecoveries(path),now:T+10}).map(n=>[n.level,n.view]),[['urgente','autonomy'],['info','autonomy']]);
   writeFileSync(path,'{');
   assert.equal(readRecoveries(path),null);
+});
+test('Autonomy · uma recuperação aprovada não conta como resolvida sozinha',()=>{
+  const db=new DatabaseSync(':memory:'),a=openAutonomy(db),put=db.prepare("INSERT INTO au_log(at,rule,uid,title,verdict,reason,action,ended) VALUES (?,'site',?,'Site','faria','',?,?)");
+  put.run(T,'u1','sudo docker restart web-1',T+300);put.run(T+9000,'u2','sudo docker restart web-1',T+9600);
+  const made=[{at:T+5,target:'web-1',incident:'Site',result:'recuperado',seconds:24}];
+  assert.deepEqual([a.view(T+9999,made).stats.helped,a.view(T+9999,made).stats.alone,a.view(T+9999).stats.alone],[1,1,2]);
+  assert.deepEqual(a.view(T+9999,[{...made[0],result:'falhou'}]).stats.helped,0);
+  assert.equal(a.view(T+9999,made).recoveries.length,1);
+});
+test('Versões · a troca de um container conta uma vez',()=>{
+  const swap=(at,a,b)=>[{at,name:'aegis-release-'+a},{at:at+(b==='3'?60:0),name:'aegis-release-'+b}];
+  assert.deepEqual(compareReleases({changes:[...swap(T,'1','2'),...swap(T+3600,'2','3')],now:T+DAY}).map(r=>r.name),['aegis-release-3','aegis-release-2']);
 });

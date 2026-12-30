@@ -32,6 +32,8 @@ export default function Inventory(){
   const [view,setView]=useState<View|null>();
   const [services,setServices]=useState<Service[]>([]);
   const [selected,select]=useState<number|null>(null);
+  // O painel abre junto ao mapa. Quem escolhe na lista, mais abaixo, tem de o ver.
+  const show=(id:number)=>{select(id);window.setTimeout(()=>document.querySelector('.nx-panel')?.scrollIntoView({block:'center'}),50);};
   const [filter,setFilter]=useState<Filter>('todos');
   const [text,setText]=useState('');
   const [state,setState]=useState('');
@@ -113,13 +115,13 @@ export default function Inventory(){
       <p>{coverage?<><strong>{coverage.seen} de {coverage.total}</strong> equipamentos do router observados nas últimas 24 h. Lista importada em {time(coverage.at)}.</>:
         'Podem existir equipamentos que não respondem ao servidor.'}</p>
       {!!coverage?.missing.length&&<details><summary>{coverage.missing.length} da lista do router sem sinal há mais de 24 h</summary>
-        <ul className="nx-why">{coverage.missing.map(m=><li key={m.id}><button className="nx-pick" onClick={()=>select(m.id)}>{m.name}</button> · {m.seen?'última prova em '+time(m.seen):'nunca observado'}</li>)}</ul></details>}
+        <ul className="nx-why">{coverage.missing.map(m=><li key={m.id}><button className="nx-pick" onClick={()=>show(m.id)}>{m.name}</button> · {m.seen?'última prova em '+time(m.seen):'nunca observado'}</li>)}</ul></details>}
       <ul className="nx-sources" aria-label="Fontes">{view.sources.map(s=><li key={s.source} className={s.fresh?'':'nx-late'}>
         {s.source} <span>{s.fresh?'atual':s.ok?'antigo, '+time(s.ok):'sem dados'}</span></li>)}</ul>
       {(Object.keys(kinds) as (keyof typeof kinds)[]).map(kind=>{
         const list=view.devices.filter(d=>d.kind===kind&&shown.has(d.id)).sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state)||(b.seen??0)-(a.seen??0));
         return !!list.length&&<div className="nx-group" key={kind}><h3>{kinds[kind]} <small>{list.length}</small></h3>
-          <ul className="nexus-list">{list.map(d=><Row key={d.id} d={d} on={d.id===selected} pick={()=>select(d.id)}/>)}</ul></div>;
+          <ul className="nexus-list">{list.map(d=><Row key={d.id} d={d} on={d.id===selected} pick={()=>show(d.id)}/>)}</ul></div>;
       })}
       <small>Confirmada: prova há menos de 5 min, ou de 10 min no Pi-hole. Estimada: há menos de 30 min. Sem prova recente não significa desligado.</small>
     </section>

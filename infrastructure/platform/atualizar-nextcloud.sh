@@ -8,6 +8,7 @@ WAIT=${WAIT:-600}
 WEB=${WEB:-http://127.0.0.1:8080}
 KEEP=$HOME/aegis/atualizacoes
 BACKUPS=/var/backups/aegis-nextcloud
+COMPARE=$(dirname "$(readlink -f "$0")")/compose-diff.py; [[ -f $COMPARE ]] || COMPARE=$HOME/AEGIS-Comparar.py
 [[ $(id -un) == aegis || ${TESTE:-} == 1 ]] || { echo 'Executa como aegis.'; exit 1; }
 [[ ${1:-ver} == ver || ${1:-ver} == atualizar ]] || { echo 'ver | atualizar'; exit 2; }
 d() { sudo docker "$@"; }
@@ -41,7 +42,12 @@ APP_REF=$(d inspect -f '{{.Config.Image}}' "$APP"); DB_REF=$(d inspect -f '{{.Co
 APP_OLD=$(d inspect -f '{{.Image}}' "$APP"); DB_OLD=$(d inspect -f '{{.Image}}' "$DB")
 for c in "$APP" "$DB"; do
   s=$(label "$c" service); now=$(compose config --hash "$s" 2>/dev/null | awk -v s="$s" '$1==s{print $2}' || true)
-  [[ -n $now && $now == "$(label "$c" config-hash)" ]] || die "O Compose do Nextcloud mudou desde que $c foi criado. Nada foi alterado."
+  if [[ -z $now || $now != "$(label "$c" config-hash)" ]]; then
+    # Outra versão do Compose pode assinar a mesma configuração de outra forma. Só conta uma diferença real.
+    diff=$(python3 -I "$COMPARE" "$c" 2>/dev/null || true)
+    if [[ $(wc -l <<<"$diff") == 2 && $diff == *'nenhuma diferença visível'* ]]; then echo "$c: assinatura diferente, configuração igual."
+    else echo "$diff"; die "O Compose do Nextcloud mudou desde que $c foi criado. Nada foi alterado."; fi
+  fi
 done
 NOW=$(status) || die 'O Nextcloud não está em bom estado. Nada foi alterado.'
 # Uma etiqueta própria, antes de descarregar, garante que as imagens em uso não desaparecem.

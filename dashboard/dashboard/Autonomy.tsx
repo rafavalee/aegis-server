@@ -5,7 +5,7 @@ type Verdict='faria'|'espera'|'recusa';
 type Decision={rule:string;uid:string;title:string;verdict:Verdict;reason:string;action:string|null};
 type Rule={id:string;name:string;limit:number;enabled:boolean;minutes:number;revision:number;hours:{from:number;to:number}|null};
 type View={at:number|null;stale:boolean;suspended:boolean;maintenance:{finish:number;note:string}|null;current:Decision[];log:(Decision&{id:number;at:number;ended:number|null})[];rules:Rule[];
-  stats:{would:number;alone:number;median:number|null;refused:number};recoveries?:{at:number;target:string;incident:string;result:'recuperado'|'falhou'|'incompleto';seconds:number|null}[]|null};
+  stats:{would:number;helped:number;alone:number;median:number|null;refused:number};recoveries?:{at:number;target:string;incident:string;result:'recuperado'|'falhou'|'incompleto';seconds:number|null}[]|null};
 const verdicts:Record<Verdict,string>={faria:'Atuava agora',espera:'A aguardar',recusa:'Não atuava'};
 const time=(s:number)=>new Date(s*1000).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'});
 const minutes=(s:number)=>Math.max(1,Math.round(s/60))+' min';
@@ -13,6 +13,7 @@ const minutes=(s:number)=>Math.max(1,Math.round(s/60))+' min';
 function RuleRow({rule,save}:{rule:Rule;save:(r:Rule,enabled:boolean,minutes:number,hours:Rule['hours'])=>Promise<string>}){
   const [value,setValue]=useState(String(rule.minutes));
   const [message,setMessage]=useState('');
+  useEffect(()=>setValue(String(rule.minutes)),[rule.minutes]);
   const go=async(enabled:boolean,hours=rule.hours)=>{
     const n=Number(value);
     if(!Number.isInteger(n)||n<5||n>240)return setMessage('Escolhe entre 5 e 240 minutos.');
@@ -55,9 +56,9 @@ export default function Autonomy(){
     }catch{return 'Não foi possível guardar.';}
   }
   return <section className="access-view">
-    <span className="eyebrow">Simulação · experimental</span>
+    <span className="eyebrow">Propõe · tu aprovas</span>
     <h1>Autonomy</h1>
-    <p>Mostra o que o AEGIS faria perante uma falha, e porquê. Nesta versão não executa nada: o dashboard não tem acesso ao Docker nem ao systemd.</p>
+    <p>Mostra o que o AEGIS faria perante uma falha, e porquê. O dashboard só propõe: não tem acesso ao Docker nem ao systemd. Quem executa é o <code>aegis-agir</code>, no terminal, uma ação de cada vez e só com a tua aprovação.</p>
     {data===undefined&&<p>A avaliar…</p>}
     {data===null&&<p role="status">Simulação indisponível.</p>}
     {data&&<>
@@ -72,7 +73,7 @@ export default function Autonomy(){
       </div>
       <div className="access-panel nexus">
         <h2>Regras</h2>
-        <ul className="au-rules">{data.rules.map(r=><RuleRow key={r.id+r.revision} rule={r} save={save}/>)}</ul>
+        <ul className="au-rules">{data.rules.map(r=><RuleRow key={r.id} rule={r} save={save}/>)}</ul>
         <small>Todas param se a leitura não for atual, se houver outra causa provável, ou até 10 min depois de um arranque ou alteração. Bases de dados nunca entram.</small>
       </div>
       <div className="access-panel nexus">
@@ -85,6 +86,7 @@ export default function Autonomy(){
         <h2>Teria valido a pena?</h2>
         <div className="iq-stats">
           <span>Teria atuado<b>{data.stats.would}</b></span>
+          <span>Recuperado com aprovação<b>{data.stats.helped}</b></span>
           <span>Resolveu-se sem ela<b>{data.stats.alone}</b></span>
           <span>Mediana até resolver<b>{data.stats.median===null?'—':minutes(data.stats.median)}</b></span>
           <span>Decidiu não atuar<b>{data.stats.refused}</b></span>

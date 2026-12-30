@@ -39,7 +39,8 @@ export default function Preferences(){
     <section><h3>Telegram</h3>
       <div className="pf-areas">{Object.entries(data.areas).map(([k,v])=><label key={k} className="nx-check"><input type="checkbox" checked={!data.muted.includes(k)}
         onChange={e=>save({muted:e.target.checked?data.muted.filter(x=>x!==k):[...data.muted,k]})}/> {v}</label>)}</div>
-      <details><summary>Silenciar só um serviço{data.silent.length?' · '+data.silent.length:''}</summary>
+      <details><summary>Escolher por serviço{data.silent.length?' · '+data.silent.length+(data.silent.length===1?' silenciado':' silenciados'):''}</summary>
+        <small>Tira o visto a um serviço para o silenciar.</small>
         <div className="pf-areas">{[...new Set([...Object.keys(data.services),...data.silent])].map(k=><label key={k} className="nx-check"><input type="checkbox" checked={!data.silent.includes(k)}
           onChange={e=>save({services:e.target.checked?data.silent.filter(x=>x!==k):[...data.silent,k]} as never)}/> {data.services[k]??k.slice(k.indexOf(':')+1)+' (já não existe)'}</label>)}</div></details>
       <label className="nx-check"><input type="checkbox" checked={data.quiet!==null} onChange={e=>save({quiet:e.target.checked?{from:23,to:8}:null})}/> Horas de silêncio</label>

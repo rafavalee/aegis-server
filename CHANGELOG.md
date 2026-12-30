@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-30 · Fixes from a full review in the browser
+
+- Every page was used in a real browser against the server. No page failed and the console had no errors.
+- Core showed a container list collected on 28 November. It now shows what is running, with version, image age and restarts.
+- Saving a rule hid the recoveries for up to 30 seconds, and the confirmation never appeared.
+- A recovery approved by a person was counted as solved without help.
+- Two pages gave different answers about how long the disk lasts. Only the one that asks for 14 days of records remains.
+- Names no longer cover each other on the network map with up to 18 devices. Choosing a device in the list brings its panel into view.
+- Each deploy is listed once. Search results in the Vault show the folder. The choice of services to silence explains itself.
+- `compose-diff.py` says what changed in a Compose file since a container was created, without showing values.
+
 ## 2026-12-30 · Dependencies, uptime and first controlled recovery
 
 - First real recovery on the server: fault, detection, proposal, approval and confirmation, in 17 min 24 s. See `experiments/autonomy`.

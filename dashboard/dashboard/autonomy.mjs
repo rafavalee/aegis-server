@@ -99,12 +99,14 @@ export function openAutonomy(db){
       else db.prepare('DELETE FROM au_hours WHERE id=?').run(id);
       return 200;
     },
-    view(now){
+    // Um incidente que terminou por causa de uma recuperação aprovada não se resolveu sozinho.
+    view(now,recoveries=null){
       const set=settings(),entries=log(),would=entries.filter(e=>e.verdict==='faria');
-      const alone=would.filter(e=>e.ended!==null).map(e=>e.ended-e.at).sort((a,b)=>a-b);
-      return {at,stale:at===null||now-at>180,suspended,maintenance,current,log:entries.slice(0,50),
+      const helped=e=>(recoveries??[]).some(r=>r.result==='recuperado'&&r.at>=e.at-60&&(e.ended===null||r.at<=e.ended+60)&&(e.action??'').split(' ').includes(r.target));
+      const alone=would.filter(e=>e.ended!==null&&!helped(e)).map(e=>e.ended-e.at).sort((a,b)=>a-b);
+      return {recoveries,at,stale:at===null||now-at>180,suspended,maintenance,current,log:entries.slice(0,50),
         rules:RULES.map(r=>({id:r.id,name:r.name,limit:r.limit,enabled:set[r.id]?.enabled??true,minutes:set[r.id]?.minutes??r.minutes,revision:set[r.id]?.revision??0,hours:set[r.id]?.hours??null})),
-        stats:{would:would.length,alone:alone.length,median:alone.length?alone[alone.length>>1]:null,refused:entries.filter(e=>e.verdict==='recusa').length}};
+        stats:{would:would.length,helped:would.filter(helped).length,alone:alone.length,median:alone.length?alone[alone.length>>1]:null,refused:entries.filter(e=>e.verdict==='recusa').length}};
     },
     log,
     seen:()=>db.prepare('SELECT at FROM au_seen').get()?.at??0,

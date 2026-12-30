@@ -47,7 +47,7 @@ function Preview({file,close}:{file:Entry;close:()=>void}){
   </dialog>;
 }
 
-function Row({file,open,view}:{file:Entry;open:(path:string)=>void;view:(f:Entry)=>void}){
+function Row({file,open,view,where}:{where:boolean;file:Entry;open:(path:string)=>void;view:(f:Entry)=>void}){
   const [versions,setVersions]=useState<Version[]|string>();
   async function history(){
     if(versions)return setVersions(undefined);
@@ -55,7 +55,7 @@ function Row({file,open,view}:{file:Entry;open:(path:string)=>void;view:(f:Entry
     catch(error){setVersions((error as Error).message);}
   }
   if(file.folder)return <li><button type="button" onClick={()=>open(file.path)}>{file.name} →</button></li>;
-  return <li><div className="fl-row"><span>{file.name}<small>{[size(file.bytes),time(file.at)].filter(Boolean).join(' · ')}</small></span>
+  return <li><div className="fl-row"><span>{file.name}<small>{[where&&'/'+file.path.split('/').slice(0,-1).join('/'),size(file.bytes),time(file.at)].filter(Boolean).join(' · ')}</small></span>
     <span className="fl-actions">{(IMAGE.test(file.name)||TEXT.test(file.name))&&<button type="button" onClick={()=>view(file)} aria-label={'Ver '+file.name}>Ver</button>}
       <a href={url(file.path)} download aria-label={'Descarregar '+file.name}>Descarregar</a>
       {file.id&&<button type="button" aria-expanded={!!versions} onClick={history} aria-label={'Versões de '+file.name}>Versões</button>}</span></div>
@@ -131,7 +131,7 @@ export default function Files(){
     {search===null&&!error&&<Upload key={folder} folder={folder} done={()=>again(n=>n+1)}/>}
     {error&&<p role="status">{error}</p>}
     {!entries&&!error&&<p>A consultar…</p>}
-    {entries&&(entries.length?<ul>{entries.map(f=><Row key={f.path} file={f} open={open} view={show}/>)}</ul>:<p>{search===null?'Pasta vazia.':'Nada encontrado.'}</p>)}
+    {entries&&(entries.length?<ul>{entries.map(f=><Row key={f.path} where={search!==null} file={f} open={open} view={show}/>)}</ul>:<p>{search===null?'Pasta vazia.':'Nada encontrado.'}</p>)}
     {entries?.length===50&&search!==null&&<p>Mostra só os primeiros 50. Escreve mais alguma coisa para reduzir.</p>}
     <small>Podes enviar ficheiros novos, nunca substituir ou apagar. Para isso, abre o Nextcloud. Os ficheiros passam pelo dashboard sem lá ficarem guardados.</small>
     {shown&&<Preview key={shown.path} file={shown} close={()=>show(null)}/>}

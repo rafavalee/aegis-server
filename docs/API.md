@@ -27,7 +27,7 @@ Só na rede privada. Cada rota também responde em `/api/v1/…`: usa esse ender
 | --- | --- | --- |
 | `/api/servidor` | core | Leitura atual do servidor |
 | `/api/servidor/historico?range=1h\|24h\|7d` | core | Séries de CPU, memória, disco e temperatura |
-| `/api/servidor/inventario` | core | Containers e cópias |
+| `/api/servidor/inventario` | core | Containers a correr, com versão, idade da imagem e reinícios |
 | `/api/servidor/recovery`, `/api/servidor/drills` | core | Estado do backup e dos ensaios de restauro |
 | `/api/atmosphere/24h`, `7d` ou `90d` | atmosphere | Médias do quarto |
 | `/api/room-device` | atmosphere | Definições do ESP32 e confirmação |
