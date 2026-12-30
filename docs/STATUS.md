@@ -2,7 +2,7 @@
 
 ## 30 December 2026
 
-Two trial installations on the server. Read-only audit after the second: 104 checks passed, 7 missing, 11 waiting for use or time, no errors. Three of the 7 were wrong readings by the audit itself and are being corrected: private files behind a closed folder, the server's own private name and the backup retention log.
+Three trial installations on the server. Read-only audit after the third: 104 checks passed, 7 missing, 11 waiting for use or time, no errors. Three of the 7 were wrong readings by the audit itself and were corrected in the code: private files behind a closed folder, the server's own private name and the backup retention log.
 
 | Item | State |
 | --- | --- |
@@ -14,6 +14,7 @@ Two trial installations on the server. Read-only audit after the second: 104 che
 | Nexus analysis, periods, capacity, portal and maintenance | Installed. 195 Node tests passed on the server, 1 skipped. `aegis verify` reported keep, with 21 checks and no failures. The pages have not all been reviewed in the browser yet. |
 | Server address | Assigned by DHCP. A reservation on the router is pending. Pi-hole waits for this exact address on the Wi-Fi interface at boot, so moving to cable needs that unit changed first. |
 | Private name on the server itself | The server does not resolve its own tailnet name. Nextcloud answers 200 on its tailnet address. |
+| Sessions, notices per service, Vault upload and chart style | Installed as the third trial of the day. 196 Node tests passed on the server, 1 skipped. `aegis verify` reported keep, with 21 checks and no failures. Not yet reviewed in the browser. |
 | Prepared, not installed | Immich, calendar, contacts and notes, controlled recovery, agent for other machines, optional extensions. |
 
 ## 29 December 2026

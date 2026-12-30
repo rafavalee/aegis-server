@@ -22,7 +22,8 @@ export function searchBody(user, words) {
   return `<?xml version="1.0"?><d:searchrequest ${space}><d:basicsearch><d:select><d:prop>${fields}</d:prop></d:select><d:from><d:scope><d:href>/files/${xml(encodeURIComponent(user))}</d:href><d:depth>infinity</d:depth></d:scope></d:from><d:where>${where}</d:where><d:orderby/><d:limit><d:nresults>50</d:nresults></d:limit></d:basicsearch></d:searchrequest>`;
 }
 
-export function vaultRoutes(app) {
+const UPLOAD_MAX = 2 * 1024 ** 3;
+export function vaultRoutes(app, origin) {
   async function upstream(path, options) {
     const secret = await readFile((process.env.AEGIS_SECRETS_DIR ?? '/run/secrets') + '/nextcloud', 'utf8').catch(() => null);
     if (!secret) throw Object.assign(new Error(), {status:503, publicMessage:'Vault aguarda credencial Nextcloud.'});
@@ -84,6 +85,29 @@ export function vaultRoutes(app) {
       if (/^\d+$/.test(length ?? '')) response.set('Content-Length', length);
       await pipeline(Readable.fromWeb(result.body), response);
     } finally { clearTimeout(wait); open--; }
+  }));
+  // A única escrita do Vault: um ficheiro novo numa pasta que já existe. Nunca substitui, move nem apaga.
+  app.put('/api/vault/ficheiro', route(async (request, response) => {
+    if (request.headers.origin !== origin || request.headers['x-aegis-action'] !== 'vault') return response.sendStatus(403);
+    if (!request.is('application/octet-stream')) return response.sendStatus(415);
+    const parts = segments(request.query.path), length = request.headers['content-length'];
+    if (!parts?.length || Buffer.byteLength(parts.at(-1)) > 250 || /^\.|[<>:"|?*]|[. ]$/.test(parts.at(-1))) return response.status(400).json({ error: 'Nome de ficheiro inválido.' });
+    if (!/^\d{1,12}$/.test(length ?? '')) return response.sendStatus(411);
+    if (Number(length) > UPLOAD_MAX) return response.status(413).json({ error: 'O limite aqui é de 2 GiB. Usa o Nextcloud.' });
+    if (open >= 6) return response.status(429).json({ error: 'Há outras transferências em curso. Tenta daqui a pouco.' });
+    open++;
+    const abort = new AbortController(), stop = () => { if (!response.writableEnded) abort.abort(); };
+    response.once('close', stop);
+    try {
+      const result = await upstream(user => '/remote.php/dav/files/' + [user, ...parts].map(encodeURIComponent).join('/'), { method: 'PUT', signal: abort.signal, body: () => request, duplex: 'half',
+        headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': length, 'If-None-Match': '*' } });
+      await result.body?.cancel();
+      if (result.status === 201) return response.sendStatus(201);
+      const [status, error] = { 412: [409, 'Já existe um ficheiro com esse nome. Muda o nome ou usa o Nextcloud.'], 409: [404, 'A pasta já não existe.'], 404: [404, 'A pasta já não existe.'], 507: [507, 'O Nextcloud não tem espaço livre.'], 403: [403, 'O Nextcloud não deixa escrever nesta pasta.'], 423: [409, 'O ficheiro está bloqueado no Nextcloud.'] }[result.status] ?? [502, 'O Nextcloud devolveu HTTP ' + result.status + '.'];
+      // O resto do envio já não interessa: fecha a ligação em vez de receber tudo.
+      if (!request.complete) response.set('Connection', 'close');
+      return response.status(status).json({ error });
+    } finally { open--; }
   }));
   // Cada parte falha sozinha: sem partilhas ainda mostra o espaço usado.
   app.get('/api/vault/estado', route(async (_request,response) => {

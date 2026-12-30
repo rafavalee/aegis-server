@@ -24,7 +24,7 @@ export default function Fleet(){
   return <section className="panel"><h2>Outras máquinas</h2>
     <p>{count('ok')} certas · {count('review')} a rever · {count('unknown')} sem leitura</p>
     {data.stale&&<p role="alert">A recolha parou há mais de 15 minutos. Os valores podem ter mudado.</p>}
-    <div className="table-wrap"><table><thead><tr>{['Máquina','Estado','CPU','Memória','Disco livre','Temperatura','Ligada há','Sistema'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+    <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><thead><tr>{['Máquina','Estado','CPU','Memória','Disco livre','Temperatura','Ligada há','Sistema'].map(h=><th key={h}>{h}</th>)}</tr></thead>
       <tbody>{data.machines.map(({name,state,error,data:d})=><tr key={name}><td>{name}</td><td>{words[state]}{error&&<small> {error}</small>}{!!d?.failed&&<small> {d.failed} serviços falhados</small>}{d?.reboot&&<small> pede reinício</small>}</td>
         <td>{d?.cpu==null?'—':n(d.cpu)+' %'}</td><td>{d?.memory?gib(d.memory.used)+' de '+gib(d.memory.total)+' GiB':'—'}</td><td>{d?.disk?gib(d.disk.free)+' de '+gib(d.disk.total)+' GiB':'—'}</td>
         <td>{d?.temperature==null?'—':n(d.temperature)+' °C'}</td><td>{d?.uptime==null?'—':Math.floor(d.uptime/86400)+' dias'}</td><td>{d?.system??'—'}</td></tr>)}</tbody></table></div>

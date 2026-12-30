@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh FICHEIRO.py INTERVALO | install.sh remove NOME
+# install.sh FICHEIRO.py INTERVALO [rede] [docker] | install.sh remove NOME
 set -euo pipefail
 cd "$(dirname "$0")"
 (( EUID == 0 )) || { echo 'Corre com sudo.'; exit 1; }
@@ -20,6 +20,9 @@ N=$(basename "${1:-x}" .py)
 [[ -d /var/lib/aegis-shield ]] || { echo 'Falta /var/lib/aegis-shield. Instala primeiro o inventário Docker.'; exit 1; }
 install -d -o root -g root -m 755 "$L"; install -d -o root -g 1000 -m 750 "$D"
 install -o root -g root -m 644 extension.py "$1" "$L/"
+# Por omissão, sem rede nem Docker. Quem precisar pede-o à vista de quem instala.
+NET=true; HIDE='InaccessiblePaths=-/run/docker.sock'
+for x in "${@:3}"; do case $x in rede) NET=false;; docker) HIDE='';; *) echo "Opção desconhecida: $x"; exit 2;; esac; done
 cat >"$U/aegis-ext-$N.service" <<UNIT
 [Unit]
 Description=AEGIS extension $N
@@ -30,7 +33,8 @@ UMask=0077
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-PrivateNetwork=true
+PrivateNetwork=$NET
+$HIDE
 NoNewPrivileges=true
 ReadWritePaths=$D
 TimeoutStartSec=120

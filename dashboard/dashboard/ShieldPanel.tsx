@@ -84,7 +84,7 @@ export default function ShieldPanel({access,perimeter,containers,incidents,open}
         <span>Socket Docker<b>{items.filter(i=>i.socket).length}</b></span>
         <span>Rede host<b>{items.filter(i=>i.network==='host').length}</b></span></div>
       <small>Configuração declarada. O utilizador efetivo pode ser diferente. O modo só de leitura refere-se à raiz.</small>
-      <div className="table-wrap"><table><thead><tr>{['Nome','Privilegiado','Socket','Raiz','Rede','Utilizador','Reinício'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><thead><tr>{['Nome','Privilegiado','Socket','Raiz','Rede','Utilizador','Reinício'].map(h=><th key={h}>{h}</th>)}</tr></thead>
       <tbody>{items.map(i=><tr key={i.name}><td>{i.name}<small>Telegram · {data.dockerRefs?.[i.name]}</small></td><td>{i.privileged?'Sim':'Não'}</td><td>{i.socket?'Sim':'—'}</td><td>{i.readonly?'Leitura':'Escrita'}</td><td>{i.network==='other'?'Outra':i.network}</td><td>{i.user==='default'?'Padrão':i.user==='custom'?'Definido':'root'}</td><td>{i.restart}</td></tr>)}</tbody></table></div>
       <h3>Alterações observadas</h3>
       {!data.docker?.changes.length&&<p>Sem alterações desde a primeira recolha.</p>}

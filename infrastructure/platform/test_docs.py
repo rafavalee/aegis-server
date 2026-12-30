@@ -8,7 +8,7 @@ class Docs(unittest.TestCase):
     def test_every_api_route_is_documented(self):
         text = (ROOT / 'docs/API.md').read_text()
         for name in ('server', 'device', 'vault', 'auth'):
-            for method, route in re.findall(r"app\.(get|post)\('(/api/[^']+)'", (ROOT / f'dashboard/dashboard/{name}.mjs').read_text()):
+            for method, route in re.findall(r"app\.(get|post|put)\('(/api/[^']+)'", (ROOT / f'dashboard/dashboard/{name}.mjs').read_text()):
                 fixed = route.split('/:')[0]
                 self.assertIn(fixed, text, route)
 

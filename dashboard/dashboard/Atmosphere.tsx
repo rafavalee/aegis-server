@@ -36,7 +36,7 @@ function Plot({rows,k,step,mini=false}:{rows:Row[],k:Metric,step:number,mini?:bo
  pick(points.reduce((a,r,i)=>Math.abs(x(r)-at)<Math.abs(x(points[a])-at)?i:a,0))
  }}>
  <defs><linearGradient id={mini?'moon':'daylight'} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".32"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
- {[10,60,110,160,210].map(v=><path key={v} d={'M0 '+v+'H1000'} stroke="var(--rule)" strokeDasharray="4 5"/>)}
+ {[10,60,110,160,210].map(v=><path key={v} d={'M0 '+v+'H1000'} stroke="var(--rule)" vectorEffect="non-scaling-stroke"/>)}
  {chunks.map(c=>{const line='M'+c.map(r=>x(r)+' '+y(r)).join('L')
  return <g key={c[0].minuteUTC}><path d={line+'V220H'+x(c[0])+'Z'} fill={mini?'url(#moon)':'url(#daylight)'}/>
  <path d={line} stroke="currentColor" strokeWidth="2" fill="none" vectorEffect="non-scaling-stroke"/>
@@ -64,10 +64,14 @@ function Insights({day,week,c}:{c:number[],day:Data,week:Data}){
  <article><small>Disponibilidade · 24 h</small><strong>{f(pct,' %')}</strong><span>{expected?received+' de '+expected+' esperadas':'A aguardar o primeiro minuto'}</span></article>
  </div>
  <article><div className="cl-flex"><h2>Ritmo semanal</h2><small>Temperatura média · Lisboa</small></div>
- <div className="cl-scroll"><div className="cl-grid">
+ <div className="cl-scroll"><div className="cl-grid" onKeyDown={e=>{
+  // Um só ponto de paragem com o Tab. As setas percorrem as horas e os dias.
+  const by={ArrowRight:1,ArrowLeft:-1,ArrowDown:24,ArrowUp:-24}[e.key],to=(hover??0)+(by??0);
+  if(!by||to<0||to>=hours.length)return;
+  e.preventDefault();e.currentTarget.querySelector<HTMLElement>('[data-h="'+to+'"]')?.focus();}}>
  <span/>{Array.from({length:24},(_,i)=><small key={i}>{i%3===0?i+'h':''}</small>)}
  {days.map((d,i)=><div className="cl-day" key={d}><small>{short(d)}</small>
- {hours.slice(i*24,i*24+24).map((r,j)=><button key={j} aria-label={r.key+'h '+f(r.t,' °C')} onFocus={()=>show(i*24+j)} onMouseEnter={()=>show(i*24+j)} onClick={()=>show(i*24+j)}>
+ {hours.slice(i*24,i*24+24).map((r,j)=><button key={j} data-h={i*24+j} tabIndex={i*24+j===(hover??0)?0:-1} aria-label={r.key+'h '+f(r.t,' °C')} onFocus={()=>show(i*24+j)} onMouseEnter={()=>show(i*24+j)} onClick={()=>show(i*24+j)}>
  <svg viewBox="0 0 24 24" preserveAspectRatio="none"><rect width="24" height="24" rx="4" fill={r.t==null?'var(--raised)':r.t<18?'#749eeb':r.t<21?'#72c2bb':r.t<24?'#b4a4dc':r.t<=26?'#e7b878':'#e68484'}/></svg></button>)}</div>)}
  </div></div>
  <div className="cl-flex"><small>{cell?short(cell.key)+' · '+cell.key.slice(-2)+'h · '+(cell.n?f(cell.t,' °C')+' · '+cell.n+' leituras':'Sem dados'):'Seleciona uma hora'}</small>

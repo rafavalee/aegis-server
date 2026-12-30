@@ -95,10 +95,10 @@ function DNS() {
       <dl className="host-grid pi-metrics">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <div className="section-heading"><h2>Tráfego DNS</h2><label>Intervalo <select value={hours} onChange={e=>setHours(Number(e.target.value))}><option value={1}>1 hora</option><option value={6}>6 horas</option><option value={24}>24 horas</option></select></label><label>Cliente <select value={selected} onChange={e=>setClient(e.target.value)}>
         <option value="">Toda a rede</option>{Object.entries(clients).map(([ip,c])=><option key={ip} value={ip}>{c.name ? c.name+' · ' : ''}{ip}</option>)}</select></label></div>
-      {slots?.length ? <figure><div className="pi-chart">{slots.map(s=><div key={s.timestamp} title={slotUTC(s.timestamp)+' UTC · '+s.total+' consultas'+(selected ? '' : ' · '+s.blocked+' bloqueadas')}
+      {slots?.length ? <figure><p className="pi-key"><span><i/>{selected ? 'Consultas' : 'Permitidas'}</span>{!selected && <span><i/>Bloqueadas</span>}</p><div className="pi-chart" role="img" aria-label={'Consultas DNS por intervalo, com pico de '+format(peak)+'. Os valores estão na tabela abaixo.'}>{slots.map(s=><div key={s.timestamp} title={slotUTC(s.timestamp)+' UTC · '+s.total+' consultas'+(selected ? '' : ' · '+s.blocked+' bloqueadas')}
         style={{height:(100*s.total/max)+'%'}}>{s.total>0 && <i style={{height:(100*s.blocked/s.total)+'%'}}/>}</div>)}</div>
-        <figcaption>{slotUTC(slots[0].timestamp)} – {slotUTC(slots[slots.length-1].timestamp)} UTC · {format(periodTotal)} consultas{periodBlocked !== undefined && ` · ${format(periodBlocked)} bloqueadas`} · Pico de {format(peak)} {peak===1?'consulta':'consultas'} por intervalo{!selected && ' · Bloqueadas a terracota'}</figcaption>
-        <details><summary>Valores por intervalo</summary><div className="table-wrap"><table><thead><tr><th>Hora UTC</th><th>Total</th>{!selected && <th>Bloqueadas</th>}</tr></thead><tbody>
+        <figcaption>{slotUTC(slots[0].timestamp)} – {slotUTC(slots[slots.length-1].timestamp)} UTC · {format(periodTotal)} consultas{periodBlocked !== undefined && ` · ${format(periodBlocked)} bloqueadas`} · Pico de {format(peak)} {peak===1?'consulta':'consultas'} por intervalo</figcaption>
+        <details><summary>Valores por intervalo</summary><div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><thead><tr><th>Hora UTC</th><th>Total</th>{!selected && <th>Bloqueadas</th>}</tr></thead><tbody>
           {slots.map(s=><tr key={s.timestamp}><td>{slotUTC(s.timestamp)}</td><td>{s.total}</td>{!selected && <td>{s.blocked}</td>}</tr>)}</tbody></table></div></details>
       </figure> : <p>Sem histórico disponível.</p>}
       <div className="pi-ranks">
@@ -107,7 +107,7 @@ function DNS() {
         <Ranking title="Destinos DNS" rows={d.upstreams?.upstreams}/><Ranking title="Tipos de consulta" rows={distribution(q?.types)}/>
         <Ranking title="Respostas DNS" rows={distribution(q?.replies)}/><Ranking title="Estados das consultas" rows={distribution(q?.status)}/>
       </div>
-      <h2>Últimas 50 consultas</h2>{d.log?.queries?.length ? <div className="table-wrap"><table><thead><tr>{['Hora UTC','Tipo','Domínio','Cliente','Estado','Resposta','Duração'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <h2>Últimas 50 consultas</h2>{d.log?.queries?.length ? <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><thead><tr>{['Hora UTC','Tipo','Domínio','Cliente','Estado','Resposta','Duração'].map(h=><th key={h}>{h}</th>)}</tr></thead>
         <tbody>{d.log.queries.map(r=><tr key={r.id}><td>{utc(r.time)}</td><td>{r.type}</td><td>{r.domain}</td><td>{r.client.name || r.client.ip}</td>
           <td>{r.status}</td><td>{r.reply?.type ?? '—'}</td><td>{typeof r.reply?.time === 'number' ? format(r.reply.time*1000)+' ms' : '—'}</td></tr>)}</tbody></table></div> : <p>Sem consultas disponíveis.</p>}
     </>}

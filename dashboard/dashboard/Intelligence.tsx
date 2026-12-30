@@ -78,7 +78,7 @@ export default function Intelligence(){
       <div className="access-panel nexus">
         <h2>Relatórios guardados</h2>
         {!saved.length&&<p>O primeiro fica pronto às 7h.</p>}
-        <ul className="nexus-changes">{saved.slice(0,14).map(r=><li key={r.kind+r.day}><a href={'/api/intelligence/relatorios/'+r.kind+'/'+r.day+'?ver=1'}>{r.kind==='diario'?'Diário':r.kind==='semanal'?'Semanal':'Mensal'} · {r.day.split('-').reverse().join('/')}</a> <a href={'/api/intelligence/relatorios/'+r.kind+'/'+r.day} aria-label={'Descarregar o texto de '+r.day}><small>.md</small></a></li>)}</ul>
+        <ul className="nexus-changes">{saved.slice(0,14).map(r=><li key={r.kind+r.day}><a href={'/api/intelligence/relatorios/'+r.kind+'/'+r.day+'?ver=1'}>{r.kind==='diario'?'Diário':r.kind==='semanal'?'Semanal':'Mensal'} · {r.day.split('-').reverse().join('/')}</a> <a href={'/api/intelligence/relatorios/'+r.kind+'/'+r.day} aria-label={'.md, descarregar o texto de '+r.day}><small>.md</small></a></li>)}</ul>
         <small>Todos os dias a partir das 7h, às segundas um resumo da semana e no dia 1 o do mês. Abre um para o ler ou guardar em PDF. Ficam só no servidor, durante 90 dias.</small>
       </div>
     </>}

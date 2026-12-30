@@ -96,6 +96,18 @@ try{
     assert.equal(await (await file('Documentos/nota-demo.txt','&id=42&versao='+old.id)).text(),'antiga');
     assert.equal((await file('Documentos/nota-demo.txt','&id=42&versao=..')).status,400);
   });
+  await check('Vault: enviar cria ficheiros novos e nunca substitui',async()=>{
+    const put=(path,body,headers={})=>call('/api/vault/ficheiro?path='+encodeURIComponent(path),{method:'PUT',body,headers:{origin:ORIGIN,'content-type':'application/octet-stream','x-aegis-action':'vault',...headers}});
+    const big=Buffer.alloc(3*2**20,7);
+    assert.equal((await put('Documentos/novo ficheiro.bin',big)).status,201);
+    assert.match((await get('/api/vault/ficheiros?path=Documentos')).xml,/novo%20ficheiro\.bin.*3145728/);
+    assert.equal((await put('Documentos/novo ficheiro.bin','x')).status,409);
+    assert.equal((await put('Documentos/nota-demo.txt','x')).status,409);
+    assert.equal((await put('Documentos/a.txt','x',{origin:'https://outro.invalid'})).status,403);
+    assert.equal((await put('Documentos/a.txt','x',{'x-aegis-action':'outra'})).status,403);
+    assert.equal((await put('Documentos/a.txt','x',{'content-type':'text/plain'})).status,415);
+    for(const bad of ['','../a.txt','Documentos/.htaccess','Documentos/a?.txt','Documentos/fim.'])assert.equal((await put(bad,'x')).status,400,bad);
+  });
   await check('capacidade, calendário, extensões e consumo',async()=>{
     const c=await get('/api/intelligence/capacidade');
     assert.equal(c.forecast.state,'ready');
@@ -123,6 +135,29 @@ try{
     for(const p of ['/api/vault/ficheiros?path=../segredo','/api/vault/ficheiros?path=a/%2e%2e/b'])assert.equal((await call(p)).status,400,p);
     assert.equal((await call('/api/ensaios/..%2f..%2fetc')).status,404);
     assert.equal((await call('/api/intelligence/relatorios/diario/..%2fx')).status,404);
+  });
+  await check('API versionada, com as mesmas permissões',async()=>{
+    const r=await call('/api/v1/modulos');
+    assert.equal(r.status,200);assert.equal(r.headers.get('x-aegis-api'),'1');
+    assert.equal((await call('/api/v1/servidor',{headers:{cookie:''}})).status,401);
+    assert.equal((await call('/api/v1/../v1/vault/ficheiros?path=../x')).status,400);
+  });
+  await check('silenciar um serviço',async()=>{
+    const p=await get('/api/avisos/preferencias');
+    assert.ok(p.services['container:loja-demo-1']&&p.services['site:0']);
+    const r=await post('/api/avisos/preferencias','avisos',{revision:p.revision,muted:p.muted,quiet:p.quiet,suspended:p.suspended,services:['container:loja-demo-1']});
+    assert.deepEqual((await r.json()).silent,['container:loja-demo-1']);
+  });
+  await check('terminar as outras sessões',async()=>{
+    const r=await call('/login',{method:'POST',headers:{origin:ORIGIN,cookie:'','user-agent':'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0','content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({password:PASSWORD})});
+    const other=r.headers.get('set-cookie').split(';')[0];
+    assert.equal((await call('/api/eu',{headers:{cookie:other}})).status,200);
+    const list=await get('/api/sessoes');
+    assert.deepEqual(list.map(s=>[s.current,s.device]).at(-1),[false,'Firefox em Windows']);
+    assert.equal((await post('/api/sessoes/terminar','outra',{})).status,403);
+    assert.equal((await post('/api/sessoes/terminar','sessoes',{})).status,200);
+    assert.equal((await call('/api/eu',{headers:{cookie:other}})).status,401);
+    assert.equal((await call('/api/eu')).status,200);
   });
   await check('sair termina a sessão',async()=>{
     assert.equal((await call('/logout',{method:'POST',headers:{origin:ORIGIN}})).status,303);

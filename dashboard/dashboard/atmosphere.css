@@ -44,4 +44,4 @@
 .cl-summary{gap:4px}.cl-summary strong{font-size:1.12rem}.cl-ext strong{font-size:1.4rem}
 .cl-grid{gap:3px}.climate small{font-size:.7rem}
 }
-@media(max-width:740px){.cl-grid{min-width:0;grid-template-columns:36px repeat(24,minmax(0,1fr));gap:2px}.cl-grid small{font-size:.58rem}.cl-grid svg{height:23px}.cl-grid button{overflow:hidden}.cl-day small{font-size:.61rem}}
+@media(max-width:740px){.cl-grid{min-width:672px;grid-template-columns:40px repeat(24,minmax(24px,1fr));gap:2px}.cl-grid svg{height:26px}.cl-day small{position:sticky;left:0;background:var(--surface);z-index:1;font-size:.7rem}}

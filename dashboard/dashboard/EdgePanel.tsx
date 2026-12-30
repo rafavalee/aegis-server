@@ -55,7 +55,7 @@ function Chart({d,i}:{d:Edge;i:number}){
       }} onPointerLeave={()=>move(-1)}>
       {[12,57,102,147].map(y=><path key={y} d={'M0 '+y+'H1000'} stroke="var(--rule)"/>)}
       {points.map((t,j)=><line key={j} x1={pos(t.at)} x2={pos(t.at)} y1="147" y2={t.value==null?136:145-133*t.value/Math.max(1,max)}
-        stroke={t.value==null?'var(--red)':j===index?'var(--ink)':latency?'var(--accent)':'var(--green)'} strokeWidth={j===index?4:2.4}/>)}
+        stroke={t.value==null?'var(--red)':j===index?'var(--ink)':'var(--data-1)'} strokeWidth={j===index?4:2.4}/>)}
     </svg>
     <input type="range" min="0" max={points.length-1} aria-label="Explorar leituras" value={index} onChange={e=>move(+e.target.value)}/>
     <header><small>{utc(end-86400)}</small><small>{utc(end)} UTC</small></header></>:<small>Sem leituras neste intervalo.</small>}

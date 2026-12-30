@@ -35,4 +35,14 @@ sudo bash install.sh example.py 1h   # instala com um temporizador próprio
 sudo bash install.sh remove example  # retira-a
 ```
 
+## Incluídas
+
+| Extensão | Mostra | Instalar |
+| --- | --- | --- |
+| `example.py` | Reinício pedido e pacotes por atualizar | `install.sh example.py 1h` |
+| `ligacao.py` | Perdas e atraso até ao router e ao DNS | `install.sh ligacao.py 15min rede` |
+| `registos.py` | Tamanho dos registos e containers sem limite | `install.sh registos.py 6h docker` |
+
+`rede` e `docker` abrem o que está fechado por omissão. O acesso ao Docker equivale a root.
+
 O instalador copia o ficheiro para uma pasta de root e corre-o sem rede, com o sistema em modo só de leitura. **Corre como root**: lê o código antes de instalares uma extensão que não escreveste.

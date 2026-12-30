@@ -1,6 +1,8 @@
-// O que é próprio desta instalação e aparece no dashboard. Quem instalar o AEGIS noutro sítio só muda este ficheiro.
+// O que é próprio desta instalação. Noutro sítio, troca os nomes com infrastructure/platform/personalizar.py.
 // A ordem dos sites é a do coletor dashboard/edge.py: a posição liga cada site às suas sondas.
 export const SITES=['rafaelvale.dev','share.rafaelvale.dev','cheriejewelrystore.com'];
+// O container que serve cada site, pela mesma ordem.
+export const SITE_CONTAINERS=[/^rafael-vale-portfolio-portfolio/,/^aegis-share-gateway/,/^cherie-gateway/];
 export const TUNNEL='ssh -L 8082:127.0.0.1:8082 -L 9443:127.0.0.1:9443 aegis@aegis-server';
 // url com :PORTA abre no endereço da tailnet. optional: só aparece depois de instalada.
 // container: que nome tem no Docker. site: posição em SITES. local: só abre com o túnel SSH.

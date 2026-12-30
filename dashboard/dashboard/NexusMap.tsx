@@ -105,7 +105,7 @@ export default function NexusMap({devices,services,selected,select,shown,visible
           const state=d?states[d.state]:n.up?'Ativo':'Sem informação';
           const className=['nx-node','nx-'+(d?.state??(n.up?'confirmada':'antiga')),d?.trust==='unknown'?'nx-ask':'',isFaded(n)?'nx-faded':'',d&&d.id===selected?'nx-on':'',n.key==='server'?'nx-hub':''].join(' ');
           return <g key={n.key} className={className} onPointerDown={e=>down(e,n)}
-            {...(d?{role:'button',tabIndex:0,'aria-label':name+', '+state,'aria-pressed':d.id===selected,
+            {...(d?{role:'button',tabIndex:0,'aria-label':[(n.side&&!d?name:short(name))!==name?short(name):'',name,n.side?'':d.ips.find(i=>!i.includes(':'))??'',state].filter(Boolean).join(', '),'aria-pressed':d.id===selected,
               onClick:()=>{if(!drag.current)select(d.id);},
               onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(d.id);}}}:{})}>
             <title>{name+' · '+state}</title>

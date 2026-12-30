@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import Sessions from './Sessions';
 const labels={sshOK:'Autenticação aceite',sshEnd:'Sessão encerrada',sshFail:'Falha de autenticação',
   sudoOpen:'Sessão aberta',sudoEnd:'Sessão encerrada',sudoFail:'Falha de autenticação',
   login:'Sessão iniciada',logout:'Saída',expired:'Expiração observada',replaced:'Sessão substituída',
@@ -19,7 +20,7 @@ export default function AccessPanel({data,now,open}:{data?:Access;now:number;ope
   const {web:w,journal:j,tail:t}=data;
   const events=[...(w?.events??[]),...(j?.events??[]).map(([at,kind])=>({at,kind}))]
     .filter(e=>filter==='Todos'||source(e.kind)===filter).sort((a,b)=>b.at-a.at);
-  return <section className="shield-check ax">
+  return <><section className="shield-check ax">
     <span className="eyebrow">Shield · Observação passiva · {time(now)} UTC</span>
     <div className="ax-head"><h2>Access</h2><button onClick={open}>Consultar incidentes →</button></div>
     <div className="shield-stats">
@@ -58,5 +59,5 @@ export default function AccessPanel({data,now,open}:{data?:Access;now:number;ope
       <time>{time(at)}</time><strong>{source(kind)}</strong>
       <span className={/fail|limited/i.test(kind)?'ax-warn':''}>{labels[kind]}</span></div>)}
     {events.length>limit&&<button onClick={()=>more(limit+20)}>Mostrar mais</button>}
-  </section>;
+  </section><Sessions/></>;
 }

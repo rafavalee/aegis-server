@@ -37,13 +37,13 @@ export default function CoreInventory() {
     {data === null && <p>À espera da primeira recolha no ASUS.</p>}
     {data && <>
       <h3>Contentores</h3>
-      {data.containers.length ? <div className="table-wrap"><table>
+      {data.containers.length ? <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table>
         <thead><tr><th>Nome</th><th>Imagem</th><th>Estado na recolha</th></tr></thead>
         <tbody>{data.containers.map(item => <tr key={item.name}><td>{item.name}</td><td>{item.image}</td>
           <td className={item.state === 'running' ? 'up' : 'unknown'}>{item.status}</td></tr>)}</tbody>
       </table></div> : <p>Sem contentores na recolha.</p>}
       <h3>Cópias do Nextcloud</h3>
-      {data.backups.length ? <div className="table-wrap"><table>
+      {data.backups.length ? <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table>
         <thead><tr><th>Arquivo</th><th>Modificado em UTC</th><th>Tamanho</th></tr></thead>
         <tbody>{data.backups.map(item => <tr key={item.name}><td>{item.name}</td>
           <td>{date.format(item.time)}</td><td>{size.format(item.size / 1024 ** 2)} MiB</td></tr>)}</tbody>

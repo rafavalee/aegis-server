@@ -5,7 +5,7 @@ export function meter(){
   const areas=new Map(),since=Date.now();
   return {
     middleware(request,response,next){
-      const name=/^\/api\/([a-z-]{1,30})(?=\/|$)/.exec(request.originalUrl.split('?')[0])?.[1],start=performance.now();
+      const name=/^\/api\/([a-z-]{1,30})(?=\/|$)/.exec(request.url.split('?')[0])?.[1],start=performance.now();
       if(name)response.once('finish',()=>{
         // Uma rota inventada não pode encher a memória.
         if(response.statusCode===404||!areas.has(name)&&areas.size>=40)return;

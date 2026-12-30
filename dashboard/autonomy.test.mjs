@@ -1,16 +1,19 @@
+import {SITE_CONTAINERS} from './dashboard/site.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {notices,openAutonomy,plan,RULES} from './dashboard/autonomy.mjs';
 
-const T=1_800_000_000,NAMES=['cherie-gateway-gateway-1','cherie-db-1','aegis-share-gateway-1','x-tunnel-1','pihole-pihole-1'];
+// Os nomes vêm de site.mjs: os testes têm de passar em qualquer instalação.
+const [,second,third]=SITE_CONTAINERS.map(r=>r.source.slice(1).replaceAll('\\',''));
+const T=1_800_000_000,NAMES=[third+'-gateway-1','cherie-db-1',second+'-1','x-tunnel-1','pihole-pihole-1'];
 const row=(id,age=1200,extra={})=>({uid:id+age,id,title:id,first:T-age,state:'active',level:'urgent',...extra});
 const decide=(rows,extra={})=>plan({rows,containers:NAMES,at:T,now:T,...extra});
 const one=(rows,extra)=>{const [d]=decide(rows,extra);return [d?.verdict,d?.action??null];};
 
 test('Autonomy · one failing site is restarted by name, after the wait',()=>{
-  assert.deepEqual(one([row('edge.http2')]),['faria','sudo docker restart cherie-gateway-gateway-1']);
+  assert.deepEqual(one([row('edge.http2')]),['faria','sudo docker restart '+third+'-gateway-1']);
   assert.equal(one([row('edge.http2',300)])[0],'espera');
   assert.equal(one([row('edge.http2',300)],{settings:{site:{enabled:true,minutes:5}}})[0],'faria');
   assert.deepEqual(decide([row('edge.http2')],{settings:{site:{enabled:false}}}),[]);
@@ -27,11 +30,11 @@ test('Autonomy · never acts on doubt, shared causes, recent changes or a fresh 
 });
 test('Autonomy · unknown or ambiguous targets and databases are refused',()=>{
   assert.equal(one([row('edge.http0')])[0],'recusa');
-  assert.equal(one([row('edge.http2')],{containers:['cherie-gateway-1','cherie-gateway-2']})[0],'recusa');
-  assert.equal(one([row('edge.http2')],{containers:['cherie-gateway-db-1']})[0],'recusa');
+  assert.equal(one([row('edge.http2')],{containers:[third+'-1',third+'-2']})[0],'recusa');
+  assert.equal(one([row('edge.http2')],{containers:[third+'-db-1']})[0],'recusa');
 });
 test('Autonomy · stops asking after the daily limit',()=>{
-  const action='sudo docker restart cherie-gateway-gateway-1',log=[1,2].map(i=>({verdict:'faria',action,uid:'o'+i,at:T-i*3600}));
+  const action='sudo docker restart '+third+'-gateway-1',log=[1,2].map(i=>({verdict:'faria',action,uid:'o'+i,at:T-i*3600}));
   assert.equal(one([row('edge.http2')],{log})[0],'recusa');
   assert.equal(one([row('edge.http2')],{log:log.map(l=>({...l,at:T-2*86400}))})[0],'faria');
 });

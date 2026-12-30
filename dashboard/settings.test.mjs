@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {during,filterFeed,isQuiet,openSettings} from './dashboard/settings.mjs';
+import {during,filterFeed,isQuiet,openSettings,serviceOf} from './dashboard/settings.mjs';
 import {openAutonomy,plan} from './dashboard/autonomy.mjs';
 import {diskGrowth,restarts,webTrends} from './dashboard/trends.mjs';
 import {analyse} from './dashboard/insights.mjs';
@@ -14,12 +14,12 @@ const good={revision:0,muted:['docker'],quiet:{from:23,to:8},suspended:false};
 
 test('Settings · validated, versioned and safe when empty or broken',()=>{
   const {db,s}=open();
-  assert.deepEqual(s.read(),{muted:[],quiet:null,suspended:false,off:[],revision:0});
-  for(const bad of [null,{},{...good,muted:['x']},{...good,muted:['docker','docker']},{...good,muted:['__proto__']},{...good,quiet:{from:23,to:23}},{...good,quiet:{from:24,to:1}},{...good,suspended:1},{...good,off:['core']},{...good,off:['vault','vault']}])
+  assert.deepEqual(s.read(),{muted:[],quiet:null,suspended:false,off:[],services:[],revision:0});
+  for(const bad of [null,{},{...good,muted:['x']},{...good,muted:['docker','docker']},{...good,muted:['__proto__']},{...good,quiet:{from:23,to:23}},{...good,quiet:{from:24,to:1}},{...good,suspended:1},{...good,services:['x']},{...good,services:['site:0','site:0']},{...good,off:['core']},{...good,off:['vault','vault']}])
     assert.equal(s.change(bad),400);
   assert.equal(s.change(good),200);
   assert.equal(s.change(good),409);
-  assert.deepEqual(s.read(),{...good,off:[],revision:1});
+  assert.deepEqual(s.read(),{...good,off:[],services:[],revision:1});
   assert.equal(s.change({...good,revision:1,off:['vault']}),200);
   assert.equal(s.change({...good,revision:2}),200);
   assert.deepEqual(s.read().off,['vault'],'um pedido antigo não volta a ligar um módulo');
@@ -70,6 +70,8 @@ test('Settings · Telegram holds only what is not urgent',()=>{
   assert.deepEqual(ids(base,{id:1}),['dns.disabledurgentactive']);
   assert.deepEqual(ids({...base,quiet:{from:11,to:13}},null),['dns.disabledurgentactive']);
   assert.equal(filterFeed(feed,null,null,T),feed);
+  assert.deepEqual(ids({...base,services:['container:x']},null),['dns.disabledurgentactive','access.devicesreviewactive','access.devicesreviewresolved']);
+  assert.deepEqual(['edge.errors1','docker.socket.a.b','edge.partial','dns.disabled'].map(serviceOf),['site:1','container:a.b',null,null]);
 });
 test('Settings · a delivery is recorded once',()=>{
   const {s}=open();

@@ -12,7 +12,7 @@ export default function Usage(){
   const hours=(Date.now()-data.since)/3600000;
   return <section className="panel"><h2>Consumo do dashboard</h2>
     <p>{mib(data.memory)} de memória · {n(100*data.cpu/Math.max(1,hours*3600))} % de um núcleo · {data.databases.map(d=>d.name+' '+mib(d.bytes)).join(' · ')}</p>
-    <div className="table-wrap"><table><thead><tr>{['Módulo','Pedidos','Tempo médio','Máximo','Falhas'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+    <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><thead><tr>{['Módulo','Pedidos','Tempo médio','Máximo','Falhas'].map(h=><th key={h}>{h}</th>)}</tr></thead>
       <tbody>{data.areas.map(a=><tr key={a.name}><td>{a.name}</td><td>{a.count}</td><td>{n(a.mean)} ms</td><td>{n(a.max)} ms</td><td>{a.failed}</td></tr>)}</tbody></table></div>
     <small>Desde {new Date(data.since).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'})}. Não inclui os coletores do servidor.</small></section>;
 }

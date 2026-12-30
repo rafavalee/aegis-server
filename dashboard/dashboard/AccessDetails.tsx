@@ -10,8 +10,9 @@ type Topology = {measuredAt:string;state:string;self:Device|null;peers:Device[]}
 
 async function read<T>(url:string, signal:AbortSignal):Promise<T> {
   const response = await fetch(url, {signal});
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Dados indisponíveis.');
+  // Um intermediário pode responder com HTML: a mensagem tem de continuar a fazer sentido.
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(result?.error || 'Dados indisponíveis.');
   return result;
 }
 

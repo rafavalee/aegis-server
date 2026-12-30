@@ -166,6 +166,11 @@ def accounts():
         info('V1', f'Grupo {g}: ' + (groups.get(g) or 'vazio'))
 
 
+def reachable(path):
+    """Outro utilizador só chega ao ficheiro se puder atravessar todas as pastas até lá."""
+    return all(d.stat().st_mode & 0o001 for d in path.parents)
+
+
 def permissions():
     code, text = run('find', '/etc', '/usr/local', '/opt', '-xdev', '-type', 'f', '-perm', '-0002')
     found = text.split('\n')[:-1]
@@ -177,11 +182,11 @@ def permissions():
             sub[:] = [s for s in sub if s not in ('node_modules', '.git', '.next')]
             for f in files:
                 p = Path(folder) / f
-                if secret.search(f) and p.suffix not in ('.py', '.sh', '.mjs', '.ts', '.tsx', '.js', '.md', '.pub', '.example', '.crt') and not p.is_symlink():
+                if secret.search(f) and p.suffix not in ('.py', '.sh', '.mjs', '.ts', '.tsx', '.js', '.md', '.pub', '.example', '.crt', '.css') and not p.is_symlink():
                     seen += 1
-                    if p.stat().st_mode & 0o004:
+                    if p.stat().st_mode & 0o004 and reachable(p):
                         loose.append(str(p))
-    ok(not loose, 'V18.6', f'{seen} ficheiros com nome de segredo, nenhum com leitura para todos', f'{len(loose)} de {seen} com leitura para todos: ' + ', '.join(loose[:8]))
+    ok(not loose, 'V18.6', f'{seen} ficheiros com nome de segredo, nenhum ao alcance de outros utilizadores', f'{len(loose)} de {seen} com leitura para todos: ' + ', '.join(loose[:8]))
 
 
 def network():
@@ -321,12 +326,28 @@ def redact(text):
     return '\n'.join(out_lines)
 
 
+def pinned(shots, source=Path('/usr/local/lib/aegis-infrastructure/retention.py')):
+    """Cópias que a limpeza nunca apaga: as marcadas e as escritas à mão em retention.py."""
+    pins = set(re.findall(r"'([a-f0-9]{8})'", source.read_text())) if source.is_file() else set()
+    return {s['id'] for s in shots if s.get('id') and ('milestone' in (s.get('tags') or []) or s['id'][:8] in pins)}
+
+
+def published(data, known, texts):
+    """Igual ao Git, igual sem o endereço da casa, ou escrito por um instalador que está no Git."""
+    if hashlib.sha256(data).hexdigest() in known:
+        return True
+    text = data.decode(errors='replace').strip()
+    plain = lambda t: re.sub(r'\b(?:192\.168\.\d+|192\.0\.2)\.', 'REDE.', t)
+    return len(text) > 200 and any(plain(text) in plain(t) for t in texts)
+
+
 def missing_code():
     """Junta num ficheiro à parte o código que corre no servidor e não está no Git, com as linhas suspeitas ocultadas."""
-    known = set()
+    known, texts = set(), []
     for q in GIT.rglob('*'):
         if q.is_file() and not {'.git', 'node_modules'} & set(q.parts) and q.suffix in ('', '.py', '.sh', '.mjs', '.service', '.timer', '.conf') and q.stat().st_size < 200000:
             known.add(hashlib.sha256(q.read_bytes()).hexdigest())
+            texts.append(q.read_text(errors='replace'))
     found = []
     for base in ('/usr/local/sbin', '/usr/local/bin', '/usr/local/lib', '/usr/local/libexec', '/etc/systemd/system'):
         for p in sorted(Path(base).glob('**/*')) if Path(base).is_dir() else []:
@@ -335,7 +356,7 @@ def missing_code():
             if not re.search(r'aegis|cherie|nextcloud|drill|rehears|restore', str(p), re.I) or p.stat().st_size > 200000:
                 continue
             data = p.read_bytes()
-            if hashlib.sha256(data).hexdigest() not in known:
+            if not published(data, known, texts):
                 found.append((p, data.decode(errors='replace')))
     ok(not found, 'V12', 'Todo o código instalado está no Git', f'{len(found)} ficheiros instalados não estão no Git ou são diferentes')
     for p, text in found:
@@ -352,7 +373,7 @@ def reach():
         web = {}
     target = next((h for h, v in web.items() if any(str(x.get('Proxy', '')).endswith(':8080') for x in v.get('Handlers', {}).values())), None)
     if target:
-        code, body = run('curl', '-sS', '--max-time', '10', '--noproxy', '*', 'https://' + target + '/status.php')
+        code, body = run('curl', '-sS', '--max-time', '10', '--noproxy', '*', '--resolve', target.split(':')[0] + ':' + (target.split(':') + ['443'])[1] + ':' + run('tailscale', 'ip', '-4')[1].strip(), 'https://' + target + '/status.php')
         ok('"installed":true' in body.replace(' ', ''), 'V4', 'Nextcloud responde pelo endereço privado da tailnet', 'O Nextcloud não respondeu pelo endereço privado')
     else:
         say('FALTA', 'V4', 'O Nextcloud não está publicado na tailnet')
@@ -469,14 +490,17 @@ def backups():
         if code != 0:
             say('ERRO', 'V10.1', name + ': não consegui listar as cópias')
             continue
-        dates = sorted(s['time'][:16].replace('T', ' ') for s in json.loads(text) or [])
+        shots = json.loads(text) or []
+        dates = sorted(s['time'][:16].replace('T', ' ') for s in shots)
+        fixed = pinned(shots)
         ok(bool(dates), 'V10.1', f'{name}: {len(dates)} cópias, de {dates[0]} a {dates[-1]}' if dates else name, name + ': sem cópias')
-        extra = len(dates) - len(keep(dates))
-        ok(extra <= 3, 'V10.1', f'{name}: retenção dentro da política', f'{name}: {extra} cópias acima da política (3 recentes, 7 dias, 4 semanas, 6 meses). Podem ser marcos protegidos ou falta de limpeza')
+        kept = set(keep(dates))
+        extra = sum(1 for s in shots if s['time'][:16].replace('T', ' ') not in kept and s.get('id') not in fixed)
+        ok(extra <= 3, 'V10.1', f'{name}: retenção dentro da política, com {len(fixed)} cópias protegidas', f'{name}: {extra} cópias acima da política (3 recentes, 7 dias, 4 semanas, 6 meses). Já sem contar as protegidas')
         by = collections.Counter(d[:10] for d in dates)
         info('V10.1', f'{name}, cópias por dia: ' + ', '.join(f'{k[8:]}/{k[5:7]}={v}' for k, v in sorted(by.items())))
     text = run('journalctl', '-u', 'aegis-infrastructure-backup', '-u', 'aegis-cherie-backup', '--since=-10days', '--no-pager', '-o', 'cat')[1]
-    n = len(re.findall(r'(?i)(?:keep \d+ snapshots|remove \d+ snapshots|snapshots have been removed)', text))
+    n = len(re.findall(r'(?i)(?:keep \d+ snapshots|remove \d+ snapshots|snapshots have been removed|PASS \S+ automatic retention)', text))
     ok(n > 0, 'V10.1', f'Limpeza agendada vista no diário ({n} linhas)', 'Nenhuma limpeza agendada no diário dos últimos 10 dias')
 
 

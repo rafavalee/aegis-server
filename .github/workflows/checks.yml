@@ -18,6 +18,8 @@ jobs:
           node-version: 24
       - run: npm test
       - run: npm ci --no-fund --no-audit
+      - name: Known vulnerabilities in what runs on the server
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run build
       - name: Integration tests
         working-directory: .

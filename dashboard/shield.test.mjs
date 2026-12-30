@@ -1,3 +1,4 @@
+import {SITES} from './dashboard/site.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assess} from './dashboard/shield.ts';
@@ -248,13 +249,13 @@ test('Analytics outage cannot resolve spikes or 5xx',()=>{
 import {commonCause} from './dashboard/edge.ts';
 test('Shared connector requires simultaneous failures and fresh matching routes',()=>{
   const r=edgeExample();
-  const cloud={at:now,routes:Object.fromEntries(['rafaelvale.dev','share.rafaelvale.dev','cheriejewelrystore.com'].map(h=>[h,[{ref:'0123456789ab',status:'down'}]]))};
+  const cloud={at:now,routes:Object.fromEntries(SITES.map(h=>[h,[{ref:'0123456789ab',status:'down'}]]))};
   r.probes[0].failures=2;
   assert.equal(commonCause(r,cloud),'');
   r.probes[1].failures=2;
   assert.match(commonCause(r,cloud),/Possível/);
   assert.doesNotMatch(commonCause(r,{...cloud,at:now-600}),/Possível/);
-  cloud.routes['rafaelvale.dev'][0].ref='111111111111';
+  cloud.routes[SITES[0]][0].ref='111111111111';
   assert.doesNotMatch(commonCause(r,cloud),/Possível/);
 });
 

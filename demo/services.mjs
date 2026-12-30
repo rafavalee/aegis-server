@@ -15,6 +15,7 @@ function pihole(q,r){
 }
 const NOTE='<d:getcontentlength>26</d:getcontentlength><d:getlastmodified>Tue, 29 Dec 2026 10:00:00 GMT</d:getlastmodified><oc:fileid>42</oc:fileid>';
 const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPhfDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+export const sent=new Map();
 function nextcloud(q,r){
   const u=q.url,entry=(name,folder,extra='')=>`<d:response><d:href>/remote.php/dav/files/demo/${name}</d:href><d:propstat><d:prop><d:resourcetype>${folder?'<d:collection/>':''}</d:resourcetype>${extra}</d:prop></d:propstat></d:response>`;
   const multi=body=>{r.writeHead(207,{'content-type':'application/xml'});r.end('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'+body+'</d:multistatus>');};
@@ -23,6 +24,12 @@ function nextcloud(q,r){
     if(q.method==='GET'){r.writeHead(200,{'content-length':'6'});return r.end('antiga');}
     return multi(`<d:response><d:href>/remote.php/dav/versions/demo/versions/42/</d:href></d:response><d:response><d:href>/remote.php/dav/versions/demo/versions/42/${Math.floor(Date.now()/1000)-DAY}</d:href><d:propstat><d:prop><d:getcontentlength>6</d:getcontentlength></d:prop></d:propstat></d:response>`);
   }
+  if(q.method==='PUT'&&u.includes('/dav/files/')){
+    const name=decodeURIComponent(u.split('/').at(-1));let n=0;
+    if(q.headers['if-none-match']!=='*')return json(r,{},400);
+    if(name==='nota-demo.txt'||sent.has(name)){r.writeHead(412);return r.end();}
+    q.on('data',c=>{n+=c.length;}).on('end',()=>{sent.set(name,n);r.writeHead(201);r.end();});return;
+  }
   if(q.method==='GET'&&u.includes('/dav/files/')){
     const body=u.endsWith('/nota-demo.txt')?Buffer.from('Uma nota <b>inventada</b>.'):u.endsWith('/foto-demo.png')?PIXEL:null;
     if(!body)return json(r,{},404);
@@ -30,7 +37,7 @@ function nextcloud(q,r){
   }
   if(u.includes('/dav/files/')){
     r.writeHead(207,{'content-type':'application/xml'});
-    const inside=u.includes('Documentos')?entry('Documentos/',true)+entry('Documentos/relatorio-demo.pdf',false,'<d:getcontentlength>20480</d:getcontentlength>')+entry('Documentos/nota-demo.txt',false,NOTE)+entry('Documentos/foto-demo.png',false,`<d:getcontentlength>${PIXEL.length}</d:getcontentlength>`):entry('',true)+entry('Documentos/',true)+entry('Fotografias/',true);
+    const inside=u.includes('Documentos')?entry('Documentos/',true)+entry('Documentos/relatorio-demo.pdf',false,'<d:getcontentlength>20480</d:getcontentlength>')+entry('Documentos/nota-demo.txt',false,NOTE)+entry('Documentos/foto-demo.png',false,`<d:getcontentlength>${PIXEL.length}</d:getcontentlength>`)+[...sent].map(([n,b])=>entry('Documentos/'+encodeURIComponent(n),false,`<d:getcontentlength>${b}</d:getcontentlength>`)).join(''):entry('',true)+entry('Documentos/',true)+entry('Fotografias/',true);
     return r.end('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'+(q.headers.depth==='0'?entry('',true,'<d:quota-used-bytes>5368709120</d:quota-used-bytes><d:quota-available-bytes>42949672960</d:quota-available-bytes>'):inside)+'</d:multistatus>');
   }
   if(u.startsWith('/status.php'))return json(r,{installed:true,maintenance:false,needsDbUpgrade:false,versionstring:'35.0.3'});

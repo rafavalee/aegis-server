@@ -41,12 +41,12 @@ export default function Posture(){
     {data.hardware&&<><h3>Equipamento</h3><p className="shield-line">{[data.hardware.model,data.hardware.cpu,data.hardware.threads&&data.hardware.threads+' threads',data.hardware.memory&&(data.hardware.memory/1024**3).toLocaleString('pt-PT',{maximumFractionDigits:1})+' GiB de memória'].filter(Boolean).join(' · ')}</p>
       <p className="shield-line">{[data.hardware.system,data.hardware.kernel&&'kernel '+data.hardware.kernel,...data.hardware.drives.map(d=>d.name+' '+d.kind+' '+Math.round(d.bytes/1e9)+' GB')].filter(Boolean).join(' · ')}</p></>}
     <h3>Permissões de escrita</h3>
-    <div className="table-wrap"><table><thead><tr>{['Container','Pastas do servidor','Raiz','Ganhar privilégios','Capacidades extra','Versão'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+    <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><thead><tr>{['Container','Pastas do servidor','Raiz','Ganhar privilégios','Capacidades extra','Versão'].map(h=><th key={h}>{h}</th>)}</tr></thead>
       <tbody>{data.containers.map(c=><tr key={c.name}><td>{c.name}</td><td>{c.writable===null?'—':c.writable?c.writable+' com escrita':'Nenhuma'}</td>
         <td>{c.readonly?'Só leitura':'Escrita'}</td><td>{c.locked?'Impedido':'Possível'}</td><td>{c.caps.join(', ')||'Nenhuma'}</td><td>{c.pinned?'Fixa':'Móvel'}</td></tr>)}</tbody></table></div>
     <small>Versão móvel: a imagem pode mudar numa atualização sem mudar de nome. Os volumes do Docker não contam como pastas do servidor.</small>
     <h3>Versões</h3>
-    <div className="table-wrap"><table><thead><tr>{['Container','Versão indicada','Imagem criada','Reinícios'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+    <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><thead><tr>{['Container','Versão indicada','Imagem criada','Reinícios'].map(h=><th key={h}>{h}</th>)}</tr></thead>
       <tbody>{data.containers.map(c=><tr key={c.name}><td>{c.name}</td><td>{c.version??'—'}</td><td>{c.days===null?'—':age(c.days)}</td><td>{c.restarts}</td></tr>)}</tbody></table></div>
     <small>Uma imagem com muitos meses pode ter correções por aplicar. Os reinícios contam desde que o container foi criado.</small>
     <h3>Redes Docker</h3>

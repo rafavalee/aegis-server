@@ -44,7 +44,7 @@ export default function Periods(){
     </div>
     <div className="access-panel nexus">
       <h2>Quando é que o servidor trabalha mais</h2>
-      {!data.profile.ready?<p>Precisa de duas semanas para mostrar um padrão.</p>:<div className="nx-heat-scroll"><table className="nx-heat"><thead><tr><th scope="col"><span className="nx-sr">Dia</span></th>
+      {!data.profile.ready?<p>Precisa de duas semanas para mostrar um padrão.</p>:<div className="nx-heat-scroll" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table className="nx-heat"><thead><tr><th scope="col"><span className="nx-sr">Dia</span></th>
         {Array.from({length:24},(_,h)=><th key={h} scope="col">{h%3?<span className="nx-sr">{h} h</span>:h}</th>)}</tr></thead>
         <tbody>{data.profile.cells.map((line,d)=><tr key={d}><th scope="row">{names[d]}</th>{line.map((v,h)=><td key={h} title={names[d]+', '+h+' h: '+(v===null?'sem dados':f(v,'% de CPU'))}>
           <i style={v===null?undefined:{background:'color-mix(in srgb, var(--accent) '+Math.round(8+92*v/top)+'%, var(--surface))'}} className={v===null?'empty':''}/><span className="nx-sr">{f(v)}</span></td>)}</tr>)}</tbody></table></div>}

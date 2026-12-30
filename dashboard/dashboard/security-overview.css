@@ -3,12 +3,13 @@
 .so h2{margin:8px 0}
 .so .so-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:clamp(20px,4cqw,56px);padding:24px 0;border-bottom:1px solid var(--rule)}
 .so .so-grid section{min-width:0}
-.so h3{margin:0 0 12px}
+.so h3,.so .so-title{margin:0 0 12px}
+.so h2.so-title{font-family:inherit;font-size:1rem;font-weight:600;line-height:1.4;letter-spacing:0}
 .so small{color:var(--soft)}
 .so .so-head div button{font:12px var(--mono);padding:7px;margin:0 0 10px 6px}
 .so button[aria-pressed=true]{background:var(--accent);color:var(--paper)}
-.so i{display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--accent)}
-.so i.so-mint{background:var(--mint119)}
+.so i{display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--data-1)}
+.so i.so-mint{background:var(--data-2)}
 .so .so-chart{display:flex;gap:2px;margin-top:20px;background:repeating-linear-gradient(to top,var(--rule) 0 1px,transparent 1px 33%);border-bottom:1px solid var(--rule)}
 .so .so-chart button{flex:1;min-width:0;display:grid;place-items:end center;border:0;border-radius:4px;padding:0;background:transparent;color:var(--soft);height:145px}
 .so .so-chart button[aria-pressed=true],.so .so-chart button:hover{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--ink)}
@@ -20,7 +21,7 @@
 .so summary{cursor:pointer}
 .so summary b{float:right;color:var(--accent)}
 .so .so-green{color:color-mix(in srgb,var(--mint119) 68%,var(--ink))}
-.so .so-amber{color:color-mix(in srgb,#d79436 70%,var(--ink))}
+.so .so-amber{color:var(--warning)}
 .so details{margin-top:8px}
 .so details+button{margin-top:12px}
 @container(max-width:850px){.so .so-grid{grid-template-columns:1fr}.so .shield-stats{grid-template-columns:repeat(2,1fr)}}

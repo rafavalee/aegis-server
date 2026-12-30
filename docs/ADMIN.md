@@ -46,7 +46,14 @@ Depois de um rollback, os nomes, notas e classificações feitos na versão reti
 
 ## Adaptar a outra instalação
 
-Os sites, as aplicações e o comando do túnel estão em `dashboard/dashboard/site.mjs`. Os coletores `dashboard/edge.py`, `dashboard/perimeter.py`, `dashboard/setup-edge.sh` e `infrastructure/notifications/notify.py` ainda têm os nomes dos sites e têm de mudar com ele. Em Preferências, desliga as páginas que não usas.
+Antes de instalar, troca os nomes dos três sites e dos containers que os servem. O comando muda o dashboard, os coletores e os avisos de uma vez:
+
+```bash
+python3 infrastructure/platform/personalizar.py              # mostra o que está
+python3 infrastructure/platform/personalizar.py --sites exemplo.pt loja.exemplo.pt outro.pt --containers site-web loja-web outro-web
+```
+
+São sempre três, em duas zonas do Cloudflare: o primeiro e o terceiro. O segundo é um endereço protegido, em que se espera um 404. As aplicações do portal e o túnel SSH mudam-se em `dashboard/dashboard/site.mjs`. Em Preferências, desliga as páginas que não usas. O backup da Chérie é próprio deste servidor: não o instales.
 
 ## Publicar uma versão
 

@@ -1,12 +1,12 @@
 # API do dashboard
 
-Só para uso da própria interface, na rede privada. Pode mudar entre versões sem aviso: ainda não é um contrato estável.
+Só na rede privada. Cada rota também responde em `/api/v1/…`: usa esse endereço em programas teus. Dentro da versão 1 podem aparecer campos novos, mas os que existem não mudam de significado. Os endereços sem versão são os da interface.
 
 ## Regras comuns
 
 - Todas as rotas exigem sessão. Sem ela, a resposta é `401`. Sem permissão para a área, `403`.
 - As contas de leitura só fazem `GET` nas áreas que lhes foram dadas. As rotas marcadas com **Principal** ficam reservadas à conta principal.
-- Cada `POST` precisa da origem certa, de `Content-Type: application/json` e do cabeçalho `X-Aegis-Action` indicado.
+- Cada `POST` ou `PUT` precisa da origem certa, de `Content-Type: application/json` (exceto no Vault) e do cabeçalho `X-Aegis-Action` indicado.
 - Quem altera envia a `revision` que leu. `409` quer dizer que mudou entretanto: lê outra vez e repete.
 - `503` quer dizer que a fonte não respondeu. Nunca é um valor vazio disfarçado.
 - Nenhuma resposta fica em cache. As datas são segundos Unix, exceto onde se indica o contrário.
@@ -17,6 +17,7 @@ Só para uso da própria interface, na rede privada. Pode mudar entre versões s
 | --- | --- |
 | `GET /login`, `POST /login`, `POST /logout` | Entrar e sair. Oito tentativas por minuto, no total |
 | `GET /api/eu` | Conta atual e áreas |
+| `GET /api/sessoes`, `POST /api/sessoes/terminar` | Sessões abertas e terminar as outras. Só a conta principal. `X-Aegis-Action: sessoes` |
 | `GET /api/modulos` | Módulos desligados. As rotas deles respondem `404` |
 | `GET /live` (WebSocket) | Estado do servidor ao vivo |
 
@@ -57,11 +58,12 @@ Só para uso da própria interface, na rede privada. Pode mudar entre versões s
 
 | Rota | `X-Aegis-Action` | Corpo |
 | --- | --- | --- |
+| `PUT /api/vault/ficheiro?path=` | `vault` | O ficheiro, como `application/octet-stream`, até 2 GiB. `409` se já existir |
 | `POST /api/nexus/dispositivos/ID` | `nexus` | `revision, name, trust, track, same, alert, type` |
 | `POST /api/shield/incidents/UID/actions` | `shield` | `kind, revision, text` |
 | `POST /api/room-device` | não usa | `version, values`. Só em produção |
 | `POST /api/autonomy/regras/ID` | `autonomy` | `revision, enabled, minutes, hours` |
-| `POST /api/avisos/preferencias` | `avisos` | `revision, muted, quiet, suspended, off` |
+| `POST /api/avisos/preferencias` | `avisos` | `revision, muted, quiet, suspended, off, services` |
 | `POST /api/avisos/manutencao` | `avisos` | `minutes, note, start`, `stop: true` ou `cancel: ID` |
 | `POST /api/portal` | `portal` | `revision, order, favourites` |
 | `POST /api/avisos/vistos` | `avisos` | `at` |

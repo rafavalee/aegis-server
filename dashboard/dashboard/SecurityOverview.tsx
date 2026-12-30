@@ -24,13 +24,13 @@ function Trends({at,days}:{at:number;days:Day[]}){
   const curr=view[size-ago-1];
   const max=Math.max(1,...view.map(d=>d?Math.max(d.opened,d.closed):0));
   return <section>
-    <div className="so-head"><h3>Histórico de incidentes</h3><div>{[7,30].map(k=><button key={k} aria-pressed={size===k} onClick={()=>{resize(k);select(0);}}>{k} dias</button>)}</div></div>
+    <div className="so-head"><h2 className="so-title">Histórico de incidentes</h2><div>{[7,30].map(k=><button key={k} aria-pressed={size===k} onClick={()=>{resize(k);select(0);}}>{k} dias</button>)}</div></div>
     <small><i/> Abertos &nbsp; <i className="so-mint"/> Encerrados · {view.filter(Boolean).length}/{size} dias com leituras</small>
     <div className="so-chart">{view.map((d,i)=><button key={dates[i]} aria-label={date(dates[i])+' UTC'} aria-pressed={i===size-ago-1}
       onFocus={()=>select(size-i-1)} onPointerEnter={()=>select(size-i-1)} onClick={()=>select(size-i-1)}>
       {d?<svg viewBox="0 0 24 108" preserveAspectRatio="none" aria-hidden="true">
-        <rect x="2" width="9" y={105-d.opened*99/max} height={2+d.opened*99/max} fill="var(--accent)"/>
-        <rect x="13" width="9" y={105-d.closed*99/max} height={2+d.closed*99/max} fill="var(--mint119)"/>
+        <rect x="2" width="9" y={105-d.opened*99/max} height={2+d.opened*99/max} fill="var(--data-1)"/>
+        <rect x="13" width="9" y={105-d.closed*99/max} height={2+d.closed*99/max} fill="var(--data-2)"/>
       </svg>:<span>·</span>}</button>)}</div>
     <div className="so-head"><small>{date(dates[0])}</small><small>Hoje · UTC</small></div>
     <p aria-live="polite"><b>{date(today-ago*86400)}</b> · {curr?
@@ -50,7 +50,7 @@ export default function SecurityOverview({data,failed,open}:{data:Snapshot;faile
   const notice=failed?'Ligação interrompida':urgent?'Prioridade alta':active.length||pending?'Revisão pendente':good<checks.length?'Cobertura parcial':'Sem incidentes ativos';
   return <div className="so">
     <div className="so-head"><div><span className="eyebrow">Segurança · {date(at)} · {clock(at)} UTC</span>
-      <h2 role="status">{notice}</h2></div><button onClick={open}>Consultar incidentes →</button></div>
+      <h2><span role="status">{notice}</span></h2></div><button onClick={open}>Consultar incidentes →</button></div>
     <div className="shield-stats"><span>Ativos<b>{active.length}</b></span><span>Prioridade alta<b>{urgent}</b></span>
       <span>Por confirmar<b>{pending}</b></span><span>Leituras válidas<b>{failed?'—':good+'/'+checks.length}</b></span></div>
     {issues.map(i=><div key={i.id} data-level={i.level}><strong>{{urgent:'Alta',review:'Revisão',unknown:'Indefinida'}[i.level]}</strong><span>{i.title}<small>{i.action}</small></span></div>)}

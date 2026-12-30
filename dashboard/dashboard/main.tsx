@@ -90,8 +90,8 @@ function HostPanel({ host, online }: { host?: HostSample | null; online: boolean
   return <section className="host-section">
     <div className="section-heading"><h2>Servidor ASUS</h2><small>{host ? (online ? 'Medido às ' : 'Última medição às ') + time.format(new Date(host.measuredAt)) + ' UTC' : 'A aguardar medição'}</small></div>
     <dl className="host-grid">{metrics.map(item => <div key={item.label}>
-      <dt>{item.label}</dt><dd>{item.value}</dd><small>{item.note}</small>
-      {item.percent != null && <span className="host-meter" aria-hidden="true"><i style={{width: item.percent + '%'}} /></span>}
+      <dt>{item.label}</dt><dd>{item.value}</dd><dd className="host-note">{item.note}
+      {item.percent != null && <span className="host-meter" aria-hidden="true"><i style={{width: item.percent + '%'}} /></span>}</dd>
     </div>)}</dl>
     <div className="dns-line"><h3>Pi-hole <small>DNS</small></h3>
       <strong className={online ? dns?.state : 'unknown'}>{!online || !dns || dns.state === 'unknown' ? 'Sem medição atual' : dns.state === 'up' ? 'A responder' : 'Consulta falhou'}</strong>
@@ -113,7 +113,7 @@ function Live({ overview, navigate, allowed }: { overview: boolean; navigate: (v
     let timer: number;
     async function refresh() {
       try {
-        setDnsEvents(await get<DnsEvent[]>('/api/pihole/eventos', controller.signal));
+        setDnsEvents(await get<DnsEvent[]>('/api/pihole/eventos', controller.signal) ?? []);
         setDnsUnavailable(false);
       } catch {
         if (!controller.signal.aborted) {
@@ -183,7 +183,7 @@ function Live({ overview, navigate, allowed }: { overview: boolean; navigate: (v
           <span className="eyebrow">Private Infrastructure Platform</span>
           <h1>Entirely yours.<br/><em>By design.</em></h1>
           <p>Os teus dados, serviços e rede privada num só lugar.</p>
-          <div className="hero-meta"><code>aegis-server</code><span className={`connection ${connection}`} role="status"><i />{connection !== 'online' ? label[connection] : unavailable ? 'Serviço indisponível' : healthy ? 'Sondas operacionais' : 'A aguardar telemetria'}</span></div>
+          <div className="hero-meta"><code>aegis-server</code><span className={`connection ${connection === 'online' && !healthy ? 'waiting' : connection}`} role="status"><i />{connection !== 'online' ? label[connection] : unavailable ? 'Serviço indisponível' : healthy ? 'Sondas operacionais' : 'A aguardar telemetria'}</span></div>
         </div>
         {terrain}
       </section>
@@ -245,7 +245,7 @@ function Live({ overview, navigate, allowed }: { overview: boolean; navigate: (v
     {(timeline.length > 0 || (!overview && dnsUnavailable)) && <section className="panel chronology">
       <div className="section-heading"><h2>{focused === 'all' ? 'Cronologia recente' : `Leituras de ${names[focused]}`}</h2><small>UTC</small></div>
       {!overview && focused === 'all' && <p>{dnsUnavailable ? 'Eventos DNS indisponíveis.' : 'Inclui bloqueios locais nas últimas 50 consultas do Pi-hole.'}</p>}
-      <div className="table-wrap"><table>
+      <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table>
         <thead><tr><th>Hora</th><th>Serviço</th><th>Estado</th><th>Observação</th><th>Tempo</th></tr></thead>
         <tbody>{timeline.map(item => 'domain' in item ? <tr key={'dns-' + item.id}>
           <td>{time.format(item.time)}</td><td>Pi-hole</td><td>Bloqueado</td><td>{item.domain} · {item.status}</td><td>—</td>
@@ -327,7 +327,7 @@ function Ensaios() {
       <section className="panel chronology">
         <h2>Cronologia <small>UTC</small></h2>
         <p>{report.confirmationThreshold} leituras consecutivas · Janela de correlação de {delay(report.correlationWindowMs)}</p>
-        <div className="table-wrap"><table>
+        <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table>
           <thead><tr><th>#</th><th>Hora</th><th>Serviço</th><th>Estado</th><th>Observação</th><th>Tempo</th></tr></thead>
           <tbody>{report.timeline.map(reading => <tr key={reading.id}
             className={selected?.events.some(event => event.id === reading.id) ? 'highlight' : ''}>
@@ -408,8 +408,8 @@ function Shell({me}:{me:Me}) {
   const current = modules.find(item=>item.id === view)!;
   return <div className={`shell ${compact ? 'compact' : ''} ${me.admin ? '' : 'readonly'}`}>
     <aside className="rail">
-      <button className="wordmark" type="button" onClick={()=>setView(menu[0].id)} aria-label="AEGIS · Visão geral">
-        <span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span><strong>AEGIS</strong><small>SOVEREIGN</small></span>
+      <button className="wordmark" type="button" onClick={()=>setView(menu[0].id)} aria-label="AEGIS SOVEREIGN · Visão geral">
+        <span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span><strong>AEGIS</strong>{' '}<small>SOVEREIGN</small></span>
       </button>
       <nav aria-label="Módulos Aegis">{menu.map(item=>
         <button type="button" aria-label={item.name} aria-current={view === item.id ? 'page' : undefined}

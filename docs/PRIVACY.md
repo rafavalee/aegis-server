@@ -20,7 +20,7 @@ O AEGIS serve uma casa e um dono. Não tem telemetria própria nem envia dados a
 
 O MAC completo não chega ao dashboard: vê só uma referência e os dois últimos caracteres. O Pi-hole guarda os domínios consultados segundo as suas próprias definições.
 
-O Vault mostra, procura e descarrega ficheiros do teu Nextcloud, só com a conta principal. Os ficheiros passam pelo dashboard sem lá ficarem guardados. Quem tiver a tua sessão aberta consegue lê-los: usa o segundo fator e termina a sessão em computadores que não são teus.
+O Vault mostra, procura, descarrega e envia ficheiros do teu Nextcloud, só com a conta principal. Não substitui nem apaga. Os ficheiros passam pelo dashboard sem lá ficarem guardados. Quem tiver a tua sessão aberta consegue lê-los: usa o segundo fator e termina a sessão em computadores que não são teus.
 
 ## O que sai do servidor
 

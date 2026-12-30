@@ -1,4 +1,4 @@
-import datetime, importlib.util, unittest
+import datetime, importlib.util, tempfile, unittest
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location('audit', Path(__file__).with_name('audit.py'))
@@ -25,6 +25,18 @@ class Audit(unittest.TestCase):
         self.assertTrue(set(dates[-7:]) <= kept)
         self.assertEqual(len(kept), 9)
         self.assertEqual(audit.keep([]), set())
+
+    def test_protected_snapshots_come_from_the_retention_script(self):
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d, 'retention.py')
+            source.write_text("PINS=['0a1b2c3d']")
+            shots = [dict(id='0a1b2c3d' + '0' * 56, tags=['x']), dict(id='1' * 64, tags=['milestone']), dict(id='2' * 64, tags=None)]
+            self.assertEqual(audit.pinned(shots, source), {shots[0]['id'], shots[1]['id']})
+
+    def test_code_with_the_home_address_or_inside_an_installer_is_known(self):
+        body = 'wait for 192.0.2.108\n' + 'line\n' * 60
+        self.assertTrue(audit.published(body.replace('192.0.2.', '192.168.1.').encode(), set(), ['header\n' + body + 'footer']))
+        self.assertFalse(audit.published((body + 'changed').encode(), set(), [body]))
 
 
 if __name__ == '__main__':

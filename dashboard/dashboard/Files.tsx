@@ -3,8 +3,8 @@ import {useEffect,useRef,useState,type FormEvent} from 'react';
 type Entry={name:string;path:string;folder:boolean;bytes:number|null;at:number|null;id:string|null};
 type Version={id:string;at:number;bytes:number|null};
 async function read<T>(url:string,signal:AbortSignal):Promise<T>{
-  const response=await fetch(url,{signal}),result=await response.json();
-  if(!response.ok)throw new Error(result.error||'Dados indisponíveis.');
+  const response=await fetch(url,{signal}),result=await response.json().catch(()=>null);
+  if(!response.ok||result===null)throw new Error(result?.error||'Dados indisponíveis.');
   return result;
 }
 export function parse(xml:string,folder:string|null):Entry[]{
@@ -37,7 +37,7 @@ function Preview({file,close}:{file:Entry;close:()=>void}){
     const d=dialog.current;
     d?.showModal();
     const controller=new AbortController();
-    if(!image)fetch(url(file.path,'&ver=1'),{signal:controller.signal}).then(async r=>{if(r.ok)setText(await r.text());else setError((await r.json()).error);})
+    if(!image)fetch(url(file.path,'&ver=1'),{signal:controller.signal}).then(async r=>{if(r.ok)setText(await r.text());else setError((await r.json().catch(()=>null))?.error??'Não foi possível abrir.');})
       .catch(()=>{if(!controller.signal.aborted)setError('Não foi possível abrir.');});
     return ()=>{controller.abort();d?.close();};
   },[]);
@@ -64,6 +64,47 @@ function Row({file,open,view}:{file:Entry;open:(path:string)=>void;view:(f:Entry
   </li>;
 }
 
+// O fetch não diz quanto já enviou. O XMLHttpRequest diz.
+function send(file:File,path:string,progress:(share:number)=>void,signal:AbortSignal){
+  return new Promise<void>((done,fail)=>{
+    const x=new XMLHttpRequest();
+    x.open('PUT',url(path));x.setRequestHeader('Content-Type','application/octet-stream');x.setRequestHeader('X-Aegis-Action','vault');
+    x.upload.onprogress=e=>{if(e.lengthComputable)progress(e.loaded/e.total);};
+    x.onload=()=>{if(x.status===201)return done();let text='';try{text=JSON.parse(x.responseText).error;}catch{}fail(new Error(text||'O envio falhou.'));};
+    x.onerror=()=>fail(new Error('A ligação caiu a meio. Nada ficou guardado.'));x.onabort=()=>fail(new Error('Cancelado.'));
+    signal.addEventListener('abort',()=>x.abort());
+    x.send(file);
+  });
+}
+type Job={name:string;state:string;share:number|null};
+function Upload({folder,done}:{folder:string;done:()=>void}){
+  const [jobs,setJobs]=useState<Job[]>([]);
+  const [busy,setBusy]=useState<AbortController|null>(null);
+  const input=useRef<HTMLInputElement>(null),live=useRef<AbortController|null>(null);
+  // Sair da pasta a meio cancela o envio, em vez de o deixar a correr sem se ver.
+  useEffect(()=>()=>live.current?.abort(),[]);
+  async function start(files:File[]){
+    if(!files.length||busy)return;
+    const controller=new AbortController();
+    live.current=controller;
+    setBusy(controller);setJobs(files.map(f=>({name:f.name,state:'À espera',share:null})));
+    const update=(i:number,change:Partial<Job>)=>setJobs(list=>list.map((j,k)=>k===i?{...j,...change}:j));
+    // Um de cada vez: a pasta fica pela ordem escolhida e uma falha não trava os seguintes.
+    for(const [i,f] of files.entries()){
+      if(controller.signal.aborted){update(i,{state:'Cancelado.',share:null});continue;}
+      update(i,{state:'A enviar',share:0});
+      try{await send(f,(folder?folder+'/':'')+f.name,share=>update(i,{share}),controller.signal);update(i,{state:'Guardado',share:null});}
+      catch(error){update(i,{state:(error as Error).message,share:null});}
+    }
+    setBusy(null);if(input.current)input.current.value='';done();
+  }
+  return <div className="fl-upload" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();start([...e.dataTransfer.files]);}}>
+    <label className="action-link">Enviar para esta pasta<input ref={input} type="file" multiple disabled={!!busy} onChange={e=>start([...(e.target.files??[])])}/></label>
+    {busy&&<button type="button" onClick={()=>busy.abort()}>Cancelar</button>}
+    {!!jobs.length&&<ul role="status">{jobs.map((j,i)=><li key={i}>{j.name} · {j.state}{j.share!==null&&<> <progress max={1} value={j.share} aria-label={'Envio de '+j.name}/> {Math.round(100*j.share)}%</>}</li>)}</ul>}
+  </div>;
+}
+
 export default function Files(){
   const [folder,setFolder]=useState('');
   const [query,setQuery]=useState('');
@@ -71,13 +112,14 @@ export default function Files(){
   const [entries,setEntries]=useState<Entry[]>();
   const [error,setError]=useState('');
   const [shown,show]=useState<Entry|null>(null);
+  const [turn,again]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();
     setEntries(undefined);setError('');
     read<{xml:string}>(search===null?'/api/vault/ficheiros?path='+encodeURIComponent(folder):'/api/vault/pesquisa?q='+encodeURIComponent(search),controller.signal)
       .then(v=>setEntries(parse(v.xml,search===null?folder:null))).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return ()=>controller.abort();
-  },[folder,search]);
+  },[folder,search,turn]);
   const open=(path:string)=>{setSearch(null);setQuery('');setFolder(path);};
   const find=(e:FormEvent)=>{e.preventDefault();setSearch(query.trim()||null);};
   return <section className="access-panel vault-files nexus">
@@ -86,11 +128,12 @@ export default function Files(){
       {search!==null&&<button type="button" onClick={()=>open(folder)}>Voltar à pasta</button>}</div></form>
     {search===null?<code>/{folder}</code>:<p>Resultados para “{search}”</p>}
     {search===null&&folder&&<button type="button" onClick={()=>open(folder.split('/').slice(0,-1).join('/'))}>Subir um nível</button>}
+    {search===null&&!error&&<Upload key={folder} folder={folder} done={()=>again(n=>n+1)}/>}
     {error&&<p role="status">{error}</p>}
     {!entries&&!error&&<p>A consultar…</p>}
     {entries&&(entries.length?<ul>{entries.map(f=><Row key={f.path} file={f} open={open} view={show}/>)}</ul>:<p>{search===null?'Pasta vazia.':'Nada encontrado.'}</p>)}
     {entries?.length===50&&search!==null&&<p>Mostra só os primeiros 50. Escreve mais alguma coisa para reduzir.</p>}
-    <small>Só leitura: para enviar, mudar ou repor uma versão, abre o Nextcloud. Os ficheiros passam pelo dashboard sem lá ficarem guardados.</small>
+    <small>Podes enviar ficheiros novos, nunca substituir ou apagar. Para isso, abre o Nextcloud. Os ficheiros passam pelo dashboard sem lá ficarem guardados.</small>
     {shown&&<Preview key={shown.path} file={shown} close={()=>show(null)}/>}
   </section>;
 }

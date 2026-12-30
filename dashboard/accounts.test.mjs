@@ -26,9 +26,9 @@ test('Accounts · read only, by area, and closed by default',()=>{
   assert.equal(allows(all,'POST','/api/shield/incidents/x/actions'),false);
 });
 test('Accounts · every API route of the server is owned by an area or by the main account',()=>{
-  const mainOnly=new Set(['vault','avisos','eu','modulos']),seen=new Set();
+  const mainOnly=new Set(['vault','avisos','eu','modulos','sessoes']),seen=new Set();
   for(const f of ['server.mjs','device.mjs','vault.mjs','auth.mjs'])
-    for(const [,path] of readFileSync(new URL('./dashboard/'+f,import.meta.url),'utf8').matchAll(/app\.(?:get|post)\('(\/api\/[^']+)'/g)){
+    for(const [,path] of readFileSync(new URL('./dashboard/'+f,import.meta.url),'utf8').matchAll(/app\.(?:get|post|put)\('(\/api\/[^']+)'/g)){
       const name=path.split('/')[2];seen.add(name);
       assert.ok(mainOnly.has(name)?areaOf(path)===null:areaOf(path),path);
     }

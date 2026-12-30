@@ -1,8 +1,25 @@
 # Changelog
 
+## 2026-12-30 · Sessions, API v1 and reviews · Installed as a trial
+
+- Shield, Access lists open sessions and can end the others.
+- `/api/v1` is a stable address for every route, with the same permissions.
+- Telegram notices can be silenced for one site or container. Urgent ones always pass.
+- New extensions for link quality and log retention. The extension installer closes the network and the Docker socket unless they are asked for.
+- `bases.py` reviews who can do what in the PostgreSQL and MariaDB containers. It reads account catalogues only.
+- The dashboard's dependencies had no known vulnerabilities on this date, and CI now checks them.
+- Accessibility: every page was checked in both themes and on a phone. Contrast in the light theme, keyboard access to tables and the temperature grid, and names for screen readers were fixed. The Overview no longer shows a green dot while it waits for data.
+- Every page was opened with the server failing, silent, empty and answering with HTML. None breaks, and the Vault no longer shows a raw parsing error.
+- Vault can send new files to an existing folder, up to 2 GiB each. It never replaces, moves or deletes one, and only the main account can do it.
+- Charts share one style and two colours checked for colour blindness. Green now only means healthy. Memory, disk and temperature show the range where they vary, and pointing at the server history gives the value at that time.
+- Architecture diagrams in `docs/ARCHITECTURE.md`.
+- `personalizar.py` changes the site names in the dashboard, collectors and notices at once. A test keeps them equal.
+- SQLite was measured with 400 days of invented data. Every query stays under 50 ms, and Autonomy uses an index.
+
 ## 2026-12-30 · Code that ran only on the server
 
 - `infrastructure/host` holds the scripts and systemd units that were installed on the server and missing here: the Nextcloud backup, snapshot retention, service probes and two older Chérie jobs. They are copies of the installed files and contain no credentials.
+- The audit no longer reports private files behind a closed folder, protected snapshots, or code that an installer in this repository writes.
 
 ## 2026-12-30 · Nexus, periods, maintenance and installable app · Installed as a trial
 

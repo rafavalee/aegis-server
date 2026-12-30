@@ -15,6 +15,7 @@ import { readPosture } from './posture.mjs';
 import { writeReports } from './reports.mjs';
 import { printable } from './printable.mjs';
 import { apps } from './portal.mjs';
+import { SITES } from './site.mjs';
 import { capacity, capacityAdvice } from './capacity.mjs';
 import { compareReleases } from './releases.mjs';
 import { agenda } from './agenda.mjs';
@@ -40,6 +41,11 @@ const EDGE = process.env.AEGIS_EDGE_DIR ?? '/edge', SHIELD = process.env.AEGIS_S
 const root = realpathSync(process.env.AEGIS_ENSAIOS ?? './ensaios');
 const app = express();
 app.disable('x-powered-by');
+// /api/v1/x é o endereço estável de /api/x. Vem antes da autenticação para as permissões verem sempre o mesmo caminho.
+app.use((request, response, next) => {
+  if (/^\/api\/v1(?=\/)/i.test(request.url)) { request.url = '/api' + request.url.slice(7); response.set('X-Aegis-Api', '1'); }
+  next();
+});
 const usage = meter();
 app.use(usage.middleware);
 const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 3 }),
@@ -50,11 +56,11 @@ app.use('/api', (_request, response, next) => {
 });
 const modulesOff = () => { try { return shield?.settings()?.read().off ?? []; } catch { return []; } };
 // Uma página desligada também deixa de responder: escondê-la só no menu não chegava.
-app.use('/api', (request, response, next) => modulesOff().includes(moduleOf(request.originalUrl.split('?')[0])) ? response.status(404).json({ error: 'Módulo desligado nas preferências.' }) : next());
+app.use('/api', (request, response, next) => modulesOff().includes(moduleOf((request.baseUrl + request.url).split('?')[0])) ? response.status(404).json({ error: 'Módulo desligado nas preferências.' }) : next());
 app.get('/api/modulos', (_request, response) => response.json({ off: modulesOff() }));
 
 const reportDir = resolve(process.env.AEGIS_REPORT_DIR ?? resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'));
-vaultRoutes(app);
+vaultRoutes(app, auth.origin);
 deviceRoutes(app,express,auth.origin);
 app.get('/api/atmosphere/:period', (req,res)=>atmosphere(req,res));
 app.get('/api/servidor/drills', (_request, response) => response.json(readDrills(reportDir)));
@@ -193,6 +199,8 @@ app.use((error, _request, response, next) => {
 });
 
 const server = app.listen(Number(process.env.AEGIS_PORT ?? 8090), process.env.AEGIS_BIND ?? '127.0.0.1');
+// O Node corta um pedido ao fim de cinco minutos. Um ficheiro grande por Wi-Fi pode demorar mais.
+server.requestTimeout = 3600000;
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 const socketRequests = new WeakMap();
 const databasePath = process.env.AEGIS_OBSERVATIONS ?? './observations.sqlite';
@@ -298,7 +306,9 @@ app.post('/api/portal', ...guarded('portal'), (request, response) => {
 });
 const preferences = () => {
   const s = shield.settings(), now = Date.now()/1000;
-  return { ...s.read(), modules: MODULES, areas: NOTICE_AREAS, maintenance: s.current(now), planned: s.windows().filter(w => w.start > now).reverse(), windows: s.windows().filter(w => w.finish <= now).slice(0, 10), deliveries: s.deliveries() };
+  const services = Object.fromEntries([...SITES.map((name, i) => ['site:' + i, name]), ...(shield.read()?.docker?.current?.items ?? []).map(c => ['container:' + c.name, c.name])]);
+  const value = s.read();
+  return { ...value, silent: value.services, services, modules: MODULES, areas: NOTICE_AREAS, maintenance: s.current(now), planned: s.windows().filter(w => w.start > now).reverse(), windows: s.windows().filter(w => w.finish <= now).slice(0, 10), deliveries: s.deliveries() };
 };
 app.get('/api/avisos/preferencias', (_request, response) => {
   try { return response.json(preferences()); } catch { return response.status(503).json({ error: 'Preferências indisponíveis.' }); }

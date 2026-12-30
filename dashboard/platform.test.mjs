@@ -11,6 +11,7 @@ import {compareReleases} from './dashboard/releases.mjs';
 import {agenda} from './dashboard/agenda.mjs';
 import {readExtension,readExtensions} from './dashboard/extensions.mjs';
 import {readFleet} from './dashboard/fleet.mjs';
+import {device,list as sessionList} from './dashboard/sessions.mjs';
 import {readPosture} from './dashboard/posture.mjs';
 import {searchBody,segments,versions} from './dashboard/vault.mjs';
 
@@ -113,4 +114,13 @@ test('Fleet · a silent machine, a wrong clock or an old report never look healt
   assert.equal(read({...data,cpu:'<b>',disk:{total:1,free:9},system:'a\u0000'}).data.disk,null);
   assert.deepEqual(readFleet({schema:1,at:T,machines:[{name:'../x'}]},T).machines,[]);
   assert.throws(()=>readFleet({schema:2},T));
+});
+test('Sessions · a device hint is short and never repeats what the browser sent',()=>{
+  assert.equal(device('Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36'),'Chrome em Android');
+  assert.equal(device('Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537 Edg/140'),'Edge em Windows');
+  for(const x of [undefined,'','<script>',['a']])assert.equal(device(x),'Desconhecido');
+  const s=new Map([['a',{expires:9,name:null,device:'x',start:1,seen:1,password:'segredo'}],['b',{expires:9,name:'ana',device:'y',start:1,seen:5}],['c',{expires:2,seen:3}]]);
+  const out=sessionList(s,'a',5);
+  assert.deepEqual(out.map(x=>[x.current,x.account]),[[true,null],[false,'ana']]);
+  assert.equal(/segredo|"a"|"id"/.test(JSON.stringify(out)),false);
 });

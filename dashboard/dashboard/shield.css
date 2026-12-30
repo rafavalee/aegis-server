@@ -72,6 +72,6 @@
 .ax progress{width:100%;height:8px;accent-color:var(--accent)}
 .ax .ax-event{display:grid;grid-template-columns:minmax(155px,24%) minmax(100px,18%) 1fr;border-top:1px solid var(--rule);padding:13px 0;align-items:center;gap:6px}
 .ax .ax-event time,.ax .ax-event strong{font:13px var(--mono);color:var(--soft)}
-.ax .ax-warn{color:color-mix(in srgb,#de704d 76%,var(--ink))}
+.ax .ax-warn{color:var(--warning)}
 .ax small{margin-bottom:10px}
 @media(max-width:650px){.ax .ax-event{grid-template-columns:1fr auto}.ax .ax-event span{grid-column:1/-1}}

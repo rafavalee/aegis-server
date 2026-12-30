@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { passwordVerifier } from './password.mjs';
 import { allows } from './accounts.mjs';
 import { authRecord, totpStep } from './totp.mjs';
+import { device, list } from './sessions.mjs';
 
 const cookie = '__Host-aegis-session';
 const lifetime = 12 * 60 * 60 * 1000;
@@ -108,7 +109,8 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}, listAccou
       remove(sessionId(request),'replaced');
       if (sessions.size >= 32) remove(sessions.keys().next().value,'replaced');
       const id = randomBytes(32).toString('hex');
-      sessions.set(id, { expires: Date.now() + lifetime, name, password });
+      const now = Date.now();
+      sessions.set(id, { expires: now + lifetime, name, password, start: now, seen: now, device: device(request.headers['user-agent']) });
       event('login');
       return response.set('Set-Cookie', `${cookie}=${id}; ${loginCookie}; Max-Age=${lifetime / 1000}`).redirect(303, '/');
     } finally {
@@ -122,11 +124,21 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}, listAccou
   app.use((request, response, next) => {
     const who = account(request);
     if (who !== undefined) {
+      sessions.get(sessionId(request)).seen = Date.now();
       if (allows(who, request.method, request.path)) return next();
       return request.path.toLowerCase().startsWith('/api') ? response.status(403).json({ error: 'Sem permissão para esta área.' }) : response.sendStatus(403);
     }
     if (request.path.startsWith('/api/')) return response.status(401).json({ error: 'Inicia sessão no Aegis.' });
     return response.redirect(303, '/login');
+  });
+  // Só a conta principal chega aqui: estas rotas não pertencem a nenhuma área.
+  app.get('/api/sessoes', (request, response) => { prune(); response.json(list(sessions, sessionId(request), Date.now())); });
+  app.post('/api/sessoes/terminar', sameOrigin, (request, response) => {
+    if (request.headers['x-aegis-action'] !== 'sessoes') return response.sendStatus(403);
+    if (!request.is('application/json')) return response.sendStatus(415);
+    const own = sessionId(request);
+    for (const id of [...sessions.keys()]) if (id !== own) remove(id, 'logout');
+    response.json(list(sessions, own, Date.now()));
   });
   app.get('/api/eu', (request, response) => {
     const who = account(request);

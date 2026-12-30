@@ -1,14 +1,14 @@
 // V17 · Motor de regras em simulação. Decide e regista o que faria. Este ficheiro não tem forma de executar nada.
 import {diagnose,groups} from './diagnose.mjs';
 import {isQuiet} from './settings.mjs';
+import {SITE_CONTAINERS} from './site.mjs';
 const MINUTE=60,DAY=86400,KEEP=90*DAY;
 // Bases de dados e o próprio túnel de acesso ficam sempre de fora.
 const PROTECTED=/(^|-)(db|database|mariadb|mysql|postgres|redis)(-|$)|^aegis-(release|preview)-/;
-const SITES=[/^rafael-vale-portfolio-portfolio/,/^aegis-share-gateway/,/^cherie-gateway/];
 
 export const RULES=[
   {id:'site',name:'Reiniciar um site que deixou de responder',minutes:10,limit:2,match:/^edge\.http[0-2]$/,
-    target:r=>SITES[Number(r.id.at(-1))],command:t=>'sudo docker restart '+t,shared:['server','tunnel','path']},
+    target:r=>SITE_CONTAINERS[Number(r.id.at(-1))],command:t=>'sudo docker restart '+t,shared:['server','tunnel','path']},
   {id:'tunnel',name:'Reiniciar o conector do túnel Cloudflare',minutes:10,limit:2,match:/^cf\.tunnel\./,
     target:()=>/(^|-)(tunnel|cloudflared)(-|$)/,command:t=>'sudo docker restart '+t,shared:['server']},
   {id:'dns',name:'Voltar a ligar a filtragem do Pi-hole',minutes:60,limit:2,match:/^dns\.disabled$/,
@@ -61,6 +61,7 @@ export function openAutonomy(db){
   db.exec(`CREATE TABLE IF NOT EXISTS au_rule(id TEXT PRIMARY KEY, enabled INTEGER NOT NULL, minutes INTEGER NOT NULL, revision INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS au_log(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, rule TEXT NOT NULL, uid TEXT NOT NULL, title TEXT NOT NULL,
       verdict TEXT NOT NULL, reason TEXT NOT NULL, action TEXT, ended INTEGER) STRICT;
+    CREATE INDEX IF NOT EXISTS au_incident ON au_log(uid,rule,id);
     CREATE TABLE IF NOT EXISTS au_hours(id TEXT PRIMARY KEY, start INTEGER NOT NULL, finish INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS au_seen(id INTEGER PRIMARY KEY CHECK(id=1), at INTEGER NOT NULL) STRICT;`);
   const last=db.prepare('SELECT verdict FROM au_log WHERE rule=? AND uid=? ORDER BY id DESC LIMIT 1');

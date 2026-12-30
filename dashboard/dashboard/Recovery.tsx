@@ -28,14 +28,14 @@ export default function Recovery() {
       {report && <small>Recolha de {date(report.measured)} UTC</small>}</div>
     {!report ? <p role="status">{report===null?'Sem dados de recuperação disponíveis.':'A consultar cópias…'}</p> : <>
       {report.alerts.map(message=><p className="notice" role="status" key={message}>{message}</p>)}
-      <div className="table-wrap"><table><tbody>
+      <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><tbody>
         <tr><th>Serviço no ASUS</th><td>{status[report.result]} · agendamento {report.timer?'ativo':'inativo'}</td></tr>
         <tr><th>Arquivo encriptado</th><td>{date(report.published)} UTC · {(report.bytes/1024).toLocaleString('pt-PT',{maximumFractionDigits:1})} KiB</td></tr>
         <tr><th>SHA-256 do arquivo</th><td>{report.verified?'Corresponde ao manifesto':'Falhou'}</td></tr>
         <tr><th>Cópia no PC</th><td>{report.pc?'Confirmada em '+date(report.pc)+' UTC':'Sem confirmação para este arquivo'}</td></tr>
       </tbody></table></div>
       <details><summary style={{cursor:'pointer',paddingBlock:'1rem'}}>{report.count} snapshots · histórico recente</summary>
-      <div className="table-wrap"><table><thead><tr><th>UTC</th><th>ID</th><th>Conteúdo previsto</th></tr></thead>
+      <div className="table-wrap" tabIndex={0} role="group" aria-label="Tabela, desliza para o lado"><table><thead><tr><th>UTC</th><th>ID</th><th>Conteúdo previsto</th></tr></thead>
         <tbody>{report.history.map(s=><tr key={s.id}><td>{date(s.at)}</td><td><code>{s.id}</code></td>
           <td>{s.full?'PostgreSQL, código e configuração':'PostgreSQL'}</td></tr>)}</tbody></table></div></details>
     </>}

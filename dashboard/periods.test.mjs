@@ -1,3 +1,4 @@
+import {SITES} from './dashboard/site.mjs';
 import {printable} from './dashboard/printable.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,7 +86,7 @@ test('Reports · monthly once, only with records, with gaps said out loud',()=>{
   assert.deepEqual(writeReports(diary,data,t+600),[]);
   const text=diary.report('mensal','2027-01-01');
   assert.match(text,/Só há registo desde 20\/12\/2026/);
-  assert.match(text,/rafaelvale\.dev: 99,6\d* %, 1 interrupção, 60 min/);
+  assert.match(text.slice(text.indexOf(SITES[0])+SITES[0].length),/^: 99,6\d* %, 1 interrupção, 60 min/);
   assert.match(text,/Dados insuficientes/);
   assert.match(weeklyText(diary.episodes(),at('2026-12-28T08:00Z'),{since:at('2026-12-01T00:00Z')}),/Disponibilidade vista pelo Shield/);
   assert.match(monthlyText({episodes:[],hours:make(1500),since:0},now),/CPU: 10 %/);
