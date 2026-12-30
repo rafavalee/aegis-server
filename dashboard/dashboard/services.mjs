@@ -2,7 +2,7 @@
 import {DEPENDS} from './site.mjs';
 const DAY=86400,KEEP=400;
 // O dashboard muda de nome a cada versão. As previews não são um serviço.
-export const label=name=>/^aegis-release-/.test(name)?'aegis-dashboard':/^aegis-preview-/.test(name)?null:name;
+export const label=name=>/^aegis-release-/.test(name)?'aegis-dashboard':/^aegis-(preview|ensaio)-/.test(name)?null:name;
 
 export function openServices(db){
   db.exec('CREATE TABLE IF NOT EXISTS sv_day(day INTEGER NOT NULL, name TEXT NOT NULL, up INTEGER NOT NULL, total INTEGER NOT NULL, PRIMARY KEY(day,name)) STRICT');

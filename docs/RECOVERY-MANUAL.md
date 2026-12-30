@@ -115,6 +115,8 @@ sudo docker exec -u www-data nextcloud-app-1 php occ files:scan --all
 
 A cópia é feita em modo de manutenção, por isso o Nextcloud volta fechado até ao penúltimo comando. Entra e abre um ficheiro antes de confiar nele.
 
+Se o servidor se perdeu, a cópia está no PC, em `AEGIS-Backups\Servidor\DATA\nextcloud.tar`. Extrai-a e repõe-na com `restic -r nextcloud restore latest --target .` e a chave `nextcloud-pc.key`, que tens de ter guardado fora do servidor. O Immich segue o mesmo caminho, com `immich.tar` e a chave dele.
+
 Para ensaiar a cópia no servidor, sem tocar na produção: `sudo python3 -I infrastructure/recovery/drills/nextcloud.py --registar`. Importa a base para um container temporário sem rede e confirma que cada ficheiro que ela conhece está no arquivo, com o mesmo tamanho. A sequência completa acima ainda não foi ensaiada noutra máquina.
 
 ### 8. Acesso público e avisos

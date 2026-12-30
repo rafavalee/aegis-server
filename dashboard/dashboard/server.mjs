@@ -2,6 +2,10 @@ import {deviceRoutes} from './device.mjs'
 import { atmosphere } from './atmosphere.mjs';
 import express from 'express';
 import { installAuth } from './auth.mjs';
+import { health } from './health.mjs';
+import { exportConfig } from './config.mjs';
+import { trail } from './trail.mjs';
+import { PROFILES } from './people.mjs';
 import { habits } from './traffic.mjs';
 import { vaultRoutes } from './vault.mjs';
 import { piDashboard } from './pihole.mjs';
@@ -16,14 +20,14 @@ import { readPosture } from './posture.mjs';
 import { writeReports } from './reports.mjs';
 import { printable } from './printable.mjs';
 import { apps } from './portal.mjs';
-import { SITES } from './site.mjs';
+import { APPS, SITES } from './site.mjs';
 import { capacity, capacityAdvice } from './capacity.mjs';
 import { compareReleases } from './releases.mjs';
 import { agenda } from './agenda.mjs';
 import { readExtensions } from './extensions.mjs';
 import { meter } from './usage.mjs';
 import { readFleet } from './fleet.mjs';
-import { moduleOf } from './accounts.mjs';
+import { AREAS, moduleOf } from './accounts.mjs';
 import { csv, growth, periods } from './periods.mjs';
 import { hostSampler } from './host.mjs';
 import { createHostHistory, historyWindows } from './host-history.mjs';
@@ -54,6 +58,14 @@ const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb'
   process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash',(kind,who)=>shield?.audit(kind,who),()=>shield?.accounts()??[]);
 app.use('/api', (_request, response, next) => {
   response.set('Cache-Control', 'no-store');
+  next();
+});
+// Cada alteração aceite fica registada, com a conta. Uma escrita recusada não mudou nada.
+app.use('/api', (request, response, next) => {
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    const who = auth.who(request) ?? 'Principal', path = (request.baseUrl + request.url).split('?')[0].toLowerCase();
+    response.once('finish', () => { if (response.statusCode < 300) try { shield?.trail()?.add(Date.now()/1000, who, path); } catch { console.error('Registo de alterações indisponível.'); } });
+  }
   next();
 });
 const modulesOff = () => { try { return shield?.settings()?.read().off ?? []; } catch { return []; } };
@@ -294,18 +306,58 @@ app.get('/api/autonomy/agenda', (_request, response) => {
     windows: soft(() => settings.windows().filter(w => w.finish > now).reverse()) ?? [],
     releases: soft(() => compareReleases({ changes: shield.diary().changes(), hours: longHistory(), episodes: shield.diary().episodes(), windows: settings?.windows() ?? [], now })) ?? [] });
 });
-const portal = () => {
+const portal = (request) => {
+  const viewer = request && auth.account(request), only = viewer ? shield.people()?.appsOf(viewer.name) ?? null : null;
   const now = Date.now()/1000, diary = shield.diary();
-  return { revision: shield.portal().read().revision, apps: apps({ view: shield.read(), choice: shield.portal().read(), episodes: diary?.episodes(), since: diary?.since() ?? null, now }) };
+  return { revision: shield.portal().read().revision, apps: apps({ only, view: shield.read(), choice: shield.portal().read(), episodes: diary?.episodes(), since: diary?.since() ?? null, now }) };
 };
-app.get('/api/portal', (_request, response) => {
-  try { return response.json(portal()); } catch { return response.status(503).json({ error: 'Portal indisponível.' }); }
+app.get('/api/portal', (request, response) => {
+  try { return response.json({ ...portal(request), fixed: Boolean(auth.account(request)) }); } catch { return response.status(503).json({ error: 'Portal indisponível.' }); }
 });
 app.post('/api/portal', ...guarded('portal'), (request, response) => {
   try {
     const status = shield.portal().change(request.body);
     return status === 200 ? response.json(portal()) : response.sendStatus(status);
   } catch { return response.sendStatus(503); }
+});
+// Só a conta principal chega a estas três: não pertencem a nenhuma área.
+const people = () => ({ accounts: shield.people().list(), areas: Object.keys(AREAS), profiles: PROFILES, apps: APPS.map(a => ({ id: a.id, name: a.name })), code: auth.needsCode() });
+app.get('/api/contas', (_request, response) => {
+  try { return response.json(people()); } catch { return response.status(503).json({ error: 'Contas indisponíveis.' }); }
+});
+app.post('/api/contas', ...guarded('contas'), async (request, response) => {
+  try {
+    const { confirm, code, ...change } = request.body ?? {};
+    if (!await auth.confirm({ password: confirm, code })) return response.status(403).json({ error: 'A tua palavra-passe ou o código não estão certos. Cada código só serve uma vez.' });
+    const [status, error] = await shield.people().change(change);
+    return status === 200 ? response.json(people()) : response.status(status).json({ error });
+  } catch { return response.status(503).json({ error: 'Não foi possível guardar.' }); }
+});
+app.get('/api/alteracoes', (_request, response) => {
+  try {
+    const releases = shield.diary()?.changes().filter(c => /^aegis-release-/.test(c.name)).map(c => c.at) ?? [];
+    return response.json(trail({ changes: shield.trail().rows(), recoveries: readRecoveries(SHIELD + '/recuperacoes.json'), decisions: shield.autonomy()?.log().slice(0, 50) ?? [],
+      // A troca de versão são duas mudanças, a saída e a entrada.
+      releases: releases.filter((at, i) => !releases.some((x, j) => j < i && at - x < 300)) }));
+  } catch { return response.status(503).json({ error: 'Registo indisponível.' }); }
+});
+app.get('/api/configuracao', (_request, response) => {
+  try { return response.attachment('aegis-configuracao.json').json(exportConfig(shield)); } catch { return response.status(503).json({ error: 'Configuração indisponível.' }); }
+});
+app.post('/api/configuracao', (req, res, next) => {
+  if (req.headers.origin !== auth.origin || req.headers['x-aegis-action'] !== 'configuracao') return res.sendStatus(403);
+  if (!req.is('application/json')) return res.sendStatus(415);
+  next();
+}, express.json({ limit: '32kb', inflate: false }), (request, response) => {
+  const status = shield?.configure(request.body) ?? 503;
+  if (status !== 200) return response.status(status).json({ error: 'O ficheiro não é uma configuração válida desta versão. Nada mudou.' });
+  simulate();
+  return response.sendStatus(200);
+});
+app.get('/api/servidor/saude', (_request, response) => {
+  const now = Date.now()/1000, view = shield?.read();
+  return response.json(health({ shield: SHIELD, edge: EDGE, perimeter: PERIMETER, reports: reportDir }, now, { host: host ? Date.parse(host.measuredAt)/1000 : null, shield: view?.at ?? null,
+    databases: usage.read([process.env.AEGIS_SHIELD_DB, process.env.AEGIS_HOST_HISTORY]).databases }));
 });
 const preferences = () => {
   const s = shield.settings(), now = Date.now()/1000;

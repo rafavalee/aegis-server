@@ -16,6 +16,7 @@ function pihole(q,r){
 const NOTE='<d:getcontentlength>26</d:getcontentlength><d:getlastmodified>Tue, 29 Dec 2026 10:00:00 GMT</d:getlastmodified><oc:fileid>42</oc:fileid>';
 // Um PDF de uma página, escrito à mão. A tabela de posições fica de fora e os leitores refazem-na.
 const PDF=Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 52>>stream\nBT /F1 18 Tf 30 100 Td (Relatorio inventado) Tj ET  \nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+const marks={list:[{id:'1',name:'Universidade'}],on:new Set()};
 const link={open:true,until:null};
 const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPhfDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
 export const sent=new Map();
@@ -23,6 +24,15 @@ function nextcloud(q,r){
   const u=q.url,entry=(name,folder,extra='')=>`<d:response><d:href>/remote.php/dav/files/demo/${name}</d:href><d:propstat><d:prop><d:resourcetype>${folder?'<d:collection/>':''}</d:resourcetype>${extra}</d:prop></d:propstat></d:response>`;
   const multi=body=>{r.writeHead(207,{'content-type':'application/xml'});r.end('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'+body+'</d:multistatus>');};
   if(q.method==='SEARCH'){let b='';q.on('data',c=>b+=c).on('end',()=>multi(/nota/i.test(b)?entry('Documentos/nota-demo.txt',false,NOTE):''));return;}
+  if(u.includes('/systemtags')){
+    const [,file,id]=/relations\/files\/(\d+)\/(\d*)$/.exec(u)??[],show=list=>multi(list.map(t=>`<d:response><d:propstat><d:prop><oc:id>${t.id}</oc:id><oc:display-name>${t.name}</oc:display-name><oc:user-visible>true</oc:user-visible></d:prop></d:propstat></d:response>`).join(''));
+    if(q.method==='PROPFIND')return show(file?marks.list.filter(t=>marks.on.has(t.id)):marks.list);
+    if(q.method==='POST'){let t='';q.on('data',c=>t+=c).on('end',()=>{marks.list.push({id:String(marks.list.length+1),name:JSON.parse(t).name});r.writeHead(201);r.end();});return;}
+    if(q.method==='PUT'){r.writeHead(marks.on.has(id)?409:201);marks.on.add(id);return r.end();}
+    if(q.method==='DELETE'){r.writeHead(marks.on.delete(id)?204:404);return r.end();}
+  }
+  if(q.method==='MKCOL'){const name=decodeURIComponent(u.split('/').at(-1));if(name==='Documentos'){r.writeHead(405);return r.end();}r.writeHead(201);return r.end();}
+  if(q.method==='REPORT'){return multi(marks.on.size?entry('Documentos/nota-demo.txt',false,NOTE):'');}
   if(u.startsWith('/remote.php/dav/versions/demo/versions/42')){
     if(q.method==='GET'){r.writeHead(200,{'content-length':'6'});return r.end('antiga');}
     return multi(`<d:response><d:href>/remote.php/dav/versions/demo/versions/42/</d:href></d:response><d:response><d:href>/remote.php/dav/versions/demo/versions/42/${Math.floor(Date.now()/1000)-DAY}</d:href><d:propstat><d:prop><d:getcontentlength>6</d:getcontentlength></d:prop></d:propstat></d:response>`);

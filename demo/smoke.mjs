@@ -123,6 +123,18 @@ try{
     assert.deepEqual(await links(),[]);
     assert.equal((await post('/api/vault/partilhas/7','vault',{close:true})).status,404);
   });
+  await check('Vault: pastas novas e etiquetas',async()=>{
+    assert.equal((await post('/api/vault/pasta','vault',{path:'Nova'})).status,201);
+    assert.equal((await post('/api/vault/pasta','vault',{path:'Documentos'})).status,409);
+    for(const path of ['../x','.oculta','a/','',null])assert.equal((await post('/api/vault/pasta','vault',{path})).status,400,String(path));
+    assert.equal((await post('/api/vault/pasta','vault',{path:'Nova'},{origin:'https://outro.invalid'})).status,403);
+    assert.deepEqual((await (await post('/api/vault/etiquetas/42','vault',{add:'universidade'})).json()).map(t=>t.name),['Universidade']);
+    assert.equal((await (await post('/api/vault/etiquetas/42','vault',{add:'Finanças'})).json()).length,2);
+    assert.equal((await post('/api/vault/etiquetas/42','vault',{add:'Finanças'})).status,200,'repetir não é um erro');
+    assert.match((await get('/api/vault/etiqueta/1')).xml,/nota-demo/);
+    assert.deepEqual((await (await post('/api/vault/etiquetas/42','vault',{remove:'1'})).json()).map(t=>t.name),['Finanças']);
+    for(const bad of [{},{add:'a/b'},{add:'x',remove:'1'},{remove:'x'}])assert.equal((await post('/api/vault/etiquetas/42','vault',bad)).status,400,JSON.stringify(bad));
+  });
   await check('Vault: enviar cria ficheiros novos e nunca substitui',async()=>{
     const put=(path,body,headers={})=>call('/api/vault/ficheiro?path='+encodeURIComponent(path),{method:'PUT',body,headers:{origin:ORIGIN,'content-type':'application/octet-stream','x-aegis-action':'vault',...headers}});
     const big=Buffer.alloc(3*2**20,7);
@@ -174,6 +186,29 @@ try{
     assert.ok(p.services['container:loja-demo-1']&&p.services['site:0']);
     const r=await post('/api/avisos/preferencias','avisos',{revision:p.revision,muted:p.muted,quiet:p.quiet,suspended:p.suspended,services:['container:loja-demo-1']});
     assert.deepEqual((await r.json()).silent,['container:loja-demo-1']);
+  });
+  await check('contas criadas no dashboard: confirmação, aplicações escolhidas e remoção imediata',async()=>{
+    const guest='convidada muito especial',make=(extra={})=>post('/api/contas','contas',{action:'criar',name:'mae',areas:['apps'],apps:['nextcloud'],password:guest,confirm:PASSWORD,...extra});
+    assert.equal((await make({confirm:'palavra-errada-aqui'})).status,403);
+    assert.equal((await make({areas:['vault']})).status,400);
+    const made=await (await make()).json();
+    assert.deepEqual(made.accounts.map(a=>[a.name,a.areas,a.apps]),[['mae',['apps'],['nextcloud']]]);
+    const r=await call('/login',{method:'POST',headers:{origin:ORIGIN,cookie:'','content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({user:'mae',password:guest})}),own={headers:{cookie:r.headers.get('set-cookie').split(';')[0]}};
+    const seen=await (await call('/api/portal',own)).json();
+    assert.deepEqual([seen.fixed,seen.apps.map(a=>a.id)],[true,['nextcloud']]);
+    for(const p of ['/api/nexus/inventario','/api/link/dispositivos','/api/contas','/api/alteracoes','/api/configuracao','/api/vault/estado'])assert.equal((await call(p,own)).status,403,p);
+    assert.equal((await post('/api/contas','contas',{action:'remover',name:'mae',confirm:PASSWORD})).status,200);
+    assert.equal((await call('/api/portal',own)).status,401);
+  });
+  await check('registo de alterações, saúde e configuração',async()=>{
+    const rows=await get('/api/alteracoes');
+    assert.ok(rows.some(r=>r.who==='Principal'&&r.what==='Mudou uma conta')&&rows.some(r=>r.kind==='terminal'));
+    assert.ok(!JSON.stringify(rows).includes('mae'));
+    const h=await get('/api/servidor/saude');
+    assert.ok(h.sources.length>=11);assert.deepEqual(h.sources.filter(s=>s.state==='broken'),[]);
+    const file=await get('/api/configuracao');
+    assert.equal((await post('/api/configuracao','configuracao',file)).status,200);
+    assert.equal((await post('/api/configuracao','configuracao',{...file,schema:9})).status,400);
   });
   await check('terminar as outras sessões',async()=>{
     const r=await call('/login',{method:'POST',headers:{origin:ORIGIN,cookie:'','user-agent':'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0','content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({password:PASSWORD})});

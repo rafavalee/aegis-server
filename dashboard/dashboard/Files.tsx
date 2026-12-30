@@ -49,7 +49,42 @@ function Preview({file,close}:{file:Entry;close:()=>void}){
   </dialog>;
 }
 
-function Row({file,open,view,where}:{where:boolean;file:Entry;open:(path:string)=>void;view:(f:Entry)=>void}){
+type Tag={id:string;name:string};
+function Tags({file,changed}:{file:Entry;changed:()=>void}){
+  const [tags,set]=useState<Tag[]>();
+  const [name,setName]=useState('');
+  const [error,setError]=useState('');
+  useEffect(()=>{const c=new AbortController();read<Tag[]>('/api/vault/etiquetas/'+file.id,c.signal).then(set).catch(e=>{if(!c.signal.aborted)setError(e.message);});return ()=>c.abort();},[]);
+  async function send(body:object){
+    setError('');
+    try{
+      const r=await fetch('/api/vault/etiquetas/'+file.id,{method:'POST',headers:{'Content-Type':'application/json','X-Aegis-Action':'vault'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)}),v=await r.json().catch(()=>null);
+      if(!r.ok)return setError(v?.error??'Não foi possível guardar.');
+      set(v);setName('');changed();
+    }catch{setError('Não foi possível guardar.');}
+  }
+  return <div className="fl-tags">{tags?.map(t=><span key={t.id}>{t.name}<button type="button" aria-label={'Retirar '+t.name} onClick={()=>send({remove:t.id})}>×</button></span>)}
+    {!tags&&!error&&<small>A consultar…</small>}
+    <form onSubmit={e=>{e.preventDefault();if(name.trim())send({add:name});}}><input value={name} maxLength={40} placeholder="nova etiqueta" aria-label={'Nova etiqueta para '+file.name} onChange={e=>setName(e.target.value)}/><button>Juntar</button></form>
+    {error&&<p role="status">{error}</p>}</div>;
+}
+function Folder({folder,done}:{folder:string;done:()=>void}){
+  const [name,setName]=useState('');
+  const [error,setError]=useState('');
+  async function make(e:FormEvent){
+    e.preventDefault();setError('');
+    if(!name.trim())return;
+    try{
+      const r=await fetch('/api/vault/pasta',{method:'POST',headers:{'Content-Type':'application/json','X-Aegis-Action':'vault'},body:JSON.stringify({path:(folder?folder+'/':'')+name.trim()}),signal:AbortSignal.timeout(10000)});
+      if(!r.ok)return setError((await r.json().catch(()=>null))?.error??'Não foi possível criar.');
+      setName('');done();
+    }catch{setError('Não foi possível criar.');}
+  }
+  return <form className="fl-tags" onSubmit={make}><input value={name} maxLength={120} placeholder="nova pasta" aria-label="Nome da nova pasta" onChange={e=>setName(e.target.value)}/><button>Criar pasta</button>{error&&<p role="status">{error}</p>}</form>;
+}
+
+function Row({file,open,view,where,tagged}:{tagged:()=>void;where:boolean;file:Entry;open:(path:string)=>void;view:(f:Entry)=>void}){
+  const [label,setLabel]=useState(false);
   const [versions,setVersions]=useState<Version[]|string>();
   async function history(){
     if(versions)return setVersions(undefined);
@@ -60,7 +95,9 @@ function Row({file,open,view,where}:{where:boolean;file:Entry;open:(path:string)
   return <li><div className="fl-row"><span>{file.name}<small>{[where&&'/'+file.path.split('/').slice(0,-1).join('/'),size(file.bytes),time(file.at)].filter(Boolean).join(' · ')}</small></span>
     <span className="fl-actions">{readable(file.name)&&<button type="button" onClick={()=>view(file)} aria-label={'Ver '+file.name}>Ver</button>}
       <a href={url(file.path)} download aria-label={'Descarregar '+file.name}>Descarregar</a>
+      {file.id&&<button type="button" aria-expanded={label} onClick={()=>setLabel(v=>!v)} aria-label={'Etiquetas de '+file.name}>Etiquetas</button>}
       {file.id&&<button type="button" aria-expanded={!!versions} onClick={history} aria-label={'Versões de '+file.name}>Versões</button>}</span></div>
+    {label&&<Tags file={file} changed={tagged}/>}
     {typeof versions==='string'&&<p role="status">{versions}</p>}
     {Array.isArray(versions)&&<ul className="fl-versions">{versions.map(v=><li key={v.id}><a href={url(file.path,'&id='+file.id+'&versao='+v.id)} download>{time(v.at*1000)}</a> <small>{size(v.bytes)}</small></li>)}</ul>}
   </li>;
@@ -115,27 +152,32 @@ export default function Files(){
   const [error,setError]=useState('');
   const [shown,show]=useState<Entry|null>(null);
   const [turn,again]=useState(0);
+  const [tags,setTags]=useState<Tag[]>([]);
+  const [tag,setTag]=useState<Tag|null>(null);
+  const [marks,remark]=useState(0);
+  useEffect(()=>{const c=new AbortController();read<Tag[]>('/api/vault/etiquetas',c.signal).then(setTags).catch(()=>{});return ()=>c.abort();},[marks]);
   useEffect(()=>{
     const controller=new AbortController();
     setEntries(undefined);setError('');
-    read<{xml:string}>(search===null?'/api/vault/ficheiros?path='+encodeURIComponent(folder):'/api/vault/pesquisa?q='+encodeURIComponent(search),controller.signal)
-      .then(v=>setEntries(parse(v.xml,search===null?folder:null))).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+    read<{xml:string}>(tag?'/api/vault/etiqueta/'+tag.id:search===null?'/api/vault/ficheiros?path='+encodeURIComponent(folder):'/api/vault/pesquisa?q='+encodeURIComponent(search),controller.signal)
+      .then(v=>setEntries(parse(v.xml,search===null&&!tag?folder:null))).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return ()=>controller.abort();
-  },[folder,search,turn]);
-  const open=(path:string)=>{setSearch(null);setQuery('');setFolder(path);};
-  const find=(e:FormEvent)=>{e.preventDefault();setSearch(query.trim()||null);};
+  },[folder,search,turn,tag]);
+  const open=(path:string)=>{setTag(null);setSearch(null);setQuery('');setFolder(path);};
+  const find=(e:FormEvent)=>{e.preventDefault();setTag(null);setSearch(query.trim()||null);};
   return <section className="access-panel vault-files nexus">
     <h2>Ficheiros</h2>
     <form className="nx-tools" onSubmit={find}><label>Procurar pelo nome <input type="search" value={query} maxLength={100} onChange={e=>setQuery(e.target.value)}/></label><div><button>Procurar</button>
       {search!==null&&<button type="button" onClick={()=>open(folder)}>Voltar à pasta</button>}</div></form>
-    {search===null?<code>/{folder}</code>:<p>Resultados para “{search}”</p>}
-    {search===null&&folder&&<button type="button" onClick={()=>open(folder.split('/').slice(0,-1).join('/'))}>Subir um nível</button>}
-    {search===null&&!error&&<Upload key={folder} folder={folder} done={()=>again(n=>n+1)}/>}
+    {!!tags.length&&<div className="fl-tags" role="group" aria-label="Filtrar por etiqueta">{tags.map(t=><button type="button" key={t.id} aria-pressed={tag?.id===t.id} onClick={()=>{setSearch(null);setTag(tag?.id===t.id?null:t);}}>{t.name}</button>)}</div>}
+    {tag?<p>Com a etiqueta “{tag.name}”</p>:search===null?<code>/{folder}</code>:<p>Resultados para “{search}”</p>}
+    {search===null&&!tag&&folder&&<button type="button" onClick={()=>open(folder.split('/').slice(0,-1).join('/'))}>Subir um nível</button>}
+    {search===null&&!tag&&!error&&<><Upload key={folder} folder={folder} done={()=>again(n=>n+1)}/><Folder key={'p'+folder} folder={folder} done={()=>again(n=>n+1)}/></>}
     {error&&<p role="status">{error}</p>}
     {!entries&&!error&&<p>A consultar…</p>}
-    {entries&&(entries.length?<ul>{entries.map(f=><Row key={f.path} where={search!==null} file={f} open={open} view={show}/>)}</ul>:<p>{search===null?'Pasta vazia.':'Nada encontrado.'}</p>)}
+    {entries&&(entries.length?<ul>{entries.map(f=><Row key={f.path} tagged={()=>remark(n=>n+1)} where={search!==null||!!tag} file={f} open={open} view={show}/>)}</ul>:<p>{search===null&&!tag?'Pasta vazia.':'Nada encontrado.'}</p>)}
     {entries?.length===50&&search!==null&&<p>Mostra só os primeiros 50. Escreve mais alguma coisa para reduzir.</p>}
-    <small>Podes enviar ficheiros novos, nunca substituir ou apagar. Para isso, abre o Nextcloud. Os ficheiros passam pelo dashboard sem lá ficarem guardados.</small>
+    <small>Podes enviar ficheiros, criar pastas e etiquetar, nunca substituir, mover ou apagar. Para isso, abre o Nextcloud. Os ficheiros passam pelo dashboard sem lá ficarem guardados.</small>
     {shown&&<Preview key={shown.path} file={shown} close={()=>show(null)}/>}
   </section>;
 }

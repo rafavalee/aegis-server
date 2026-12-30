@@ -5,6 +5,23 @@ type Data={revision:number;muted:string[];quiet:{from:number;to:number}|null;sus
 const time=(s:number)=>new Date(s*1000).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'});
 const hours=Array.from({length:24},(_,h)=>h);
 
+function Configuration(){
+  const [message,say]=useState('');
+  async function load(file?:File){
+    if(!file)return;
+    say('');
+    try{
+      if(file.size>30000)return say('Esse ficheiro não é uma configuração do AEGIS.');
+      const r=await fetch('/api/configuracao',{method:'POST',headers:{'Content-Type':'application/json','X-Aegis-Action':'configuracao'},body:await file.text(),signal:AbortSignal.timeout(8000)});
+      if(!r.ok)return say((await r.json().catch(()=>null))?.error??'Não foi possível importar. Nada mudou.');
+      say('Importada. Fecha e volta a abrir para ver.');window.dispatchEvent(new Event('aegis-modules'));
+    }catch{say('Não foi possível importar. Nada mudou.');}
+  }
+  return <section><h3>Configuração</h3>
+    <div className="fl-actions"><a href="/api/configuracao" download>Exportar</a><label className="action-link">Importar<input type="file" accept="application/json,.json" onChange={e=>{load(e.target.files?.[0]);e.target.value='';}}/></label></div>
+    {message&&<p role="status">{message}</p>}
+    <small>Preferências, regras da Autonomy e aplicações, num ficheiro. Não leva palavras-passe, contas nem nomes de equipamentos. Importar substitui o que está agora.</small></section>;
+}
 export default function Preferences(){
   const [data,set]=useState<Data|null>();
   const [message,say]=useState('');
@@ -55,6 +72,7 @@ export default function Preferences(){
       <div className="pf-areas">{Object.entries(data.modules).map(([k,v])=><label key={k} className="nx-check"><input type="checkbox" checked={!data.off.includes(k)}
         onChange={e=>save({off:e.target.checked?data.off.filter(x=>x!==k):[...data.off,k]}).then(()=>window.dispatchEvent(new Event('aegis-modules')))}/> {v}</label>)}</div>
       <small>Um módulo desligado sai do menu e deixa de responder. Os dados e os coletores ficam como estão.</small></section>
+    <Configuration/>
     <section><h3>Entregas no Telegram</h3>
       {data.deliveries.length?<ul>{data.deliveries.slice(0,8).map(d=><li key={d.at}>{time(d.at)}</li>)}</ul>:<p>Ainda sem entregas desde que este registo existe.</p>}
       <small>Hora em que o Telegram aceitou cada mensagem. Não prova que foi lida.</small></section>

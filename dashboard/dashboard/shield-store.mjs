@@ -10,6 +10,9 @@ import {openTraffic} from './traffic.mjs';
 import {nexus} from './nexus.mjs';
 import {openInventory,networkFindings} from './inventory.mjs';
 import {readAccounts} from './accounts.mjs';
+import {openPeople} from './people.mjs';
+import {openTrail} from './trail.mjs';
+import {importConfig} from './config.mjs';
 import {openDiary} from './diary.mjs';
 import {openAutonomy,readRecoveries} from './autonomy.mjs';
 import {evaluateEdge} from './edge.ts';
@@ -46,6 +49,8 @@ export function openShield(file){
     try{settings=openSettings(db);}catch{console.error('Settings: preferências indisponíveis.');}
     let portal,capacity,services,traffic;
     try{portal=openPortal(db);capacity=openCapacity(db);services=openServices(db);traffic=openTraffic(db);}catch{console.error('Portal: preferências indisponíveis.');}
+    let people,trail;
+    try{people=openPeople(db);trail=openTrail(db);}catch{console.error('Contas: armazenamento indisponível.');}
     let diary;
     try{diary=openDiary(db);}catch{console.error('Intelligence: memória indisponível.');}
     let view=null;
@@ -67,6 +72,9 @@ export function openShield(file){
       capacity:()=>capacity??null,
       services:()=>services??null,
       traffic:()=>traffic??null,
+      people:()=>people??null,
+      trail:()=>trail??null,
+      configure(value){return importConfig(this,value,db);},
       read:()=>view,
       discover(input,now){
         try{catalogue?.observe({...input,tail:view?.access?.tail?{at:view.access.at,peers:view.access.tail.peers}:null},now);}
@@ -173,5 +181,5 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
     const view=store.read();
     const age=clock()-(view?.at??0);
     return failed || age<0 || age>90 ? null:view;
-  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),settings:()=>store.settings(),portal:()=>store.portal(),capacity:()=>store.capacity(),services:()=>store.services(),traffic:()=>store.traffic(),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
+  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),settings:()=>store.settings(),portal:()=>store.portal(),capacity:()=>store.capacity(),services:()=>store.services(),traffic:()=>store.traffic(),people:()=>store.people(),trail:()=>store.trail(),configure:value=>store.configure(value),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
 }

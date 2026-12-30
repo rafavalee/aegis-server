@@ -127,7 +127,8 @@ function Link() {
   </section>;
 }
 
-export default function AccessDetails({view}:{view:'vault'|'link'}) {
+export default function AccessDetails({view,only}:{view:'vault'|'link';only:boolean}) {
+  if(only)return <Apps/>;
   return view === 'vault' ? <Vault/> : <><Apps/><Inventory/><Link/><Nexus/></>;
 }
 

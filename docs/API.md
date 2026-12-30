@@ -28,6 +28,7 @@ Só na rede privada. Cada rota também responde em `/api/v1/…`: usa esse ender
 | `/api/servidor` | core | Leitura atual do servidor |
 | `/api/servidor/historico?range=1h\|24h\|7d` | core | Séries de CPU, memória, disco e temperatura |
 | `/api/servidor/inventario` | core | Containers a correr, com versão, idade da imagem e reinícios |
+| `/api/servidor/saude` | core | Cada recolha do AEGIS, a última leitura e se está atrasada |
 | `/api/servidor/recovery`, `/api/servidor/drills` | core | Estado do backup e dos ensaios de restauro |
 | `/api/atmosphere/24h`, `7d` ou `90d` | atmosphere | Médias do quarto |
 | `/api/room-device` | atmosphere | Definições do ESP32 e confirmação |
@@ -53,12 +54,18 @@ Só na rede privada. Cada rota também responde em `/api/v1/…`: usa esse ender
 | `/api/vault/pesquisa?q=`, `/api/vault/versoes/ID` | Principal | Procura por nome e versões de um ficheiro |
 | `/api/vault/ficheiro?path=` | Principal | O ficheiro. `ver=1` mostra imagens, texto e PDF, `id` e `versao` pedem uma versão antiga |
 | `/api/vault/ficheiros?path=`, `/api/vault/atividade`, `/api/vault/estado` | Principal | Nextcloud, só leitura |
+| `/api/vault/etiquetas`, `/api/vault/etiquetas/:file`, `/api/vault/etiqueta/:id` | Principal | Etiquetas do Nextcloud, as de um ficheiro e os ficheiros de uma |
+| `/api/contas`, `/api/alteracoes`, `/api/configuracao` | Principal | Contas de leitura, quem mudou o quê e a configuração exportada |
 | `/api/avisos`, `/api/avisos/preferencias` | Principal | Central de avisos, manutenção e entregas |
 
 ## Escrita, só com a conta principal
 
 | Rota | `X-Aegis-Action` | Corpo |
 | --- | --- | --- |
+| `POST /api/vault/pasta` | `vault` | `path`. Cria uma pasta nova |
+| `POST /api/vault/etiquetas/:file` | `vault` | `add` com o nome, ou `remove` com o número |
+| `POST /api/contas` | `contas` | `action, name, areas, apps, password`, mais `confirm` e `code` com a palavra-passe e o segundo fator da conta principal |
+| `POST /api/configuracao` | `configuracao` | O ficheiro exportado por `GET /api/configuracao`. Ou muda tudo ou nada |
 | `POST /api/vault/partilhas/:id` | `vault` | `{"until":"AAAA-MM-DD"}` dá um fim ao link público, `{"close":true}` fecha-o |
 | `PUT /api/vault/ficheiro?path=` | `vault` | O ficheiro, como `application/octet-stream`, até 2 GiB. `409` se já existir |
 | `POST /api/nexus/dispositivos/ID` | `nexus` | `revision, name, trust, track, same, alert, type` |

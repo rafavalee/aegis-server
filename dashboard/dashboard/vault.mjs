@@ -125,6 +125,57 @@ export function vaultRoutes(app, origin, body) {
     if (!space && !server && !shares) return response.status(502).json({error:'O Nextcloud não devolveu o estado.'});
     return response.json({space, server, shares});
   }));
+  const own = action => (request, response, next) => request.headers.origin === origin && request.headers['x-aegis-action'] === action ? next() : response.sendStatus(403);
+  const failed = status => ({ 403: [403, 'O Nextcloud não deixa fazer isso aqui.'], 404: [404, 'Já não existe.'], 405: [409, 'Já existe uma pasta com esse nome.'], 409: [409, 'Já existe, ou a pasta de cima desapareceu.'] }[status] ?? [502, 'O Nextcloud devolveu HTTP ' + status + '.']);
+  // Uma pasta nova dentro de uma que já existe. Como nos ficheiros, nada se move nem se apaga.
+  app.post('/api/vault/pasta', own('vault'), body, route(async (request, response) => {
+    const parts = segments(request.body?.path);
+    if (!parts?.length || Buffer.byteLength(parts.at(-1)) > 250 || /^\.|[<>:"|?*]|[. ]$/.test(parts.at(-1))) return response.status(400).json({ error: 'Nome de pasta inválido.' });
+    const result = await upstream(user => '/remote.php/dav/files/' + [user, ...parts].map(encodeURIComponent).join('/'), { method: 'MKCOL' });
+    await result.body?.cancel();
+    if (result.status === 201) return response.sendStatus(201);
+    const [status, error] = failed(result.status);
+    return response.status(status).json({ error });
+  }));
+  // Etiquetas do próprio Nextcloud: as que se põem aqui aparecem lá, e ao contrário.
+  const ask = `<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:id/><oc:display-name/><oc:user-visible/><oc:user-assignable/></d:prop></d:propfind>`;
+  async function tagList(path) {
+    const r = await upstream(() => path, { method: 'PROPFIND', headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: ask });
+    if (r.status !== 207) { await r.body?.cancel(); throw Object.assign(new Error(), { status: 502, publicMessage: 'O Nextcloud não devolveu as etiquetas (HTTP ' + r.status + ').' }); }
+    return tags(await r.text());
+  }
+  app.get('/api/vault/etiquetas', route(async (_request, response) => response.json(await tagList('/remote.php/dav/systemtags/'))));
+  app.get('/api/vault/etiquetas/:file', route(async (request, response) => /^\d{1,15}$/.test(request.params.file)
+    ? response.json(await tagList('/remote.php/dav/systemtags-relations/files/' + request.params.file + '/')) : response.status(400).json({ error: 'Ficheiro inválido.' })));
+  app.post('/api/vault/etiquetas/:file', own('vault'), body, route(async (request, response) => {
+    const { file } = request.params, { add, remove } = request.body ?? {}, name = typeof add === 'string' ? add.trim() : '', drop = typeof remove === 'string' && /^\d{1,15}$/.test(remove);
+    if (!/^\d{1,15}$/.test(file) || Boolean(name) === drop || name.length > 40 || /[\u0000-\u001f\u007f/\\]/.test(name)) return response.status(400).json({ error: 'Escreve uma etiqueta até 40 caracteres.' });
+    let id = remove;
+    if (name) {
+      const same = list => list.find(t => t.name.toLowerCase() === name.toLowerCase());
+      let found = same(await tagList('/remote.php/dav/systemtags/'));
+      if (!found) {
+        const made = await upstream(() => '/remote.php/dav/systemtags/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: () => JSON.stringify({ name, userVisible: true, userAssignable: true, canAssign: true }) });
+        await made.body?.cancel();
+        if (made.status !== 201) { const [status, error] = failed(made.status); return response.status(status).json({ error }); }
+        found = same(await tagList('/remote.php/dav/systemtags/'));
+      }
+      if (!found) return response.status(502).json({ error: 'A etiqueta não apareceu no Nextcloud.' });
+      id = found.id;
+    }
+    const result = await upstream(() => '/remote.php/dav/systemtags-relations/files/' + file + '/' + id, { method: name ? 'PUT' : 'DELETE' });
+    await result.body?.cancel();
+    // 409: o ficheiro já tinha essa etiqueta. 404 ao retirar: já não a tinha.
+    if (![201, 204].includes(result.status) && !(name && result.status === 409) && !(drop && result.status === 404)) { const [status, error] = failed(result.status); return response.status(status).json({ error }); }
+    return response.json(await tagList('/remote.php/dav/systemtags-relations/files/' + file + '/'));
+  }));
+  app.get('/api/vault/etiqueta/:id', route(async (request, response) => {
+    if (!/^\d{1,15}$/.test(request.params.id)) return response.status(400).json({ error: 'Etiqueta inválida.' });
+    const result = await upstream(user => '/remote.php/dav/files/' + encodeURIComponent(user) + '/', { method: 'REPORT', headers: { 'Content-Type': 'application/xml' },
+      body: `<oc:filter-files ${space}><d:prop>${fields}</d:prop><oc:filter-rules><oc:systemtag>${request.params.id}</oc:systemtag></oc:filter-rules></oc:filter-files>` });
+    if (result.status !== 207) { await result.body?.cancel(); return response.status(502).json({ error: 'O Nextcloud devolveu HTTP ' + result.status + ' ao filtrar.' }); }
+    return response.json({ xml: await result.text() });
+  }));
   // Fechar um link público ou dar-lhe um fim. Só links desta conta: uma partilha com uma pessoa não passa por aqui.
   app.post('/api/vault/partilhas/:id', (request, response, next) => {
     if (request.headers.origin !== origin || request.headers['x-aegis-action'] !== 'vault') return response.sendStatus(403);
@@ -152,6 +203,14 @@ export function vaultRoutes(app, origin, body) {
   }));
 }
 
+const plain = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&');
+export function tags(text) {
+  return [...text.matchAll(/<(\w+:)?response>([\s\S]*?)<\/\1response>/g)].flatMap(([, , body]) => {
+    const id = /<(?:\w+:)?id>(\d{1,15})</.exec(body)?.[1], name = /<(?:\w+:)?display-name>([^<]{1,200})</.exec(body)?.[1];
+    // As invisíveis são do próprio Nextcloud.
+    return id && name && !/<(?:\w+:)?user-visible>false</.test(body) ? [{ id, name: plain(name).slice(0, 64) }] : [];
+  }).sort((a, b) => a.name.localeCompare(b.name, 'pt')).slice(0, 200);
+}
 export function versions(text) {
   return [...text.matchAll(/<(\w+:)?response>([\s\S]*?)<\/\1response>/g)].flatMap(([, , body]) => {
     const id = /\/versions\/\d+\/(\d{1,12})<\//.exec(body)?.[1], bytes = /<(?:\w+:)?getcontentlength>(\d{1,16})</.exec(body)?.[1];

@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {TUNNEL} from './site.mjs';
 
 type App={id:string;name:string;detail:string;url:string;local:boolean;state:'up'|'running'|'down'|'unknown';share:number|null;favourite:boolean};
-type Data={revision:number;apps:App[]};
+type Data={fixed?:boolean;revision:number;apps:App[]};
 const words={up:'A responder',running:'Container a correr',down:'Em baixo',unknown:'Sem leitura atual'};
 const share=new Intl.NumberFormat('pt-PT',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:2});
 const plain=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -41,10 +41,10 @@ export default function Apps(){
     <h2>Aplicações</h2>
     <div className="nx-tools"><label>Procurar <input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
     <ul className="portal">{shown.map(a=><li key={a.id}>
-      <button type="button" className="pt-star" aria-pressed={a.favourite} aria-label={'Favorito: '+a.name} onClick={()=>save(list.map(x=>x===a?{...x,favourite:!x.favourite}:x))}>{a.favourite?'★':'☆'}</button>
+      {data.fixed?<span/>:<button type="button" className="pt-star" aria-pressed={a.favourite} aria-label={'Favorito: '+a.name} onClick={()=>save(list.map(x=>x===a?{...x,favourite:!x.favourite}:x))}>{a.favourite?'★':'☆'}</button>}
       <span><a href={a.url==='nextcloud'?'https://'+location.hostname:a.url.startsWith(':')?'https://'+location.hostname+a.url:a.url} target="_blank" rel="noreferrer">{a.name} ↗</a><small>{a.detail}{a.local&&' · pelo túnel SSH'}</small></span>
       <span className={'pt-'+a.state}>{words[a.state]}{a.share!==null&&<small>{share.format(a.share)} em 30 dias</small>}</span>
-      <span className="pt-move"><button type="button" disabled={!can(a,-1)} aria-label={'Subir '+a.name} onClick={()=>move(a,-1)}>↑</button><button type="button" disabled={!can(a,1)} aria-label={'Descer '+a.name} onClick={()=>move(a,1)}>↓</button></span>
+      {!data.fixed&&<span className="pt-move"><button type="button" disabled={!can(a,-1)} aria-label={'Subir '+a.name} onClick={()=>move(a,-1)}>↑</button><button type="button" disabled={!can(a,1)} aria-label={'Descer '+a.name} onClick={()=>move(a,1)}>↓</button></span>}
     </li>)}</ul>
     {!shown.length&&<p>Nenhuma aplicação com esse nome.</p>}
     {message&&<p role="status">{message}</p>}

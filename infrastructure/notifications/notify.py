@@ -163,7 +163,7 @@ def postpone(change,changes,now):
     # Um serviço conhecido e uma alteração de configuração nunca são filtrados.
     name=change['name']
     automatic=re.fullmatch(r'[a-z]+_[a-z]+[0-9]?',name) and service(name).startswith('container ref.')
-    if not automatic and not re.fullmatch(r'aegis-preview-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}',name):return False
+    if not automatic and not re.fullmatch(r'aegis-(preview-[0-9]{8}-[0-9]{6}|ensaio-[a-z]{2,12})-[a-f0-9]{6,8}',name):return False
     if change['kind'] not in ('added','removed'):return False
     if change['kind']=='added' and now-change['at']<180:return True
     for other in changes:

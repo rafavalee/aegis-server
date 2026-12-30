@@ -8,6 +8,7 @@ import CoreInventory from './CoreInventory';
 import Recovery from './Recovery.tsx';
 import RecoveryDrills from './RecoveryDrills';
 import Usage from './Usage';
+import Health from './Health';
 import Fleet from './Fleet';
 import { Page, view as page } from './lazy';
 import Notices from './Notices';
@@ -209,6 +210,7 @@ function Live({ overview, navigate, allowed }: { overview: boolean; navigate: (v
       <Recovery/>
       <CoreInventory/>
       <Fleet/>
+      <Health/>
       <Usage/>
     </>}
     {snapshot && !snapshot.available && <p className="notice" role="status">As leituras automáticas estão temporariamente indisponíveis.</p>}
@@ -344,7 +346,7 @@ function Ensaios() {
 
 const cloud = 'https://' + window.location.hostname;
 
-function Access({view}:{view:'vault'|'link'}) {
+function Access({view,only=false}:{view:'vault'|'link';only?:boolean}) {
   return <section className="access-view">
     <span className="eyebrow">{view === 'vault' ? 'Cloud privada' : 'Rede privada'}</span>
     <h1>{view === 'vault' ? 'Vault' : 'Link'}</h1>
@@ -355,12 +357,12 @@ function Access({view}:{view:'vault'|'link'}) {
       <a className="action-link" href={cloud} target="_blank" rel="noreferrer">Abrir Nextcloud ↗</a>
       <small>{view === 'vault' ? 'O Nextcloud gere as permissões de acesso aos ficheiros.' : 'O endereço está disponível aos dispositivos autorizados na tailnet.'}</small>
     </div>
-    <AccessDetails view={view}/>
+    <AccessDetails view={view} only={only}/>
   </section>;
 }
 
 type Me = {name:string|null;admin:boolean;areas:string[]|null};
-const visible = (id:View, me:Me) => me.admin || (id === 'live' ? me.areas!.includes('core') : me.areas!.includes(id));
+const visible = (id:View, me:Me) => me.admin || (id === 'live' ? me.areas!.includes('core') : id === 'link' ? me.areas!.some(a => a === 'link' || a === 'apps') : me.areas!.includes(id));
 
 function App() {
   const [me, setMe] = useState<Me|null>();
@@ -428,7 +430,7 @@ function Shell({me}:{me:Me}) {
       </header>
       <div className="workspace-content"><Page name={view}>
         {view === 'live' || view === 'core' ? <Live overview={view === 'live'} navigate={setView} allowed={menu.map(item => item.id)}/> :
-          view === 'atmosphere' ? <Atmosphere/> : view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : view === 'intel' ? <Intelligence/> : view === 'autonomy' ? <Autonomy/> : <Access view={view}/>}
+          view === 'atmosphere' ? <Atmosphere/> : view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : view === 'intel' ? <Intelligence/> : view === 'autonomy' ? <Autonomy/> : <Access view={view} only={view === 'link' && !me.admin && !me.areas!.includes('link')}/>}
       </Page></div>
     </main>
     <Command allowed={menu.map(item => item.id)} open={open} close={()=>setOpen(false)} navigate={setView} changeTheme={()=>setTheme(

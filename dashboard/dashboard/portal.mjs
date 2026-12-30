@@ -20,11 +20,11 @@ export function openPortal(db){
   }};
 }
 // Um site conta pela resposta que devolveu. Uma aplicação interna, pelo container estar a correr: isso não prova que responde.
-export function apps({view,choice,episodes=[],since=null,now}){
+export function apps({view,choice,only=null,episodes=[],since=null,now}){
   const docker=view?.docker?.current,fresh=docker&&now-docker.at<=180,shares=new Map(availability(episodes,now-30*DAY,now,since).map(s=>[s.rule,s]));
   const place=id=>{const i=choice.order.indexOf(id);return i<0?choice.order.length+APPS.findIndex(a=>a.id===id):i;};
   // Sem inventário atual não se sabe se foi retirada: continua à vista, sem leitura.
-  return APPS.filter(a=>!a.optional||docker?.items.some(c=>a.container.test(c.name))).map(({container,site,optional,...a})=>{
+  return APPS.filter(a=>only===null||only.includes(a.id)).filter(a=>!a.optional||docker?.items.some(c=>a.container.test(c.name))).map(({container,site,optional,...a})=>{
     let state='unknown';
     if(site!==undefined){
       const p=view?.edge?.probes?.[site];

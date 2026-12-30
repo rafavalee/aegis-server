@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-30 · Accounts in the dashboard, change log, own health and copies for the PC
+
+- Read-only accounts can be created, limited and removed in the dashboard, after typing the main password and second factor again. An account can be limited to chosen applications and sees nothing of the network.
+- A change log says which account changed what, next to recoveries, decisions and new versions. It never stores the content.
+- Core shows whether each AEGIS collector is on time. A silent collector counts as a problem.
+- Each diagnosis shows the sequence of signals from Docker, DNS, network and applications, and which came first.
+- The Vault creates folders and uses the tags of Nextcloud.
+- Preferences, rules and applications can be exported and imported as one file. A bad file changes nothing.
+- `recovery/pc` prepares encrypted copies of Nextcloud and Immich, and a PowerShell script brings them to a PC, checks them and keeps its own history.
+- `isolamento.py` tests from inside each container which databases it can reach. `experiments/autonomy/isolado.py` tests the recovery executor with real Docker and disposable containers.
+
 ## 2026-12-30 · Guided installer
 
 - `instalar.py` asks what to install, shows the plan and runs one confirmed step at a time on a new Debian. It recognises what is already there and resumes after a failure. Tested against a simulated server, not yet on a new machine.

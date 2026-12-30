@@ -1,0 +1,14 @@
+[Unit]
+Description=AEGIS cópias cifradas para o PC
+After=docker.service aegis-nextcloud-backup.service aegis-immich-backup.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-pc/exportar.py
+UMask=0077
+Nice=10
+PrivateNetwork=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=full
+ReadWritePaths=/etc/aegis-recovery
+TimeoutStartSec=2h

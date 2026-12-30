@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import {ruleName} from './diagnose.mjs';
 
-export type Diagnosis={maintenance?:string|null;at:number;open:boolean;titles:string[];unexplained:string[];repeated:{a:string;b:string;hits:number;total:number}[];
+type Sequence={steps:{at:number;layer:string;text:string}[];layers:string[];first:string|null};
+export type Diagnosis={sequence?:Sequence;maintenance?:string|null;at:number;open:boolean;titles:string[];unexplained:string[];repeated:{a:string;b:string;hits:number;total:number}[];
   hypotheses:{cause:string;strength:'forte'|'possivel'|'fraca';explains:string[];yes:string[];no:string[];steps:string[];note:string|null}[]};
 const strengths={forte:'Provável',possivel:'Possível',fraca:'Pouco provável'};
 const time=(s:number)=>new Date(s*1000).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'});
@@ -26,6 +27,9 @@ export default function Diagnoses({list,ready}:{list:Diagnosis[];ready:boolean})
           {!!h.steps.length&&<details><summary>Como verificar</summary>{h.steps.map(s=><div className="dx-step" key={s}><code>{s}</code>
             <button type="button" onClick={()=>copy(s)}>{copied===s?'Copiado':'Copiar'}</button></div>)}</details>}
         </section>)}
+        {d.sequence&&d.sequence.steps.length>1&&<details><summary>O que aconteceu, por ordem</summary>
+          <p>Primeiro sinal: {d.sequence.first}.{d.sequence.layers.length>1&&' Passou por: '+d.sequence.layers.join(', ')+'.'}</p>
+          <ol className="dx-steps">{d.sequence.steps.map((s,j)=><li key={j}><time>{new Date(s.at*1000).toLocaleTimeString('pt-PT')}</time> <strong>{s.layer}</strong> {s.text}</li>)}</ol></details>}
         {!!d.unexplained.length&&<p><strong>Por explicar:</strong> {d.unexplained.join(', ')}</p>}
         {d.repeated.map(p=><p key={p.a+p.b}>Já se repetiu: {ruleName(p.a)} e depois {ruleName(p.b)}, {p.hits} de {p.total} vezes.</p>)}
       </details>;

@@ -43,6 +43,24 @@ export function patterns(episodes,min=3){
   return out.sort((x,y)=>y.hits/y.total-x.hits/x.total||y.hits-x.hits).slice(0,10);
 }
 
+// A mesma falha vista por todas as fontes, por ordem. A primeira camada a dar sinal costuma ser a mais perto da origem.
+const LAYERS=[[/^docker\./,'Docker'],[/^dns\./,'DNS'],[/^(access|cf)\./,'Rede'],[/^edge\./,'Aplicação'],[/^backup\./,'Cópias']];
+export function sequence(group,{changes=[],boot=null,stops=[]}={}){
+  const start=group[0].first,end=Math.max(...group.map(r=>r.resolved??r.first)),out=[],add=(at,layer,text)=>out.push({at:Math.floor(at),layer,text});
+  for(const [from,to] of stops)if(from<=end&&to>=start-15*MINUTE){add(from,'Servidor','Deixou de haver medições do servidor');add(to,'Servidor','Voltaram as medições do servidor');}
+  if(boot!==null&&boot>=start-15*MINUTE&&boot<=end)add(boot,'Servidor','O Debian arrancou');
+  const near=new Map();
+  for(const c of changes)if(c.at>=start-BEFORE&&c.at<=Math.max(end,start)+MINUTE)near.set(container(c.name)+'@'+Math.floor(c.at/60),c);
+  for(const c of near.values())add(c.at,'Docker',container(c.name)+' mudou');
+  for(const r of group){
+    const layer=LAYERS.find(([p])=>p.test(r.id))?.[1]??'Outro';
+    add(r.first,layer,r.title);
+    if(r.resolved)add(r.resolved,layer,'Encerrado: '+r.title);
+  }
+  const order=out.sort((a,b)=>a.at-b.at).slice(0,30);
+  return {steps:order,layers:[...new Set(order.map(s=>s.layer))],first:order[0]?.layer??null};
+}
+
 export function diagnose(group,{changes=[],boot=null,stops=[],learned=[]}={}){
   const start=group[0].first,ids=group.map(r=>r.id),has=p=>group.filter(r=>r.id.startsWith(p));
   const http=has('edge.http'),errors=has('edge.errors'),tunnel=has('cf.tunnel'),dns=has('dns.'),backup=has('backup.');
@@ -117,7 +135,7 @@ export function diagnose(group,{changes=[],boot=null,stops=[],learned=[]}={}){
   out.sort((x,y)=>rank[x.strength]-rank[y.strength]||y.covers.length-x.covers.length);
   const covered=new Set(out.flatMap(h=>h.strength==='fraca'?[]:h.covers));
   const present=new Set(ids.map(rule));
-  return {at:start,open:group.some(r=>r.state!=='resolved'),titles:group.map(r=>r.title),
+  return {sequence:sequence(group,{changes,boot,stops}),at:start,open:group.some(r=>r.state!=='resolved'),titles:group.map(r=>r.title),
     hypotheses:out.map(({covers,...h})=>h),unexplained:group.filter(r=>!covered.has(r.id)).map(r=>r.title),
     repeated:learned.filter(p=>present.has(p.a)&&present.has(p.b))};
 }

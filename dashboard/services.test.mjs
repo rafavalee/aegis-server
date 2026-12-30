@@ -1,3 +1,11 @@
+import {openPeople} from './dashboard/people.mjs';
+import {describe,openTrail,trail} from './dashboard/trail.mjs';
+import {health} from './dashboard/health.mjs';
+import {exportConfig,importConfig} from './dashboard/config.mjs';
+import {sequence} from './dashboard/diagnose.mjs';
+import {tags} from './dashboard/vault.mjs';
+import {openSettings} from './dashboard/settings.mjs';
+import {openPortal} from './dashboard/portal.mjs';
 import {habits,openTraffic} from './dashboard/traffic.mjs';
 import {asks} from './dashboard/notify.mjs';
 import test from 'node:test';
@@ -103,4 +111,59 @@ test('Escalonamento · só segue a regra e um nome de container válido',()=>{
   assert.deepEqual(asks({plans,recoveries:[{at:T-10,target:'web-1',result:'falhou'},{at:T-10,target:'b',result:'recuperado'},{at:T-9999,target:'c',result:'falhou'}]},T),
     [{key:'u1:site',kind:'site',name:'web-1'},{key:'u2:dns',kind:'dns',name:null},{key:'u4:tunnel',kind:'tunnel',name:null},{key:'falhou:'+(T-10),kind:'falhou',name:'web-1'}]);
   assert.deepEqual(asks({},T),[]);
+});
+test('Contas · criar, limitar às aplicações, mudar e remover',async()=>{
+  const db=new DatabaseSync(':memory:'),p=openPeople(db,()=>T),pw='uma palavra passe comprida';
+  const make=x=>p.change({action:'criar',name:'mae',areas:['apps','atmosphere'],apps:['immich'],password:pw,...x}).then(r=>r[0]);
+  for(const bad of [{name:'Mãe'},{name:'a'},{name:undefined},{areas:[]},{areas:['vault']},{areas:['core','core']},{apps:['outra']},{apps:'immich'},{password:'curta'},{action:'admin'}])assert.notEqual(await make(bad),200,JSON.stringify(bad));
+  assert.deepEqual(p.list(),[]);
+  assert.equal(await make({}),200);
+  assert.equal(await make({}),409);
+  assert.deepEqual(p.list(),[{name:'mae',areas:['atmosphere','apps'],apps:['immich'],mfa:false,created:T}]);
+  const hash=()=>db.prepare('SELECT password FROM ac_user').get().password,old=hash();
+  assert.ok(!old.includes(pw));
+  assert.equal((await p.change({action:'palavra-passe',name:'mae',password:pw}))[0],200);assert.notEqual(hash(),old);
+  assert.equal((await p.change({action:'permissoes',name:'mae',areas:['core'],apps:null}))[0],200);
+  assert.deepEqual([p.list()[0].areas,p.appsOf('mae')],[['core'],null]);
+  db.exec("INSERT INTO ac_app VALUES ('mae','{')");
+  assert.deepEqual(p.appsOf('mae'),[],'uma lista estragada não abre tudo');
+  assert.equal((await p.change({action:'remover',name:'mae'}))[0],200);
+  assert.deepEqual([p.list().length,(await p.change({action:'remover',name:'mae'}))[0],db.prepare('SELECT count(*) n FROM ac_app').get().n],[0,404,0]);
+});
+test('Registo de alterações · guarda a ação e junta as outras origens',()=>{
+  const db=new DatabaseSync(':memory:'),t=openTrail(db);
+  t.add(T,'Principal','/api/autonomy/regras/site');t.add(T+1,'Principal','/api/avisos/vistos');t.add(T+2,'Principal','/api/nova');
+  assert.deepEqual(t.rows().map(r=>r.what),['Alteração não catalogada','Mudou a regra site']);
+  assert.equal(describe('/api/shield/incidents/0a1b2c3d-1111-4222-8333-444455556666/actions'),'Anotou o incidente 0a1b2c3d');
+  const all=trail({changes:t.rows(),recoveries:[{at:T+9,target:'web-1',result:'recuperado'}],decisions:[{at:T+5,verdict:'recusa',title:'Site'}],releases:[T+7]});
+  assert.deepEqual(all.map(r=>r.kind),['terminal','terminal','autonomy','dashboard','dashboard']);
+});
+test('Saúde · uma recolha calada, estragada ou por instalar não parecem iguais',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'saude-')),put=(f,v)=>writeFileSync(join(dir,f),typeof v==='string'?v:JSON.stringify(v));
+  put('docker.json',{at:T-10});put('posture.json',{at:T-9999});put('access.json','{');
+  const h=health({shield:dir,edge:dir,perimeter:join(dir,'nada'),reports:join(dir,'nada')},T,{host:T-5,shield:null}),by=n=>h.sources.find(s=>s.name===n).state;
+  assert.deepEqual(['Telemetria do servidor','Shield, avaliação dos incidentes','Inventário Docker','Estado do servidor','SSH, sudo e tailnet','Túneis Cloudflare'].map(by),['ok','broken','ok','late','broken','absent']);
+  assert.equal(h.late,3);
+});
+test('Configuração · vai e volta igual, e um ficheiro mau não muda nada',()=>{
+  const build=()=>{const db=new DatabaseSync(':memory:'),s=openSettings(db),p=openPortal(db),a=openAutonomy(db);return {db,settings:()=>s,portal:()=>p,autonomy:()=>a};};
+  const one=build(),two=build();
+  one.settings().change({revision:0,muted:['docker'],quiet:{from:23,to:8},suspended:false,always:['dns']});one.portal().change({revision:0,order:['immich'],favourites:['immich']});
+  one.autonomy().change('site',{revision:0,enabled:false,minutes:30,hours:null});
+  const file=JSON.parse(JSON.stringify(exportConfig(one,T*1000)));
+  assert.equal(importConfig(two,file,two.db),200);
+  assert.deepEqual(exportConfig(two,T*1000),file);
+  const before=JSON.stringify(exportConfig(two,T*1000));
+  for(const bad of [null,{},{...file,schema:2},{...file,settings:{}},{...file,portal:{order:['x'],favourites:[]}},{...file,rules:{site:{enabled:true,minutes:1}}},{...file,settings:{...file.settings,muted:[]},rules:{outra:{}}}])assert.equal(importConfig(two,bad,two.db),400);
+  assert.equal(JSON.stringify(exportConfig(two,T*1000)),before);
+});
+test('Diagnóstico · a sequência junta as camadas por ordem',()=>{
+  const row=(id,first,resolved=null)=>({uid:id,id,title:id,first,resolved,state:resolved?'resolved':'active'});
+  const s=sequence([row('dns.disabled',T),row('edge.http0',T+60,T+600)],{changes:[{at:T-120,name:'pihole-1'},{at:T-118,name:'pihole-1'},{at:T-9999,name:'velho'}]});
+  assert.deepEqual([s.first,s.layers,s.steps.map(x=>x.at-T)],['Docker',['Docker','DNS','Aplicação'],[-120,0,60,600].map((x,i)=>i===0?s.steps[0].at-T:x)]);
+  assert.equal(sequence([row('edge.http0',T)]).steps.length,1);
+});
+test('Vault · etiquetas do Nextcloud, sem as invisíveis',()=>{
+  const r=(id,name,see='true')=>`<d:response><d:propstat><d:prop><oc:id>${id}</oc:id><oc:display-name>${name}</oc:display-name><oc:user-visible>${see}</oc:user-visible></d:prop></d:propstat></d:response>`;
+  assert.deepEqual(tags('<d:multistatus><d:response><d:href>/x/</d:href></d:response>'+r(2,'Universidade &amp; TAC')+r(1,'Casa')+r(3,'oculta','false')+'</d:multistatus>'),[{id:'1',name:'Casa'},{id:'2',name:'Universidade & TAC'}]);
 });

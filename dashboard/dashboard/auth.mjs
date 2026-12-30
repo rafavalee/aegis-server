@@ -145,5 +145,19 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}, listAccou
     const who = account(request);
     response.json(who ? { name: who.name, admin: false, areas: who.areas } : { name: null, admin: true, areas: null });
   });
-  return { sessionId, origin, may(request, area) { const who = account(request); return who === null || Boolean(who?.areas.includes(area)); }, active(){prune();return sessions.size;} };
+  // Mudar contas pede outra vez a palavra-passe principal, e o segundo fator se estiver ligado. Conta para o mesmo limite do login.
+  async function confirm({ password, code } = {}) {
+    prune();
+    if (checking || attempts.length >= 8) return false;
+    attempts.push(Date.now());
+    checking = true;
+    try {
+      const own = record(), good = await passwordVerifier(own.password)(password);
+      const step = good && own.secret ? totpStep(own.secret, code?.replace?.(/ /g, ''), usedStep.get(null) ?? 0) : null;
+      if (!good || (own.secret && step === null)) { event('failed'); return false; }
+      if (step !== null) usedStep.set(null, step);
+      return true;
+    } finally { checking = false; }
+  }
+  return { sessionId, origin, confirm, needsCode: () => Boolean(record().secret), who(request) { return label(sessions.get(sessionId(request))); }, account, may(request, area) { const who = account(request); return who === null || Boolean(who?.areas.includes(area)); }, active(){prune();return sessions.size;} };
 }
