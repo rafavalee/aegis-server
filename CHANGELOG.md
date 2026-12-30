@@ -12,6 +12,7 @@
 - `wifi` turns off power saving on the server's Wi-Fi card and brings the link back when it drops. On 2026-12-30 the card lost the router at 20:37 and stayed offline until a reboot at 20:49.
 - The audit recognises units written by the extension installer and accounts locked in MariaDB.
 - Copies to the PC resume after a dropped connection and use at most 12 Mbit/s.
+- `partilhas.sh` gives the public sharing gateway its own network, away from the database and Redis of Nextcloud. It compares the shared file before and after, and restores the networks if anything differs.
 - `isolamento.py` tests from inside each container which databases it can reach. `experiments/autonomy/isolado.py` tests the recovery executor with real Docker and disposable containers.
 
 ## 2026-12-30 · Guided installer

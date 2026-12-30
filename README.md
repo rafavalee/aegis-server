@@ -129,7 +129,7 @@ The reboot durations are measured between completed probes. The observer samples
 | **Service integrations** | Nextcloud and Pi-hole credentials are mounted read-only from private host files. The dashboard container runs as a non-root UID with dropped capabilities and reads exported Docker inventory. |
 | **Recovery** | A Nextcloud archive was restored into a separate test stack. The Windows observer logs independently of the server. Automatic Pi-hole recovery was verified after reboot. |
 
-The current application is a private prototype with one main account and optional read-only accounts. Encrypted backups of Chérie and of the infrastructure reach a separate PC. Those of Nextcloud and Immich are prepared, but that transfer is not confirmed yet. On 30 December the last copies of Nextcloud, Chérie, Immich and Atmosphere were restored in isolation on the server in 65 s. Off-site recovery remains open.
+The current application is a private prototype with one main account and optional read-only accounts. Encrypted backups of Chérie, the infrastructure, Nextcloud and Immich reach a separate PC in the same house. On 30 December the last copies of Nextcloud, Chérie, Immich and Atmosphere were restored in isolation on the server in 65 s. Off-site recovery remains open.
 
 The server depends on its Wi-Fi card. On 30 December it lost the network for about 12 minutes and took the public sites with it. A watchdog now tries to bring the link back, and moving to cable is the lasting fix.
 

@@ -49,7 +49,7 @@ if ($Verificar) {
   if ($erradas) { exit 1 } else { exit 0 }
 }
 if ($Agendar) {
-  $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`""
+  $acao = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Servidor $Servidor"
   Register-ScheduledTask -TaskName 'AEGIS Copias do servidor' -Action $acao -Trigger (New-ScheduledTaskTrigger -Daily -At '20:30') -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable) -Force | Out-Null
   Write-Host 'Agendado para as 20:30, todos os dias.'; exit 0
 }
