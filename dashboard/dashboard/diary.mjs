@@ -36,6 +36,13 @@ export function openDiary(db){
       db.prepare('INSERT OR IGNORE INTO iq_report VALUES (?,?,?,?)').run(kind,day,Math.floor(at),body);
       db.prepare('DELETE FROM iq_report WHERE at<?').run(Math.floor(at-KEEP));
     },
+    // Desde quando há registo: antes disso, a ausência de incidentes não quer dizer nada.
+    since(){
+      const first=[];
+      for(const sql of ['SELECT min(day) AS t FROM shield_days','SELECT min(first) AS t FROM iq_episode'])try{first.push(db.prepare(sql).get().t);}catch{}
+      const known=first.filter(Number.isFinite);
+      return known.length?Math.min(...known):null;
+    },
     reports:()=>db.prepare('SELECT kind,day,at FROM iq_report ORDER BY at DESC, kind').all(),
     report:(kind,day)=>db.prepare('SELECT body FROM iq_report WHERE kind=? AND day=?').get(kind,day)?.body??null,
   };

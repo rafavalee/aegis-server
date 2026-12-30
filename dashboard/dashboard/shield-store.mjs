@@ -2,6 +2,9 @@ import {calendar,monitors} from './overview.mjs';
 import {createHash} from 'node:crypto';
 import {audit,evaluateAccess} from './access.mjs';
 import {publish,delivery} from './notify.mjs';
+import {openSettings} from './settings.mjs';
+import {openPortal} from './portal.mjs';
+import {openCapacity} from './capacity.mjs';
 import {nexus} from './nexus.mjs';
 import {openInventory,networkFindings} from './inventory.mjs';
 import {readAccounts} from './accounts.mjs';
@@ -37,6 +40,10 @@ export function openShield(file){
     try{catalogue=openInventory(db);}catch{console.error('Nexus: inventário indisponível.');}
     let autonomy;
     try{autonomy=openAutonomy(db);}catch{console.error('Autonomy: armazenamento indisponível.');}
+    let settings;
+    try{settings=openSettings(db);}catch{console.error('Settings: preferências indisponíveis.');}
+    let portal,capacity;
+    try{portal=openPortal(db);capacity=openCapacity(db);}catch{console.error('Portal: preferências indisponíveis.');}
     let diary;
     try{diary=openDiary(db);}catch{console.error('Intelligence: memória indisponível.');}
     let view=null;
@@ -53,6 +60,9 @@ export function openShield(file){
       accounts:()=>readAccounts(db),
       diary:()=>diary??null,
       autonomy:()=>autonomy??null,
+      settings:()=>settings??null,
+      portal:()=>portal??null,
+      capacity:()=>capacity??null,
       read:()=>view,
       discover(input,now){
         try{catalogue?.observe({...input,tail:view?.access?.tail?{at:view.access.at,peers:view.access.tail.peers}:null},now);}
@@ -101,6 +111,7 @@ export function openShield(file){
           issues.sort((a,b)=>priority[a.level]-priority[b.level]);
         }
         const notifications=delivery();
+        try{settings?.delivered(notifications);}catch{console.error('Settings: entrega não gravada.');}
         const checks=monitors(input,issues,docker,cf,edge,access,notifications);
         const body=JSON.stringify(next);
         const days=recordDay(now,ledger.rows,next.rows,checks,()=>{
@@ -137,7 +148,7 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
       if(accessData){try{access=accessData();}catch{}}
       store.record({...(accessData?{accessData:access,active:activeSessions?.()}:{}),...(edgeData?{edgeData:reportEdge}:{}),...(cloud?{cloud:perimeterReport}:{}),...(containers?{containers:report}:{}),now:clock(),blocking:value?.data?.blocking?.blocking,measuredAt:value?.measuredAt,
         backup:b.status==='fulfilled'?b.value:null});
-      try{publish(store.read());}catch{console.error("Shield: publicação de alertas indisponível.");}
+      try{const p=store.settings();publish(store.read(),p?.read(),p?.current(clock()));}catch{console.error("Shield: publicação de alertas indisponível.");}
       failed=false;
       if(network){
         const found=await network().catch(()=>null);
@@ -158,5 +169,5 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
     const view=store.read();
     const age=clock()-(view?.at??0);
     return failed || age<0 || age>90 ? null:view;
-  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
+  },inventory:()=>store.inventory(clock()),diary:()=>store.diary(),accounts:()=>store.accounts(),autonomy:()=>store.autonomy(),settings:()=>store.settings(),portal:()=>store.portal(),capacity:()=>store.capacity(),classify:(id,body)=>store.classify(id,body,clock()),close(){closed=true;clearTimeout(timer);store.close();}};
 }

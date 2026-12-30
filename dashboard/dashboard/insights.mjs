@@ -1,4 +1,5 @@
 import {diagnoses,gaps,patterns} from './diagnose.mjs';
+import {during} from './settings.mjs';
 // V15 Intelligence. Estatística e regras locais, sem serviços externos nem modelos.
 const median=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
 
@@ -28,7 +29,7 @@ export function diskForecast(points){
 const METRICS=[['cpu','CPU do servidor','%',5],['ram','Memória usada','GiB',0.3],['temperature','Temperatura do CPU','°C',3],
   ['room','Temperatura do quarto','°C',1],['humidity','Humidade do quarto','%',4]];
 
-export function analyse({host,room,rows,nexus,now,recent,boot=null,changes=[],episodes}){
+export function analyse({host,room,rows,nexus,now,recent,boot=null,changes=[],episodes,windows=[],extra=[]}){
   // A memória guarda 90 dias. Sem ela, usa os incidentes que o Shield ainda tem.
   const past=(episodes?.length?episodes:(rows??[])).filter(r=>r.id);
   const learned=patterns(past.map(r=>({rule:r.id,first:r.first})));
@@ -46,9 +47,10 @@ export function analyse({host,room,rows,nexus,now,recent,boot=null,changes=[],ep
     action:m.id==='room'||m.id==='humidity'?'Verifica ventilação, aquecimento ou a posição do sensor.':'Consulta o histórico no Core e os contentores ativos.'});
   if(disk?.daysLeft!==null&&disk?.daysLeft<30)suggestions.push({level:'urgent',title:'Disco pode encher em cerca de '+disk.daysLeft+' dias',
     action:'Revê retenções de backup e volumes Docker antes de apagar qualquer ficheiro.'});
+  suggestions.push(...extra);
   const day=(rows??[]).filter(r=>r.first>now-86400);
   return {at:now,metrics,disk,suggestions,learned,
-    diagnoses:diagnoses(past,{boot,changes,stops:gaps(recent),learned},now),
+    diagnoses:diagnoses(past,{boot,changes,stops:gaps(recent),learned},now).map(d=>({...d,maintenance:during(windows,d.at)?.note??null})),
     sources:{host:!!host,room:!!room,incidents:!!rows,nexus:!!nexus},
     summary:{newIncidents:day.length,open:open.length,resolved:(rows??[]).filter(r=>r.resolved>now-86400).length,
       devices:nexus?.devices.length??null,online:nexus?.devices.filter(d=>d.online).length??null}};

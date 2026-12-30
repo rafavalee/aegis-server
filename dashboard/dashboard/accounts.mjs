@@ -1,6 +1,6 @@
 // V16 · Contas só de leitura, criadas no terminal do servidor. A conta principal fica fora desta tabela.
 export const AREAS={
-  core:['servidor'],atmosphere:['atmosphere','room-device'],link:['nexus','link'],pihole:['pihole','shield'],
+  core:['servidor'],atmosphere:['atmosphere','room-device'],link:['nexus','link','portal'],pihole:['pihole','shield'],
   intel:['intelligence'],autonomy:['autonomy'],ensaios:['ensaios'],
 };
 // O Vault usa a credencial Nextcloud do dono: nunca é atribuível.
@@ -8,11 +8,13 @@ export const areaOf=path=>{
   const name=/^\/api\/([a-z-]+)(?:\/|$)/.exec(path.toLowerCase())?.[1];
   return Object.keys(AREAS).find(area=>AREAS[area].includes(name))??null;
 };
+// Que página depende de uma rota. O Vault não é atribuível, mas também se pode desligar.
+export const moduleOf=path=>/^\/api\/vault(?:\/|$)/i.test(path)?'vault':areaOf(path);
 // Recusa por omissão: uma rota nova só abre a estas contas depois de entrar na lista.
 export function allows(account,method,path){
   if(!account)return true;
   if(!['GET','HEAD'].includes(method))return false;
-  if(path==='/api/eu')return true;
+  if(path==='/api/eu'||path==='/api/modulos')return true;
   if(/^\/(?:assets\/[\w.-]+|[\w.-]*)$/.test(path)&&!/^\/api/i.test(path))return true;
   const area=areaOf(path);
   return area!==null&&account.areas.includes(area);

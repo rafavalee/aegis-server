@@ -1,0 +1,9 @@
+[Unit]
+Description=Cherie Studio Database Backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/cherie-backup.sh
+UMask=0077

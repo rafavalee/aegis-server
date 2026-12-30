@@ -1,0 +1,17 @@
+[Unit]
+Description=AEGIS Atmosphere MQTT broker
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+[Service]
+User=mosquitto
+ExecStart=/usr/sbin/mosquitto -c /etc/mosquitto/atmosphere/mosquitto.conf
+UMask=0077
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+[Install]
+WantedBy=multi-user.target

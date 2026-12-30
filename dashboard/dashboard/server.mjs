@@ -9,7 +9,20 @@ import { readNeighbors, readRouter } from './inventory.mjs';
 import { analyse, digestSummary } from './insights.mjs';
 import { notices } from './autonomy.mjs';
 import { gaps } from './diagnose.mjs';
+import { AREAS as NOTICE_AREAS, MODULES } from './settings.mjs';
+import { diskGrowth, restarts, webTrends } from './trends.mjs';
+import { readPosture } from './posture.mjs';
 import { writeReports } from './reports.mjs';
+import { printable } from './printable.mjs';
+import { apps } from './portal.mjs';
+import { capacity, capacityAdvice } from './capacity.mjs';
+import { compareReleases } from './releases.mjs';
+import { agenda } from './agenda.mjs';
+import { readExtensions } from './extensions.mjs';
+import { meter } from './usage.mjs';
+import { readFleet } from './fleet.mjs';
+import { moduleOf } from './accounts.mjs';
+import { csv, growth, periods } from './periods.mjs';
 import { hostSampler } from './host.mjs';
 import { createHostHistory, historyWindows } from './host-history.mjs';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
@@ -22,15 +35,23 @@ import { readLive } from './live.mjs';
 import { recovery } from './recovery.mjs';
 import { readDrills } from './drills.mjs';
 
+// As pastas só mudam na demonstração. Em produção são as montagens do container.
+const EDGE = process.env.AEGIS_EDGE_DIR ?? '/edge', SHIELD = process.env.AEGIS_SHIELD_DIR ?? '/shield', PERIMETER = process.env.AEGIS_PERIMETER_DIR ?? '/perimeter';
 const root = realpathSync(process.env.AEGIS_ENSAIOS ?? './ensaios');
 const app = express();
 app.disable('x-powered-by');
+const usage = meter();
+app.use(usage.middleware);
 const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 3 }),
   process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash',kind=>shield?.audit(kind),()=>shield?.accounts()??[]);
 app.use('/api', (_request, response, next) => {
   response.set('Cache-Control', 'no-store');
   next();
 });
+const modulesOff = () => { try { return shield?.settings()?.read().off ?? []; } catch { return []; } };
+// Uma página desligada também deixa de responder: escondê-la só no menu não chegava.
+app.use('/api', (request, response, next) => modulesOff().includes(moduleOf(request.originalUrl.split('?')[0])) ? response.status(404).json({ error: 'Módulo desligado nas preferências.' }) : next());
+app.get('/api/modulos', (_request, response) => response.json({ off: modulesOff() }));
 
 const reportDir = resolve(process.env.AEGIS_REPORT_DIR ?? resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'));
 vaultRoutes(app);
@@ -65,12 +86,12 @@ app.get('/api/nexus/rede', async (_request, response) => {
 // Cada fonte falha sozinha: a ausência de uma não impede as restantes.
 async function networkSources() {
   const now = Math.floor(Date.now()/1000);
-  const file = (name, read) => { try { return read(JSON.parse(readFileSync('/edge/' + name, 'utf8')), now); } catch { return null; } };
+  const file = (name, read) => { try { return read(JSON.parse(readFileSync(EDGE + '/' + name, 'utf8')), now); } catch { return null; } };
   const [lan, room] = await Promise.all([lanList().catch(() => null),
     fetch('http://127.0.0.1:8123/status', { redirect: 'error', signal: AbortSignal.timeout(4500) })
       .then(async r => r.ok ? (await r.json()).state : null).catch(() => null)]);
   // O ficheiro só desaparece quando o coletor é retirado de propósito.
-  return { removed: !existsSync('/edge/nexus.json'), neighbors: file('nexus.json', readNeighbors), router: file('router.json', readRouter), lan, room };
+  return { removed: !existsSync(EDGE + '/nexus.json'), neighbors: file('nexus.json', readNeighbors), router: file('router.json', readRouter), lan, room };
 }
 app.get('/api/nexus/inventario', (_request, response) => {
   const view = shield?.inventory();
@@ -96,10 +117,10 @@ if(process.env.AEGIS_SHIELD_DB){
   try{
     const {startShield}=await import('./shield-store.mjs');
     shield=startShield({file:process.env.AEGIS_SHIELD_DB,dns:piData.filterState,backup:()=>recovery(reportDir),
-      accessData:()=>JSON.parse(readFileSync('/edge/access.json','utf8')),activeSessions:auth.active,network:networkSources,
-      edgeData:()=>JSON.parse(readFileSync('/edge/report.json','utf8')),
-      cloud:()=>JSON.parse(readFileSync('/perimeter/report.json','utf8')),
-      containers:()=>JSON.parse(readFileSync('/shield/docker.json','utf8'))});
+      accessData:()=>JSON.parse(readFileSync(EDGE+'/access.json','utf8')),activeSessions:auth.active,network:networkSources,
+      edgeData:()=>JSON.parse(readFileSync(EDGE+'/report.json','utf8')),
+      cloud:()=>JSON.parse(readFileSync(PERIMETER+'/report.json','utf8')),
+      containers:()=>JSON.parse(readFileSync(SHIELD+'/docker.json','utf8'))});
   }catch{console.error('Shield: armazenamento indisponivel.');}
 }
 app.get('/api/shield/incidents',(_request,response)=>{
@@ -120,6 +141,12 @@ app.post('/api/shield/incidents/:uid/actions',(req,res,next)=>{
       return res.json(shield.read());
     }catch{return res.sendStatus(503);}
   });
+});
+const posture = () => readPosture(JSON.parse(readFileSync(SHIELD + '/posture.json', 'utf8')), Date.now()/1000);
+app.get('/api/shield/extensoes', (_request, response) => response.json(readExtensions(SHIELD + '/extensoes', Date.now()/1000)));
+app.get('/api/shield/servidor', (_request, response) => {
+  try { return response.json(posture()); }
+  catch { return response.status(503).json({ error: 'Estado do servidor indisponível.' }); }
 });
 app.get('/api/pihole', async (_request, response) => {
   const value = await piData();
@@ -197,9 +224,14 @@ async function intelligence() {
     const r = await fetch('http://127.0.0.1:8123/history/7d', { redirect: 'error', signal: AbortSignal.timeout(4500) });
     if (r.ok) room = (await r.json()).rows;
   } catch {}
-  const view = shield?.read();
-  return analyse({ recent, episodes, changes, boot: bootTime(), host: points, room: Array.isArray(room) ? room : null, rows: view?.rows ?? null,
-    nexus: view?.nexus ?? null, now: Math.floor(Date.now()/1000) });
+  const view = shield?.read(), now = Math.floor(Date.now()/1000);
+  let server = null, windows = [], advice = [];
+  try { server = posture(); } catch {}
+  try { advice = capacityAdvice(capacityView()); } catch {}
+  try { windows = shield?.settings()?.windows() ?? []; } catch {}
+  const extra = [...webTrends(view?.edge), ...restarts(server), ...diskGrowth(growth(longHistory(), now)), ...advice];
+  return analyse({ windows, extra, recent, episodes, changes, boot: bootTime(), host: points, room: Array.isArray(room) ? room : null, rows: view?.rows ?? null,
+    nexus: view?.nexus ?? null, now });
 }
 // Só a produção escreve o resumo que o relatório diário do Telegram lê.
 const newDevices = view => view?.sources.some(s => s.source === 'vizinhos' && s.fresh) ? view.devices : null;
@@ -221,7 +253,8 @@ function simulate() {
     if (!view || !autonomy) return;
     let stops = [];
     try { stops = gaps(history?.read('24h').points); } catch {}
-    autonomy.run({ rows: view.rows, containers: docker?.items.map(c => c.name) ?? null, at: docker?.at ?? 0,
+    const settings = shield.settings(), moment = Math.floor(Date.now()/1000);
+    autonomy.run({ suspended: (settings?.read().suspended ?? false) || modulesOff().includes('autonomy'), maintenance: settings?.current(moment) ?? null, rows: view.rows, containers: docker?.items.map(c => c.name) ?? null, at: docker?.at ?? 0,
       changes: shield.diary()?.changes() ?? [], boot: bootTime(), stops, now: Math.floor(Date.now()/1000) });
   } catch { console.error('Autonomy: avaliação não concluída.'); }
 }
@@ -243,6 +276,49 @@ app.post('/api/autonomy/regras/:id', ...guarded('autonomy'), (request, response)
     return response.json(shield.autonomy().view(Date.now()/1000));
   } catch { return response.sendStatus(503); }
 });
+app.get('/api/autonomy/agenda', (_request, response) => {
+  const now = Math.floor(Date.now()/1000), soft = read => { try { return read(); } catch { return null; } };
+  const copy = soft(() => recovery(reportDir)), settings = shield?.settings();
+  return response.json({ at: now, tasks: agenda({ posture: soft(posture), drills: readDrills(reportDir), backup: copy?.pc ? { at: copy.pc } : null, now }),
+    windows: soft(() => settings.windows().filter(w => w.finish > now).reverse()) ?? [],
+    releases: soft(() => compareReleases({ changes: shield.diary().changes(), hours: longHistory(), episodes: shield.diary().episodes(), windows: settings?.windows() ?? [], now })) ?? [] });
+});
+const portal = () => {
+  const now = Date.now()/1000, diary = shield.diary();
+  return { revision: shield.portal().read().revision, apps: apps({ view: shield.read(), choice: shield.portal().read(), episodes: diary?.episodes(), since: diary?.since() ?? null, now }) };
+};
+app.get('/api/portal', (_request, response) => {
+  try { return response.json(portal()); } catch { return response.status(503).json({ error: 'Portal indisponível.' }); }
+});
+app.post('/api/portal', ...guarded('portal'), (request, response) => {
+  try {
+    const status = shield.portal().change(request.body);
+    return status === 200 ? response.json(portal()) : response.sendStatus(status);
+  } catch { return response.sendStatus(503); }
+});
+const preferences = () => {
+  const s = shield.settings(), now = Date.now()/1000;
+  return { ...s.read(), modules: MODULES, areas: NOTICE_AREAS, maintenance: s.current(now), planned: s.windows().filter(w => w.start > now).reverse(), windows: s.windows().filter(w => w.finish <= now).slice(0, 10), deliveries: s.deliveries() };
+};
+app.get('/api/avisos/preferencias', (_request, response) => {
+  try { return response.json(preferences()); } catch { return response.status(503).json({ error: 'Preferências indisponíveis.' }); }
+});
+app.post('/api/avisos/preferencias', ...guarded('avisos'), (request, response) => {
+  try {
+    const status = shield.settings().change(request.body);
+    if (status !== 200) return response.sendStatus(status);
+    simulate();
+    return response.json(preferences());
+  } catch { return response.sendStatus(503); }
+});
+app.post('/api/avisos/manutencao', ...guarded('avisos'), (request, response) => {
+  try {
+    const status = shield.settings().maintain(request.body, Date.now()/1000);
+    if (status !== 200) return response.sendStatus(status);
+    simulate();
+    return response.json(preferences());
+  } catch { return response.sendStatus(503); }
+});
 app.get('/api/avisos', (_request, response) => {
   try {
     const now = Math.floor(Date.now()/1000), diary = shield.diary(), autonomy = shield.autonomy();
@@ -257,7 +333,7 @@ app.post('/api/avisos/vistos', ...guarded('avisos'), (request, response) => {
 async function keepReports() {
   try {
     const diary = shield?.diary();
-    if (diary && shield.read()) writeReports(diary, await intelligence(), Math.floor(Date.now()/1000));
+    if (diary && shield.read()) writeReports(diary, await intelligence(), Math.floor(Date.now()/1000), { hours: longHistory() });
   } catch { console.error('Intelligence: relatório não guardado.'); }
 }
 setTimeout(keepReports, 90000).unref();
@@ -267,12 +343,40 @@ app.get('/api/intelligence/relatorios', (_request, response) => {
 });
 app.get('/api/intelligence/relatorios/:kind/:day', (request, response) => {
   const { kind, day } = request.params;
-  if (!['diario', 'semanal'].includes(kind) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return response.sendStatus(404);
+  if (!['diario', 'semanal', 'mensal'].includes(kind) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return response.sendStatus(404);
   try {
     const body = shield.diary().report(kind, day);
     if (!body) return response.sendStatus(404);
+    if (request.query.ver === '1') return response.type('html').send(printable(body));
     return response.type('text/markdown').attachment('aegis-' + kind + '-' + day + '.md').send(body);
   } catch { return response.sendStatus(503); }
+});
+// A última leitura de cada dia fica guardada um ano. O coletor só publica o estado atual.
+function keepSizes() {
+  try { shield?.capacity()?.record(posture()); } catch { /* Sem relatório, este dia fica em branco. */ }
+}
+setTimeout(keepSizes, 30000).unref();
+setInterval(keepSizes, 600000).unref();
+const capacityView = () => {
+  const store = shield?.capacity();
+  let server = null;
+  try { server = posture(); } catch {}
+  return capacity({ hours: longHistory(), sizes: store?.sizes() ?? [], disks: store?.disks() ?? [], posture: server, now: Math.floor(Date.now()/1000) });
+};
+app.get('/api/intelligence/capacidade', (_request, response) => {
+  try { return response.json(capacityView()); } catch { return response.status(503).json({ error: 'Capacidade indisponível.' }); }
+});
+const longHistory = () => { try { return history?.hours(200) ?? []; } catch { return []; } };
+app.get('/api/intelligence/periodos', (_request, response) => {
+  try {
+    const diary = shield?.diary();
+    return response.json(periods({ hours: longHistory(), episodes: diary?.episodes(), since: diary?.since() ?? null, now: Math.floor(Date.now()/1000) }));
+  } catch { return response.status(503).json({ error: 'Períodos indisponíveis.' }); }
+});
+app.get('/api/intelligence/metricas.csv', (_request, response) => {
+  const rows = longHistory();
+  if (!rows.length) return response.status(503).json({ error: 'Ainda sem horas fechadas.' });
+  return response.type('text/csv').attachment('aegis-metricas.csv').send(csv(rows));
 });
 app.get('/api/intelligence', async (_request, response) => {
   response.json(await intelligence());
@@ -308,6 +412,13 @@ async function refreshHost() {
   hostTimer = setTimeout(refreshHost, 15000).unref();
 }
 refreshHost();
+app.get('/api/servidor/frota', (_request, response) => {
+  const file = SHIELD + '/frota.json';
+  if (!existsSync(file)) return response.json({ at: 0, stale: false, machines: [] });
+  try { return response.json(readFleet(JSON.parse(readFileSync(file, 'utf8')), Date.now()/1000)); }
+  catch { return response.status(503).json({ error: 'Estado das máquinas indisponível.' }); }
+});
+app.get('/api/servidor/dashboard', (_request, response) => response.json(usage.read([process.env.AEGIS_SHIELD_DB, process.env.AEGIS_HOST_HISTORY])));
 app.get('/api/servidor', (_request, response) => response.json(host));
 
 function snapshot() {

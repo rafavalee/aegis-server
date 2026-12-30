@@ -1,0 +1,14 @@
+[Unit]
+Description=AEGIS encrypted Immich backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-immich/backup.py copiar
+UMask=0077
+Nice=15
+IOSchedulingClass=idle
+PrivateTmp=true
+NoNewPrivileges=true
+TimeoutStartSec=6h

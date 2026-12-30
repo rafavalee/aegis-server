@@ -1,6 +1,8 @@
 import {useEffect,useState} from 'react';
 import {reportText} from './insights.mjs';
 import {ruleName} from './diagnose.mjs';
+import Periods from './Periods';
+import Capacity from './Capacity';
 import Diagnoses,{type Diagnosis} from './Diagnoses';
 
 type Metric={id:string;name:string;unit:string;state:'normal'|'anomaly'|'insufficient';value?:number;usual?:number;samples:number};
@@ -60,6 +62,8 @@ export default function Intelligence(){
         </li>)}</ul>
         <small>{data.disk?(data.disk.daysLeft===null?'Espaço em disco sem descida relevante.':'Ao ritmo atual, o disco dura cerca de '+data.disk.daysLeft+' dias.'):'Previsão de disco: precisa de um dia de histórico.'}</small>
       </div>
+      <Periods/>
+      <Capacity/>
       <div className="access-panel nexus">
         <h2>Sugestões</h2>
         {!data.suggestions.length&&<p>Sem sugestões neste momento.</p>}
@@ -74,8 +78,8 @@ export default function Intelligence(){
       <div className="access-panel nexus">
         <h2>Relatórios guardados</h2>
         {!saved.length&&<p>O primeiro fica pronto às 7h.</p>}
-        <ul className="nexus-changes">{saved.slice(0,14).map(r=><li key={r.kind+r.day}><a href={'/api/intelligence/relatorios/'+r.kind+'/'+r.day}>{r.kind==='diario'?'Diário':'Semanal'} · {r.day.split('-').reverse().join('/')}</a></li>)}</ul>
-        <small>Todos os dias a partir das 7h e às segundas um resumo da semana. Ficam só no servidor, durante 90 dias.</small>
+        <ul className="nexus-changes">{saved.slice(0,14).map(r=><li key={r.kind+r.day}><a href={'/api/intelligence/relatorios/'+r.kind+'/'+r.day+'?ver=1'}>{r.kind==='diario'?'Diário':r.kind==='semanal'?'Semanal':'Mensal'} · {r.day.split('-').reverse().join('/')}</a> <a href={'/api/intelligence/relatorios/'+r.kind+'/'+r.day} aria-label={'Descarregar o texto de '+r.day}><small>.md</small></a></li>)}</ul>
+        <small>Todos os dias a partir das 7h, às segundas um resumo da semana e no dia 1 o do mês. Abre um para o ler ou guardar em PDF. Ficam só no servidor, durante 90 dias.</small>
       </div>
     </>}
   </section>;

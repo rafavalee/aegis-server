@@ -1,0 +1,28 @@
+# Uma etiqueta v* cria um rascunho de release. Só fica público quando o aprovares no GitHub.
+name: Draft release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test && npm ci --no-fund --no-audit && npm run build
+        working-directory: dashboard
+      - run: node --no-warnings demo/smoke.mjs
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
+          git archive --format=tar.gz --prefix="aegis-$TAG/" -o "aegis-$TAG.tar.gz" "$TAG"
+          sha256sum "aegis-$TAG.tar.gz" > "aegis-$TAG.tar.gz.sha256"
+          gh release create "$TAG" --draft --verify-tag --title "AEGIS $TAG" --notes-file notes.md "aegis-$TAG.tar.gz" "aegis-$TAG.tar.gz.sha256"

@@ -1,0 +1,8 @@
+[Unit]
+Description=AEGIS server posture every 30 minutes
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=30min
+AccuracySec=1min
+[Install]
+WantedBy=timers.target

@@ -15,7 +15,7 @@ class TestEdge(unittest.TestCase):
             for i in range(13):
                 t=1800000000+i*300
                 r=edge.history(db,dict(at=t,end=t-300,probes=[{'code':c} for c in (503,404,200)],
-                  traffic=[{'recent':{'requests':120 if i==12 else 10}},{},{}]))
+                  traffic=[{'recent':{'requests':600 if i==12 else 10}},{},{}]))
                 self.assertEqual(r['probes'][1]['failures'],0)
                 if i<12:self.assertIsNone(r['traffic'][0]['spike'])
             self.assertTrue(r['traffic'][0]['spike'])
@@ -24,6 +24,13 @@ class TestEdge(unittest.TestCase):
             r=edge.history(db,dict(at=t,end=t-300,probes=[{'code':0} for _ in range(3)],traffic=[{}, {}, {}]))
             self.assertEqual(r['probes'][0]['failures'],1)
             self.assertEqual(db.execute('select count(*) from samples').fetchone()[0],1)
+
+    def test_one_visit_is_not_a_spike(self):
+        with closing(sqlite3.connect(':memory:')) as db:
+            for i,n in enumerate([7]*12+[130,132,137,226]):
+                t=1800000000+i*300
+                r=edge.history(db,dict(at=t,end=t-300,probes=[{'code':c} for c in (200,404,200)],traffic=[{'recent':{'requests':n}},{},{}]))
+            self.assertIs(r['traffic'][0]['spike'],False)
 
     @patch('edge.request',side_effect=TimeoutError())
     def test_outage(self,request):

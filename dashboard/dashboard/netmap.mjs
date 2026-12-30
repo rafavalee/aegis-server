@@ -25,7 +25,8 @@ export function serviceName(name){
 }
 // V14.2: router ao centro da casa, servidor como ponto de observação, relações lógicas à direita.
 export const canvas={width:1160,height:680};
-export function place({devices=[],services=[]}){
+export function place({devices=[],services=[],tall=false}){
+  if(tall)return portrait(devices,services);
   const router=devices.find(d=>d.role==='router'),server=devices.find(d=>d.role==='servidor');
   const nodes=[{key:'router',group:'casa',x:360,y:340,size:20,device:router?.id??null},
     {key:'server',group:'casa',x:690,y:340,size:26,device:server?.id??null}];
@@ -43,7 +44,7 @@ export function place({devices=[],services=[]}){
     nodes.push({key:'d'+d.id,group:'casa',x:690+i*110,y:520,size:11,device:d.id});links.push(['server','d'+d.id,'logica']);
   });
   devices.filter(d=>d.kind==='tailnet').slice(0,8).forEach((d,i)=>{
-    nodes.push({key:'d'+d.id,group:'externo',x:540+(i%3)*145,y:45+Math.floor(i/3)*55,size:11,device:d.id});links.push(['server','d'+d.id,'logica']);
+    nodes.push({key:'d'+d.id,group:'externo',x:650+(i%2)*170,y:45+Math.floor(i/2)*55,size:11,device:d.id});links.push(['server','d'+d.id,'logica']);
   });
   const column=services.slice(0,20);
   column.forEach((s,i)=>{
@@ -51,5 +52,22 @@ export function place({devices=[],services=[]}){
       label:serviceName(s.name)});
     links.push(['server','s'+s.name,'logica']);
   });
-  return {nodes,links,hidden:devices.filter(d=>d.kind==='fisico'&&!d.role).length-home.length+services.length-column.length};
+  return {nodes,links,size:canvas,hidden:devices.filter(d=>d.kind==='fisico'&&!d.role).length-home.length+services.length-column.length};
+}
+// No telemóvel: a casa em cima, o servidor no meio e duas listas por baixo, sem deslizar para o lado.
+function portrait(devices,services){
+  const id=role=>devices.find(d=>d.role===role)?.id??null,logical=key=>links.push(['server',key,'logica']);
+  const nodes=[{key:'router',group:'casa',x:280,y:310,size:20,device:id('router')},{key:'server',group:'casa',x:280,y:670,size:26,device:id('servidor')}];
+  const links=[['router','server','casa']],all=devices.filter(d=>d.kind==='fisico'&&!d.role),home=all.slice(0,24);
+  home.forEach((d,i)=>{
+    const angle=(130+280*(home.length===1?0.5:i/(home.length-1)))*Math.PI/180,reach=home.length>8?[1,0.62][i%2]:1;
+    nodes.push({key:'d'+d.id,group:'casa',x:Math.round(280+200*reach*Math.cos(angle)),y:Math.round(300+255*reach*Math.sin(angle)),size:11,device:d.id});
+    links.push(['router','d'+d.id,'casa']);
+    if(d.also?.length)logical('d'+d.id);
+  });
+  devices.filter(d=>d.kind==='sensor').slice(0,2).forEach((d,i)=>{nodes.push({key:'d'+d.id,group:'casa',x:i?470:90,y:670,size:11,device:d.id});logical('d'+d.id);});
+  const top=780,step=34,tail=devices.filter(d=>d.kind==='tailnet').slice(0,8),column=services.slice(0,20);
+  tail.forEach((d,i)=>{nodes.push({key:'d'+d.id,group:'externo',x:30,y:top+i*step,size:9,side:true,device:d.id});logical('d'+d.id);});
+  column.forEach((s,i)=>{nodes.push({key:'s'+s.name,group:'serviços',x:290,y:top+i*step,size:7,side:true,up:s.up,device:null,label:serviceName(s.name)});logical('s'+s.name);});
+  return {nodes,links,size:{width:560,height:top+Math.max(tail.length,column.length,1)*step},hidden:all.length-home.length+services.length-column.length};
 }

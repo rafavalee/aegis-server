@@ -46,7 +46,7 @@ test('Autonomy · logs each decision once and measures what resolved alone',()=>
 test('Autonomy · settings are validated and versioned',()=>{
   const a=openAutonomy(new DatabaseSync(':memory:')),ok={enabled:false,minutes:20,revision:0};
   assert.deepEqual([a.change('site',ok),a.change('site',ok),a.change('nada',ok),a.change('dns',{...ok,minutes:1}),a.change('dns',{...ok,enabled:1})],[200,409,404,400,400]);
-  assert.deepEqual(a.view(T).rules.find(r=>r.id==='site'),{id:'site',name:RULES[0].name,limit:2,enabled:false,minutes:20,revision:1});
+  assert.deepEqual(a.view(T).rules.find(r=>r.id==='site'),{id:'site',name:RULES[0].name,limit:2,enabled:false,minutes:20,revision:1,hours:null});
 });
 test('Autonomy · the module has no way to run anything',()=>{
   for(const f of ['autonomy.mjs','diagnose.mjs','diary.mjs','reports.mjs'])

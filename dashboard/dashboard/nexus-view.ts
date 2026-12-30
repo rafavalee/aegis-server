@@ -1,11 +1,13 @@
+import type {Confidence,Routine} from './devices.mjs';
 export type State='confirmada'|'estimada'|'antiga'|'nunca'|'offline'|'sem_dados';
 export type Trust='unknown'|'known'|'trusted'|'guest';
 export type Device={id:number;kind:'fisico'|'tailnet'|'sensor';name:string|null;autoName:string|null;vendor:string|null;end:string|null;private:boolean;
   link:string|null;role:'servidor'|'router'|null;ips:string[];first:number;seen:number|null;state:State;isNew:boolean;samples:number;present:number|null;
-  trust:Trust;revision:number;track:boolean;hours:[number,number][]|null;same:number|null;alert:boolean;also:Device[]};
+  trust:Trust;revision:number;track:boolean;hours:[number,number][]|null;same:number|null;alert:boolean;also:Device[];
+  type:string|null;guess:string|null;confidence?:Confidence;routine:Routine|null;lastIp:string|null;from:string[]};
 export type Event={id:number;at:number;device:number;kind:'novo'|'presente'|'ausente'|'endereco'|'classificado';detail:string|null};
 export type View={at:number|null;started:number;sources:{source:string;ok:number|null;fresh:boolean}[];
-  coverage:{total:number;seen:number;at:number}|null;devices:Device[];events:Event[];counts:Count[]};
+  coverage:{total:number;seen:number;at:number;missing:{id:number;name:string;seen:number|null}[]}|null;duplicates:{from:number;to:number;why:string}[];devices:Device[];events:Event[];counts:Count[]};
 export type Count={hour:number;samples:number;total:number;peak:number;router:number};
 export type Service={name:string;up:boolean|null};
 

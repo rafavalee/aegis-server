@@ -23,6 +23,13 @@ class Contas(unittest.TestCase):
         with contextlib.closing(sqlite3.connect(self.db)) as db:
             return db.execute('SELECT name,password,secret,areas FROM ac_user').fetchall()
 
+    def test_profiles_expand_to_known_areas(self):
+        for name, areas in contas.PROFILES.items():
+            self.assertEqual(contas.areas(name.upper()), areas)
+        self.assertNotIn('pihole', contas.PROFILES['tecnico'])
+        with self.assertRaises(RuntimeError):
+            contas.areas('familiar,core')
+
     def test_create_list_change_and_remove(self):
         self.assertIn('Só existe', self.run_cli('listar'))
         self.assertIn('Atenção: a área link', self.run_cli('criar', 'Ana', 'link,atmosphere'))

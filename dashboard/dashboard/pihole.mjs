@@ -9,7 +9,7 @@ const routes = {
 };
 
 export function piDashboard({ base = 'http://127.0.0.1:8082/api/', request = fetch,
-  password = async () => (await readFile('/run/secrets/pihole', 'utf8')).trimEnd() } = {}) {
+  password = async () => (await readFile((process.env.AEGIS_SECRETS_DIR ?? '/run/secrets') + '/pihole', 'utf8')).trimEnd() } = {}) {
   let sid, pending, cached, expires = 0;
   async function call(path, options) {
     const response = await request(base + path, { redirect: 'error', signal: AbortSignal.timeout(5000), ...options });

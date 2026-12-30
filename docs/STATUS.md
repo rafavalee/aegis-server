@@ -1,5 +1,21 @@
 # Engineering review
 
+## 30 December 2026
+
+Two trial installations on the server. Read-only audit after the second: 104 checks passed, 7 missing, 11 waiting for use or time, no errors. Three of the 7 were wrong readings by the audit itself and are being corrected: private files behind a closed folder, the server's own private name and the backup retention log.
+
+| Item | State |
+| --- | --- |
+| Assisted diagnosis on labelled trials | Four faults were provoked on 29 December: traffic filter, public site, network and two overlapping causes. The proposal matched the known cause in 4 of 4, with no extra proposals. A small sample, not an accuracy rate. |
+| Daily report and Telegram summary | Both ran on schedule on the morning of 30 December. |
+| Atmosphere restore drill | First run on the server: six checks passed in 3 s, from the encrypted backup to a temporary folder. |
+| Night backups | Chérie, infrastructure and Nextcloud ended with success. Retention ran after the infrastructure backup. |
+| CLI 1.5.0 | Installed. `aegis verify` reported keep, with 21 checks and no failures in 5 minutes. |
+| Nexus analysis, periods, capacity, portal and maintenance | Installed. 195 Node tests passed on the server, 1 skipped. `aegis verify` reported keep, with 21 checks and no failures. The pages have not all been reviewed in the browser yet. |
+| Server address | Assigned by DHCP. A reservation on the router is pending. Pi-hole waits for this exact address on the Wi-Fi interface at boot, so moving to cable needs that unit changed first. |
+| Private name on the server itself | The server does not resolve its own tailnet name. Nextcloud answers 200 on its tailnet address. |
+| Prepared, not installed | Immich, calendar, contacts and notes, controlled recovery, agent for other machines, optional extensions. |
+
 ## 29 December 2026
 
 | Item | State |
@@ -11,7 +27,9 @@
 | V16 viewer account | A test account saw only the three areas granted. After removal, its open session was sent to the login page on the next request. |
 | V16 Nextcloud state | Vault read version, shares and public links on the server. |
 | V17 autonomy | The rules loaded and had nothing to decide. No simulated decision has been observed yet. |
+| Clean rebuild | On a new Debian virtual machine, GitHub and the backup copy on the PC were enough to bring the dashboard back with its history and original password in 5 min 13 s. The backup was 7 hours old. Other services were not restored. [Record](../infrastructure/platform/ENSAIO.md) |
 | Backups of the day | Four backup services ended with success. The Chérie and infrastructure copies reached the PC at 20:00 and 20:15. The infrastructure copy was made at 15:35, before Nexus was installed. |
+| Nextcloud backup and restore drill | Both run on the server. The backup code entered this repository on 30 December, in `infrastructure/host`. |
 | Nexus features still to observe | Manual names and joined identities after a deploy, Shield notices, the timeline and the 24-hour analysis need more use or more hours of data. |
 | CLI 1.2.0 and state backup | Installed from `feat/v13.9-stability`. `aegis doctor` reported no warnings. |
 | V13.9 collector | Installed. The previous collector is kept privately on the host. |
@@ -29,7 +47,7 @@
 
 The state backup has run once. A read-only restore from the encrypted repository on the same host verified 124 files and 5 SQLite databases (`infrastructure/recovery/state/verify-state.py`).
 
-Limits: restoring that state into running services is untested. The server has not been rebuilt on a clean host.
+Limits: only the dashboard was rebuilt on a clean host, in a virtual machine. Restoring the other services is untested.
 
 ## 20 December 2026
 

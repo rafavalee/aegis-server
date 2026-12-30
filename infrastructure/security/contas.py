@@ -3,6 +3,7 @@
 
 Uso: python3 -I -B contas.py listar | criar NOME areas | areas NOME areas | palavra-passe NOME | remover NOME
 Áreas, separadas por vírgulas: core atmosphere link pihole intel autonomy ensaios
+Em vez das áreas podes usar um perfil: convidado (atmosphere), familiar (atmosphere e link) ou tecnico (tudo menos link e pihole)
 """
 import base64, getpass, hashlib, json, re, secrets, sqlite3, subprocess, sys, time
 from contextlib import closing
@@ -12,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mfa
 
 AREAS = ('core', 'atmosphere', 'link', 'pihole', 'intel', 'autonomy', 'ensaios')
+PROFILES = {'convidado': 'atmosphere', 'familiar': 'atmosphere,link', 'tecnico': 'core,atmosphere,intel,autonomy,ensaios'}
 SENSITIVE = {'link': 'quem está em casa e os nomes dos equipamentos', 'pihole': 'os domínios visitados e os incidentes'}
 NAME = re.compile('[a-z][a-z0-9_-]{1,23}')
 TABLE = """CREATE TABLE IF NOT EXISTS ac_user(name TEXT PRIMARY KEY, password TEXT NOT NULL, secret TEXT,
@@ -27,6 +29,7 @@ def hashed(password):
 
 
 def areas(text):
+    text = PROFILES.get(text.strip().lower(), text)
     chosen = [a.strip().lower() for a in text.split(',') if a.strip()]
     if not chosen or set(chosen) - set(AREAS):
         raise RuntimeError('Áreas possíveis: ' + ' '.join(AREAS))

@@ -64,10 +64,17 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}, listAccou
     while (attempts.length && attempts[0] <= now - 60000) attempts.shift();
   }
 
+  // Só código e ligações do próprio dashboard. Os estilos em linha vêm da página de entrada e dos gráficos.
+  const policy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' " + origin.replace('https:', 'wss:') +
+    "; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   app.use((_request, response, next) => {
     response.set('Cache-Control', 'no-store');
     response.set('X-Content-Type-Options', 'nosniff');
     response.set('X-Frame-Options', 'DENY');
+    // Com no-referrer, o browser envia Origin: null no formulário de entrada e o login seria recusado.
+    response.set('Referrer-Policy', 'same-origin');
+    response.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    response.set('Content-Security-Policy', policy);
     next();
   });
   app.get('/login', (request, response) => {

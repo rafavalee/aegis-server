@@ -1,5 +1,6 @@
 import {dnsSample,slotUTC} from './shield';
 import ShieldPanel from './ShieldPanel';
+import Posture from './Posture';
 import { useEffect, useState } from 'react';
 
 type Counts = Record<string, number>;
@@ -32,9 +33,9 @@ export default function PiHole() {
   return <article className="pi-view">
     <header className="heading"><div><span className="eyebrow">Proteção da rede</span><h1>Shield</h1></div></header>
     <div className="shield-nav" role="group" aria-label="Secções do Shield">
-      {['Overview','Incidentes','DNS','Containers','Perimeter','Access'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}
+      {['Overview','Incidentes','DNS','Containers','Perimeter','Access','Servidor'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}
     </div>
-    {tab==='DNS'?<DNS/>:<ShieldPanel access={tab==='Access'} perimeter={tab==='Perimeter'} containers={tab==='Containers'} incidents={tab==='Incidentes'} open={()=>setTab('Incidentes')}/>}
+    {tab==='DNS'?<DNS/>:tab==='Servidor'?<Posture/>:<ShieldPanel access={tab==='Access'} perimeter={tab==='Perimeter'} containers={tab==='Containers'} incidents={tab==='Incidentes'} open={()=>setTab('Incidentes')}/>}
   </article>;
 }
 

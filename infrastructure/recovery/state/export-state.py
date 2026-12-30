@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Root. Junta num arquivo o estado que o backup diário não lia: histórico ativo do
 dashboard, coletores, Atmosphere e Mosquitto. O resultado segue para o repositório cifrado."""
-import os, shutil, sqlite3, stat, sys, tarfile, tempfile, time, grp
+import json, os, re, shutil, sqlite3, stat, subprocess, sys, tarfile, tempfile, time, grp
 from pathlib import Path
 
 ETC = ['aegis-atmosphere', 'aegis-edge', 'aegis-perimeter', 'aegis-notify', 'aegis-notify-daily', 'aegis-nexus', 'mosquitto']
@@ -11,17 +11,35 @@ REQUIRED = ['var/lib/aegis-atmosphere/room.db', 'etc/aegis-atmosphere/ca.crt', '
 LIMIT = 1 << 30
 
 
-def active_history(deploy):
-    """O dashboard ativo escreve o Shield a cada 30 s. Escolhe a base escrita por último."""
-    def written(folder):
-        return max((f.stat().st_mtime for f in folder.glob('shield.sqlite*')), default=0)
-    folder = max(deploy.glob('history-*'), key=written, default=None)
-    if not folder or time.time() - written(folder) > 3600:
+def mounted(key):
+    """Pasta que o container ativo tem montada em /history, segundo o Docker."""
+    done = subprocess.run(['/usr/bin/docker', '--host=unix:///var/run/docker.sock', 'container', 'inspect', key],
+                          capture_output=True, text=True, timeout=20)
+    if done.returncode:
+        raise RuntimeError('O Docker não encontrou a versão ativa do dashboard')
+    return next(m['Source'] for m in json.loads(done.stdout)[0]['Mounts'] if m['Destination'] == '/history')
+
+
+def active_history(deploy, find=mounted):
+    """Uma preview também escreve. Só a montagem da versão ativa diz qual é o histórico certo."""
+    try:
+        key = json.loads((deploy / 'state.json').read_text())['active']
+        if not re.fullmatch(r'[a-f0-9]{64}', key):
+            raise ValueError()
+        folder = deploy / Path(find(key)).name
+        if not folder.name.startswith('history-'):
+            raise ValueError()
+    except (OSError, ValueError, KeyError, TypeError, IndexError, StopIteration, subprocess.SubprocessError):
+        raise RuntimeError('Sem a pasta de histórico da versão ativa') from None
+    if folder.is_symlink() or not (folder / 'shield.sqlite').is_file():
         raise RuntimeError('Sem histórico ativo do dashboard')
+    written = max(f.stat().st_mtime for f in folder.glob('shield.sqlite*'))
+    if time.time() - written > 3600:
+        raise RuntimeError('O histórico ativo não é escrito há mais de uma hora')
     return folder
 
 
-def sources(root):
+def sources(root, find=mounted):
     deploy = root / 'home/aegis/aegis-deployment'
     lost = [p for p in REQUIRED if not (root / p).is_file()]
     if lost:
@@ -29,7 +47,7 @@ def sources(root):
     found = [root / 'etc' / n for n in ETC] + [root / 'var/lib' / n for n in STATE]
     for folder in CODE:
         found += sorted((root / folder).glob('aegis*'))
-    found += [active_history(deploy), deploy / 'state.json', deploy / 'history.jsonl']
+    found += [active_history(deploy, find), deploy / 'state.json', deploy / 'history.jsonl']
     return [p for p in found if p.exists() or p.is_symlink()]
 
 
@@ -46,9 +64,9 @@ def copy_db(src, dst):
         b.close()
 
 
-def stage(root, out):
+def stage(root, out, find=mounted):
     databases, total = 0, 0
-    for top in sources(root):
+    for top in sources(root, find):
         files = [top] if top.is_symlink() or top.is_file() else sorted(top.rglob('*'))
         for f in files:
             info = f.lstat()
@@ -71,11 +89,11 @@ def stage(root, out):
     return databases
 
 
-def export(root, target, gid=None):
+def export(root, target, gid=None, find=mounted):
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         data = Path(tmp) / 'state'
         data.mkdir()
-        databases = stage(root, data)
+        databases = stage(root, data, find)
         partial = Path(tmp) / 'state.tar.gz'
         with tarfile.open(partial, 'w:gz', compresslevel=1) as tar:
             tar.add(data, arcname='state')

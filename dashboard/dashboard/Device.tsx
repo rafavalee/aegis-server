@@ -1,5 +1,7 @@
 import {useState,useEffect} from 'react'
 export const defaults=[1,70,5,7,23,7,18,26,35,65,0,0,0,4095]
+// Mantém a leitura dentro dos limites que o coletor e o firmware aceitam.
+export const calibrate=(i:number,raw:number)=>i===12?Math.min(3995,Math.max(0,raw)):Math.min(4095,Math.max(100,raw))
 type State={values:number[],version:number,applied:number[],confirmed:boolean,enabled:boolean,display:number|null,raw:number|null,firmware:string|null,connected:boolean}
 export function useDevice(){
  const [s,update]=useState<State>()
@@ -46,6 +48,8 @@ export function Device({s,update}:ReturnType<typeof useDevice>){
  {hours(4,'Início')}{hours(5,'Fim')}{num(6,'Mín. °C',0,49)}{num(7,'Máx. °C',1,50)}{num(8,'Mín. HR %',1,99)}{num(9,'Máx. HR %',2,100)}
  </fieldset><fieldset disabled={busy}><legend>Calibração · só para novas leituras</legend>
  {num(10,'Correção °C',-5,5,10)}{num(11,'Correção HR · pp',-15,15)}{num(12,'ADC escuro',0,3995)}{num(13,'ADC claro',100,4095)}
+ <div className="cl-tabs">{([[12,'escuro'],[13,'claro']] as const).map(([i,l])=><button type="button" key={i} disabled={s.raw===null} onClick={()=>{const n=calibrate(i,s.raw!);change(i,n);say('Lido '+s.raw+'. Proposto '+n+' para '+l+'. Guarda no fim.')}}>Usar a leitura atual como {l}</button>)}</div>
+ <small>Tapa o sensor e usa a leitura como escuro. Depois acende a luz mais forte do quarto e usa como claro. Espera que o ADC bruto mude antes de carregar.</small>
  </fieldset><p>Os limites aplicados recalculam os indicadores históricos. A recolha continua com o ecrã desligado. Pedidos pendentes são enviados quando o ESP32 voltar.</p>
  <div className="cl-tabs"><button type="button" disabled={busy} onClick={()=>{set({v:defaults,version:s.version});say('Guarda para repor as definições.')}}>Repor valores</button>
  <button type="button" disabled={busy} onClick={()=>{set(undefined);say('')}}>Cancelar</button>

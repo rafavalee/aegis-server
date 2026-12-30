@@ -1,0 +1,11 @@
+# AEGIS V12.4
+[Unit]
+Description=AEGIS Nextcloud local backup
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=infinity
+TimeoutStopSec=150
+ExecStart=/bin/bash /usr/local/sbin/aegis-nextcloud-backup auto

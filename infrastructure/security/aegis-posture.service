@@ -1,0 +1,16 @@
+[Unit]
+Description=AEGIS server posture report
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-shield/posture.py
+UMask=0077
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+# O ufw e o iptables guardam o trinco em /run.
+ReadWritePaths=/var/lib/aegis-shield /run
+TimeoutStartSec=120

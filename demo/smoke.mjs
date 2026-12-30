@@ -1,0 +1,133 @@
+// Teste de integração: servidor verdadeiro, bases verdadeiras e serviços falsos. Corre com: node demo/smoke.mjs
+import assert from 'node:assert/strict';
+import {setTimeout as wait} from 'node:timers/promises';
+import {PASSWORD} from './data.mjs';
+import {ORIGIN,start} from './start.mjs';
+
+const demo=await start({proxy:false});
+let cookie='',done=0;
+const call=(path,o={})=>fetch(demo.url+path,{redirect:'manual',...o,headers:{cookie,...o.headers}});
+const post=(path,action,body,headers={})=>call(path,{method:'POST',body:JSON.stringify(body),headers:{origin:ORIGIN,'content-type':'application/json','x-aegis-action':action,...headers}});
+async function check(name,fn){await fn();done++;console.log('ok',name);}
+const get=async path=>{const r=await call(path);assert.equal(r.status,200,path+' '+r.status);return r.json();};
+async function until(fn,seconds=100){for(const end=Date.now()+seconds*1000;Date.now()<end;await wait(1000))if(await fn().catch(()=>false))return;throw Error('tempo esgotado');}
+try{
+  await check('sem sessão, tudo é recusado',async()=>{
+    for(const p of ['/api/shield/incidents','/api/shield/servidor','/api/vault/estado','/api/avisos/preferencias','/api/intelligence/periodos'])assert.equal((await call(p)).status,401,p);
+    assert.equal((await call('/')).status,303);
+  });
+  await check('entrar exige a palavra-passe certa e a origem certa',async()=>{
+    const login=(password,origin=ORIGIN)=>call('/login',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({password})});
+    assert.equal((await login('palavra-errada-aqui')).status,401);
+    assert.equal((await login(PASSWORD,'https://outro.invalid')).status,403);
+    const r=await login(PASSWORD);
+    assert.equal(r.status,303);
+    const set=r.headers.get('set-cookie');
+    for(const flag of ['__Host-','Secure','HttpOnly','SameSite=Strict'])assert.ok(set.includes(flag),flag);
+    cookie=set.split(';')[0];
+  });
+  await check('cabeçalhos de proteção',async()=>{
+    const r=await call('/');
+    assert.match(r.headers.get('content-security-policy'),/default-src 'self'.*frame-ancestors 'none'/);
+    assert.deepEqual(['x-frame-options','x-content-type-options','referrer-policy','cache-control'].map(h=>r.headers.get(h)),['DENY','nosniff','same-origin','no-store']);
+    assert.equal(r.headers.get('x-powered-by'),null);
+  });
+  await check('aplicação instalável',async()=>{
+    const m=await get('/manifest.webmanifest');
+    assert.equal(m.display,'standalone');
+    for(const i of m.icons)assert.equal((await call(i.src)).headers.get('content-type'),'image/png');
+    assert.equal((await call('/sw.js')).status,200);
+  });
+  await check('o Shield junta as fontes',()=>until(async()=>{const v=await get('/api/shield/incidents');return v.docker.current.items.length===6&&v.edge&&v.access.journal;}));
+  await check('o Nexus reconhece equipamentos, tipos e um possível duplicado',async()=>{
+    await until(async()=>(await get('/api/nexus/inventario')).devices.length>=8);
+    const v=await get('/api/nexus/inventario'),by=n=>v.devices.find(d=>d.name===n);
+    assert.equal(by('tv-sala').guess,'tv');
+    assert.equal(by('tv-sala').state,'confirmada');
+    assert.ok(v.duplicates.some(d=>/Mesmo nome/.test(d.why)));
+    assert.deepEqual(v.coverage.missing.map(m=>m.name),['impressora-demo']);
+    const d=by('tv-sala'),body={revision:d.revision,name:'Televisão',trust:'known',track:true,same:null,alert:false,type:'tv'};
+    assert.equal((await post('/api/nexus/dispositivos/'+d.id,'nexus',body,{origin:'https://outro.invalid'})).status,403);
+    assert.equal((await post('/api/nexus/dispositivos/'+d.id,'nexus',body)).status,200);
+    assert.equal((await post('/api/nexus/dispositivos/'+d.id,'nexus',body)).status,409);
+  });
+  await check('períodos, disponibilidade e exportação',async()=>{
+    const p=await get('/api/intelligence/periodos');
+    assert.deepEqual(p.compare.map(c=>c.trust),['boa','boa','parcial']);
+    assert.ok(p.profile.ready);
+    assert.equal(p.availability[1].services[0].times,4);
+    const csv=await (await call('/api/intelligence/metricas.csv')).text();
+    assert.ok(csv.split('\r\n').length>1400);
+  });
+  await check('preferências e manutenção',async()=>{
+    const p=await get('/api/avisos/preferencias');
+    assert.equal((await post('/api/avisos/preferencias','avisos',{revision:p.revision,muted:['docker'],quiet:{from:23,to:8},suspended:true})).status,200);
+    assert.equal((await get('/api/autonomy')).suspended,true);
+    assert.equal((await post('/api/avisos/manutencao','avisos',{minutes:30,note:'demonstração'})).status,200);
+    assert.equal((await post('/api/avisos/manutencao','avisos',{minutes:30,note:''})).status,409);
+    assert.equal((await get('/api/avisos/preferencias')).maintenance.note,'demonstração');
+  });
+  await check('portal, favoritos e estados',async()=>{
+    const p=await get('/api/portal'),by=id=>p.apps.find(a=>a.id===id);
+    assert.deepEqual([by('nextcloud').state,by('site0').state,by('pihole').state],['running','up','running']);
+    assert.ok(by('site0').share<1);
+    const body={revision:p.revision,order:p.apps.map(a=>a.id).reverse(),favourites:['portainer']};
+    assert.equal((await post('/api/portal','portal',{...body,favourites:['x']})).status,400);
+    const r=await post('/api/portal','portal',body);
+    assert.equal((await r.json()).apps[0].id,'portainer');
+    assert.equal((await post('/api/portal','portal',body)).status,409);
+  });
+  await check('Vault: pesquisa, versões, download e pré-visualização sem executar nada',async()=>{
+    assert.match((await get('/api/vault/pesquisa?q=nota')).xml,/nota-demo\.txt/);
+    assert.doesNotMatch((await get('/api/vault/pesquisa?q=outra')).xml,/nota-demo/);
+    assert.equal((await call('/api/vault/pesquisa?q=a')).status,400);
+    const file=(path,extra='')=>call('/api/vault/ficheiro?path='+encodeURIComponent(path)+extra),d=await file('Documentos/nota-demo.txt');
+    assert.equal(d.headers.get('content-type'),'application/octet-stream');
+    assert.match(d.headers.get('content-disposition'),/^attachment; filename="?nota-demo\.txt/);
+    assert.match(d.headers.get('content-security-policy'),/default-src 'none'; sandbox/);
+    assert.equal(await d.text(),'Uma nota <b>inventada</b>.');
+    const v=await file('Documentos/nota-demo.txt','&ver=1');
+    assert.match(v.headers.get('content-type'),/^text\/plain/);
+    assert.equal((await file('Documentos/foto-demo.png','&ver=1')).headers.get('content-type'),'image/png');
+    assert.equal((await file('Documentos/pagina.html','&ver=1')).status,415);
+    assert.equal((await file('Documentos/falta.txt')).status,404);
+    for(const bad of ['../x','a//b',''])assert.equal((await file(bad)).status,400,bad);
+    const [old]=await get('/api/vault/versoes/42');
+    assert.equal(await (await file('Documentos/nota-demo.txt','&id=42&versao='+old.id)).text(),'antiga');
+    assert.equal((await file('Documentos/nota-demo.txt','&id=42&versao=..')).status,400);
+  });
+  await check('capacidade, calendário, extensões e consumo',async()=>{
+    const c=await get('/api/intelligence/capacidade');
+    assert.equal(c.forecast.state,'ready');
+    assert.ok(c.databases[0].perMonth>150*2**20&&c.disks[0].name==='sda'&&c.hardware.threads===8);
+    const a=await get('/api/autonomy/agenda');
+    assert.ok(a.tasks.some(t=>t.id==='copy'&&t.state==='ok')&&a.releases.length===2);
+    const [e]=await get('/api/shield/extensoes');
+    assert.equal(e.items.length,2);assert.equal(e.stale,false);
+    assert.deepEqual((await get('/api/servidor/frota')).machines.map(m=>m.state),['ok','review','unknown']);
+    assert.ok((await get('/api/servidor/dashboard')).areas.some(x=>x.name==='vault'));
+  });
+  await check('um módulo desligado deixa de responder',async()=>{
+    const p=await get('/api/avisos/preferencias'),send=(revision,off)=>post('/api/avisos/preferencias','avisos',{revision,muted:p.muted,quiet:p.quiet,suspended:p.suspended,off});
+    assert.equal((await send(p.revision,['vault'])).status,200);
+    assert.deepEqual((await get('/api/modulos')).off,['vault']);
+    for(const u of ['/api/vault/estado','/API/Vault/estado','/api/vault/ficheiro?path=x'])assert.equal((await call(u)).status,404,u);
+    assert.equal((await call('/api/servidor')).status,200);
+    assert.equal((await send(p.revision+1,[])).status,200);
+    assert.equal((await call('/api/vault/estado')).status,200);
+  });
+  await check('as restantes áreas respondem',async()=>{
+    for(const p of ['/api/eu','/api/vault/estado','/api/vault/ficheiros','/api/vault/atividade','/api/pihole','/api/atmosphere/24h','/api/atmosphere/7d','/api/atmosphere/90d','/api/room-device','/api/servidor/historico?range=7d','/api/servidor/recovery','/api/shield/servidor','/api/avisos','/api/intelligence','/api/ensaios'])await get(p);
+  });
+  await check('caminhos perigosos são recusados',async()=>{
+    for(const p of ['/api/vault/ficheiros?path=../segredo','/api/vault/ficheiros?path=a/%2e%2e/b'])assert.equal((await call(p)).status,400,p);
+    assert.equal((await call('/api/ensaios/..%2f..%2fetc')).status,404);
+    assert.equal((await call('/api/intelligence/relatorios/diario/..%2fx')).status,404);
+  });
+  await check('sair termina a sessão',async()=>{
+    assert.equal((await call('/logout',{method:'POST',headers:{origin:ORIGIN}})).status,303);
+    assert.equal((await call('/api/eu')).status,401);
+  });
+  console.log(`${done} verificações de integração, sem falhas.`);
+}catch(error){console.error('FALHOU:',error.message);process.exitCode=1;}
+finally{demo.stop();}

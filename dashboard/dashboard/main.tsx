@@ -1,22 +1,25 @@
-import Atmosphere from './Atmosphere';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useReducedMotion } from 'motion/react';
 import Topography from './react-bits/Topography';
 
-import PiHole from './PiHole.tsx';
 import HostHistory from './HostHistory';
 import CoreInventory from './CoreInventory';
 import Recovery from './Recovery.tsx';
 import RecoveryDrills from './RecoveryDrills';
-import AccessDetails from './AccessDetails';
-import Intelligence from './Intelligence';
-import Autonomy from './Autonomy';
+import Usage from './Usage';
+import Fleet from './Fleet';
+import { Page, view as page } from './lazy';
 import Notices from './Notices';
 import { Command, modules, Symbol } from './Sovereign';
 import type { Theme, View } from './Sovereign';
 import './style.css';
 import './sovereign.css';
+const Atmosphere = page(() => import('./Atmosphere'));
+const PiHole = page(() => import('./PiHole.tsx'));
+const AccessDetails = page(() => import('./AccessDetails'));
+const Intelligence = page(() => import('./Intelligence'));
+const Autonomy = page(() => import('./Autonomy'));
 
 type DnsEvent = {id: number; time: number; domain: string; status: string};
 type Service = 'mariadb' | 'nextcloud';
@@ -205,6 +208,8 @@ function Live({ overview, navigate, allowed }: { overview: boolean; navigate: (v
       <RecoveryDrills/>
       <Recovery/>
       <CoreInventory/>
+      <Fleet/>
+      <Usage/>
     </>}
     {snapshot && !snapshot.available && <p className="notice" role="status">As leituras automáticas estão temporariamente indisponíveis.</p>}
     {services.length > 0 && <section className="dependency-view">
@@ -369,7 +374,15 @@ function App() {
 }
 
 function Shell({me}:{me:Me}) {
-  const menu = modules.filter(item => visible(item.id, me));
+  const [off, setOff] = useState<string[]>([]);
+  useEffect(() => {
+    const refresh = () => { fetch('/api/modulos').then(r => r.ok ? r.json() : null).then(v => { if (v) setOff(v.off); }).catch(() => {}); };
+    refresh();
+    window.addEventListener('aegis-modules', refresh);
+    return () => window.removeEventListener('aegis-modules', refresh);
+  }, []);
+  // A última página visível fica sempre, para o menu nunca ficar vazio.
+  const every = modules.filter(item => visible(item.id, me)), rest = every.filter(item => !off.includes(item.id)), menu = rest.length ? rest : every;
   const [view, setView] = useState<View>(menu[0].id);
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -391,6 +404,7 @@ function Shell({me}:{me:Me}) {
     window.addEventListener('keydown', shortcut);
     return ()=>window.removeEventListener('keydown', shortcut);
   }, []);
+  useEffect(() => { if (!menu.some(item => item.id === view)) setView(menu[0].id); }, [off]);
   const current = modules.find(item=>item.id === view)!;
   return <div className={`shell ${compact ? 'compact' : ''} ${me.admin ? '' : 'readonly'}`}>
     <aside className="rail">
@@ -412,10 +426,10 @@ function Shell({me}:{me:Me}) {
             <option value="obsidian">Obsidian</option><option value="porcelain">Porcelain</option><option value="system">Sistema</option>
           </select><form action="/logout" method="post"><button className="command-trigger" type="submit">Sair</button></form></div>
       </header>
-      <div className="workspace-content">
+      <div className="workspace-content"><Page name={view}>
         {view === 'live' || view === 'core' ? <Live overview={view === 'live'} navigate={setView} allowed={menu.map(item => item.id)}/> :
           view === 'atmosphere' ? <Atmosphere/> : view === 'pihole' ? <PiHole/> : view === 'ensaios' ? <Ensaios/> : view === 'intel' ? <Intelligence/> : view === 'autonomy' ? <Autonomy/> : <Access view={view}/>}
-      </div>
+      </Page></div>
     </main>
     <Command allowed={menu.map(item => item.id)} open={open} close={()=>setOpen(false)} navigate={setView} changeTheme={()=>setTheme(
       document.documentElement.dataset.theme === 'porcelain' || (theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
@@ -423,5 +437,8 @@ function Shell({me}:{me:Me}) {
     )}/>
   </div>;
 }
+
+// Sem service worker, a aplicação funciona na mesma: só perde a página de falta de ligação.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 createRoot(document.getElementById('root')!).render(<App />);

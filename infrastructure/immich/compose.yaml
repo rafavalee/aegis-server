@@ -1,0 +1,75 @@
+# Immich 4.0.1, a partir do compose oficial dessa versão. Diferenças: só responde em 127.0.0.1, sem palavras-passe por omissão,
+# com limites de memória e sem reconhecimento de caras e objetos, que pede mais memória do que este servidor tem livre.
+name: immich
+
+services:
+  server:
+    image: ghcr.io/immich-app/immich-server:v4.0.1
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+    environment: &app
+      TZ: Europe/Lisbon
+      DB_HOSTNAME: database
+      DB_USERNAME: immich
+      DB_DATABASE_NAME: immich
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD}
+      REDIS_HOSTNAME: redis
+      IMMICH_CONFIG_MACHINE_LEARNING_ENABLED: ${ML:-false}
+    ports:
+      - "127.0.0.1:2283:2283"
+    volumes:
+      - ./library:/data
+      - ./cache:/cache
+      - /etc/localtime:/etc/localtime:ro
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    logging: &logs
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+  # Só arranca com: docker compose --profile ml up -d, e ML=true no .env
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.1
+    profiles: [ml]
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Lisbon
+    volumes:
+      - models:/cache
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    logging: *logs
+
+  redis:
+    image: docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    restart: unless-stopped
+    healthcheck:
+      test: redis-cli ping | grep -q PONG || exit 1
+      interval: 10s
+      retries: 6
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    logging: *logs
+
+  database:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: immich
+      POSTGRES_DB: immich
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - ./postgres:/var/lib/postgresql/data
+    shm_size: 128mb
+    security_opt: [no-new-privileges:true]
+    # O Immich pede pelo menos 2 GiB quando há um limite.
+    mem_limit: 2g
+    logging: *logs
+
+volumes:
+  models:

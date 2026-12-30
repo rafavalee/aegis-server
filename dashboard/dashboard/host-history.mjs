@@ -11,6 +11,19 @@ export function createHostHistory(path) {
   ) STRICT`);
   const insert = db.prepare('INSERT OR IGNORE INTO host_samples VALUES (?, ?, ?, ?, ?)');
   const prune = db.prepare('DELETE FROM host_samples WHERE ts < ?');
+  // Médias por hora, guardadas mais de um ano. As leituras completas continuam a durar oito dias.
+  db.exec(`CREATE TABLE IF NOT EXISTS host_hours (hour INTEGER PRIMARY KEY, cpu REAL, ram REAL, disk REAL, temperature REAL, n INTEGER NOT NULL) STRICT`);
+  const roll = db.prepare(`INSERT OR REPLACE INTO host_hours SELECT ts / 3600000 AS hour, AVG(cpu), AVG(ram), AVG(disk), AVG(temperature), COUNT(*)
+    FROM host_samples WHERE ts >= ? AND ts < ? GROUP BY hour`);
+  let rolled = Math.floor((db.prepare('SELECT max(hour) AS h FROM host_hours').get().h ?? 0));
+  function summarise(ts) {
+    const hour = Math.floor(ts / 3600000);
+    if (hour - 1 <= rolled) return;
+    // Só horas fechadas. A primeira vez aproveita os oito dias que já existem.
+    roll.run((rolled + 1) * 3600000, hour * 3600000);
+    rolled = hour - 1;
+    db.prepare('DELETE FROM host_hours WHERE hour < ?').run(hour - 400 * 24);
+  }
   let lastPrune = -Infinity;
   return {
     record(sample) {
@@ -20,6 +33,7 @@ export function createHostHistory(path) {
       if ([sample.cpuPercent, ram, disk, sample.temperature].some(Number.isFinite)) {
         insert.run(ts, sample.cpuPercent, ram, disk, sample.temperature);
       }
+      summarise(ts);
       if (ts - lastPrune >= 3600000) {
         prune.run(ts - 8 * day);
         lastPrune = ts;
@@ -37,6 +51,9 @@ export function createHostHistory(path) {
         points.push(byTime.get(time) ?? { time, cpu: null, ram: null, disk: null, temperature: null });
       }
       return { points, bucket, captured: rows.length };
+    },
+    hours(days, now = Date.now()) {
+      return db.prepare('SELECT hour, cpu, ram, disk, temperature, n FROM host_hours WHERE hour >= ? ORDER BY hour').all(Math.floor(now / 3600000) - days * 24);
     },
     close() { db.close(); },
   };

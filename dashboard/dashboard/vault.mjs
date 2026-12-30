@@ -1,33 +1,89 @@
 import { readFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 const base = 'http://127.0.0.1:8080';
-const properties = '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>';
+const fields = '<d:resourcetype/><d:getcontentlength/><d:getlastmodified/><oc:fileid/>', space = 'xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"';
+const properties = `<d:propfind ${space}><d:prop>${fields}</d:prop></d:propfind>`;
+const IMAGES = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', gif:'image/gif', webp:'image/webp', avif:'image/avif' }, TEXTS = new Set(['txt','md','csv','log','json','yml','yaml','ini','conf']);
+const IMAGE_MAX = 25 * 1024 ** 2, TEXT_MAX = 512 * 1024;
+
+// Um caminho dentro da conta, já separado, ou null. A raiz só serve para listar.
+export function segments(path) {
+  if (typeof path !== 'string' || path.length > 2000) return null;
+  const parts = path ? path.split('/') : [];
+  return parts.some(p => !p || p === '.' || p === '..' || /[\\\u0000-\u001f]/.test(p)) ? null : parts;
+}
+const xml = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+// Os caracteres % e _ são curingas na pesquisa do Nextcloud. Escritos pela pessoa, valem o que são.
+export function searchBody(user, words) {
+  const like = w => `<d:like><d:prop><d:displayname/></d:prop><d:literal>%${xml(w.replace(/[\\%_]/g, '\\$&'))}%</d:literal></d:like>`;
+  const where = words.length > 1 ? '<d:and>' + words.map(like).join('') + '</d:and>' : like(words[0]);
+  return `<?xml version="1.0"?><d:searchrequest ${space}><d:basicsearch><d:select><d:prop>${fields}</d:prop></d:select><d:from><d:scope><d:href>/files/${xml(encodeURIComponent(user))}</d:href><d:depth>infinity</d:depth></d:scope></d:from><d:where>${where}</d:where><d:orderby/><d:limit><d:nresults>50</d:nresults></d:limit></d:basicsearch></d:searchrequest>`;
+}
 
 export function vaultRoutes(app) {
   async function upstream(path, options) {
-    const secret = await readFile('/run/secrets/nextcloud', 'utf8').catch(() => null);
+    const secret = await readFile((process.env.AEGIS_SECRETS_DIR ?? '/run/secrets') + '/nextcloud', 'utf8').catch(() => null);
     if (!secret) throw Object.assign(new Error(), {status:503, publicMessage:'Vault aguarda credencial Nextcloud.'});
     const [user, password] = secret.trimEnd().split('\n').map(line => line.trim());
     if (!user || !password || /[:/\\]/.test(user)) throw Object.assign(new Error(), {status:503, publicMessage:'Configuração do Vault inválida.'});
     const headers = { Host: 'localhost:8080', Authorization: 'Basic ' + Buffer.from(user + ':' + password).toString('base64'), ...options.headers };
-    return fetch(base + path(user), { ...options, headers, signal:AbortSignal.timeout(7000), redirect:'error' });
+    const target = path(user), body = typeof options.body === 'function' ? options.body(user) : options.body;
+    return fetch(base + target, { ...options, body, headers, signal:options.signal ?? AbortSignal.timeout(7000), redirect:'error' });
   }
   function route(handler) {
     return async (request, response) => {
       try { await handler(request,response); }
-      catch (error) { response.status(error.status ?? 502).json({error:error.publicMessage ?? 'O Nextcloud não devolveu os dados pedidos.'}); }
+      catch (error) { if (response.headersSent) return response.destroy(); response.status(error.status ?? 502).json({error:error.publicMessage ?? 'O Nextcloud não devolveu os dados pedidos.'}); }
     };
   }
   app.get('/api/vault/ficheiros', route(async (request,response) => {
-    const path = request.query.path ?? '';
-    const parts = typeof path === 'string' && path.length <= 2000 ? (path ? path.split('/') : []) : null;
-    if (!parts || parts.some(part => !part || part === '.' || part === '..' || /[\\\u0000-\u001f]/.test(part))) {
-      return response.status(400).json({error:'Caminho inválido.'});
-    }
+    const parts = segments(request.query.path ?? '');
+    if (!parts) return response.status(400).json({error:'Caminho inválido.'});
     const directory = user => '/remote.php/dav/files/' + [user, ...parts].map(encodeURIComponent).join('/') + '/';
     const result = await upstream(directory, {method:'PROPFIND',headers:{Depth:'1','Content-Type':'application/xml'},body:properties});
     if (result.status !== 207) return response.status(502).json({error:'O Nextcloud devolveu HTTP ' + result.status + ' ao listar a pasta.'});
     return response.json({ xml: await result.text() });
+  }));
+  app.get('/api/vault/pesquisa', route(async (request, response) => {
+    const words = typeof request.query.q === 'string' && request.query.q.length <= 100 && !/[\u0000-\u001f]/.test(request.query.q) ? request.query.q.trim().split(/\s+/).filter(Boolean).slice(0, 5) : [];
+    if (words.join('').length < 2) return response.status(400).json({ error: 'Escreve pelo menos duas letras.' });
+    const result = await upstream(() => '/remote.php/dav/', { method: 'SEARCH', headers: { 'Content-Type': 'text/xml' }, body: user => searchBody(user, words) });
+    if (result.status !== 207) return response.status(502).json({ error: 'O Nextcloud devolveu HTTP ' + result.status + ' à pesquisa.' });
+    return response.json({ xml: await result.text() });
+  }));
+  app.get('/api/vault/versoes/:id', route(async (request, response) => {
+    if (!/^\d{1,15}$/.test(request.params.id)) return response.status(400).json({ error: 'Ficheiro inválido.' });
+    const result = await upstream(user => `/remote.php/dav/versions/${encodeURIComponent(user)}/versions/${request.params.id}`, { method: 'PROPFIND', headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: properties });
+    if (result.status === 404) return response.json([]);
+    if (result.status !== 207) return response.status(502).json({ error: 'O Nextcloud devolveu HTTP ' + result.status + ' às versões.' });
+    return response.json(versions(await result.text()));
+  }));
+  // Um ficheiro de cada vez passa pelo dashboard sem ficar guardado. Nada do que vem do Nextcloud corre como página.
+  let open = 0;
+  app.get('/api/vault/ficheiro', route(async (request, response) => {
+    const { path = '', ver, id, versao } = request.query, parts = segments(path);
+    const old = id !== undefined || versao !== undefined;
+    if (!parts?.length || (ver !== undefined && ver !== '1') || (old && !(/^\d{1,15}$/.test(id) && /^\d{1,12}$/.test(versao)))) return response.status(400).json({ error: 'Caminho inválido.' });
+    const name = parts.at(-1), end = name.includes('.') ? name.split('.').at(-1).toLowerCase() : '', image = IMAGES[end], preview = ver === '1';
+    if (preview && !image && !TEXTS.has(end)) return response.status(415).json({ error: 'Este tipo de ficheiro não tem pré-visualização.' });
+    if (open >= 6) return response.status(429).json({ error: 'Há outras transferências em curso. Tenta daqui a pouco.' });
+    open++;
+    const abort = new AbortController(), wait = setTimeout(() => abort.abort(), 15000);
+    response.once('close', () => abort.abort());
+    try {
+      const result = await upstream(user => old ? `/remote.php/dav/versions/${encodeURIComponent(user)}/versions/${id}/${versao}` : '/remote.php/dav/files/' + [user, ...parts].map(encodeURIComponent).join('/'), { signal: abort.signal, headers: { 'Accept-Encoding': 'identity' } });
+      clearTimeout(wait);
+      const length = result.headers.get('content-length');
+      if (!result.ok || !result.body) { await result.body?.cancel(); return response.status(result.status === 404 ? 404 : 502).json({ error: result.status === 404 ? 'O ficheiro já não existe.' : 'O Nextcloud devolveu HTTP ' + result.status + '.' }); }
+      if (preview && !(/^\d+$/.test(length ?? '') && Number(length) <= (image ? IMAGE_MAX : TEXT_MAX))) { await result.body.cancel(); return response.status(413).json({ error: 'Grande demais para pré-visualizar. Descarrega o ficheiro.' }); }
+      response.set('Content-Security-Policy', "default-src 'none'; sandbox");
+      if (preview) response.type(image ?? 'text/plain');
+      else response.attachment(name).type('application/octet-stream');
+      if (/^\d+$/.test(length ?? '')) response.set('Content-Length', length);
+      await pipeline(Readable.fromWeb(result.body), response);
+    } finally { clearTimeout(wait); open--; }
   }));
   // Cada parte falha sozinha: sem partilhas ainda mostra o espaço usado.
   app.get('/api/vault/estado', route(async (_request,response) => {
@@ -53,6 +109,12 @@ export function vaultRoutes(app) {
   }));
 }
 
+export function versions(text) {
+  return [...text.matchAll(/<(\w+:)?response>([\s\S]*?)<\/\1response>/g)].flatMap(([, , body]) => {
+    const id = /\/versions\/\d+\/(\d{1,12})<\//.exec(body)?.[1], bytes = /<(?:\w+:)?getcontentlength>(\d{1,16})</.exec(body)?.[1];
+    return id ? [{ id, at: Number(id), bytes: bytes ? Number(bytes) : null }] : [];
+  }).sort((a, b) => b.at - a.at).slice(0, 50);
+}
 export function quota(xml) {
   const read = name => { const m = new RegExp('<(?:\\w+:)?' + name + '>(-?\\d{1,16})<').exec(xml); return m ? Number(m[1]) : null; };
   const used = read('quota-used-bytes'), free = read('quota-available-bytes');

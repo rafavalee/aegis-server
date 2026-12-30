@@ -108,6 +108,8 @@ export function diagnose(group,{changes=[],boot=null,stops=[],learned=[]}={}){
   if(access.length)add('access','Tentativas de acesso falhadas',access,
     ['Pelo menos cinco falhas em dez minutos.',access.length>1&&'Aconteceu no dashboard e no SSH.'],[],
     ['sudo journalctl -u ssh --since "1 hour ago" --no-pager | grep -i failed']);
+  if(ids.includes('edge.partial')||ids.includes('edge.unknown'))add('data','Dados incompletos dos sites',group.filter(r=>['edge.partial','edge.unknown'].includes(r.id)),
+    ['O Cloudflare ou a recolha não devolveram todos os dados. Os sites podem estar bem.'],[],['systemctl status aegis-edge.service --no-pager','journalctl -u aegis-edge -n 20 --no-pager']);
   if(ids.includes('access.collector'))add('collector','Recolha da rede parada',has('access.collector'),['O coletor Nexus deixou de publicar dados.'],[],
     ['systemctl status aegis-nexus.timer aegis-nexus.service --no-pager']);
 
@@ -127,7 +129,8 @@ export function diagnoses(rows,context,now){
 
 export const ruleNames={'dns.disabled':'Filtragem DNS desativada','cf.tunnel':'Túnel Cloudflare','docker.socket':'Socket Docker','docker.privileged':'Modo privilegiado',
   'access.web':'Falhas de entrada no dashboard','access.ssh':'Falhas de entrada por SSH','access.peer':'Novo dispositivo Tailscale','access.devices':'Equipamento novo na rede',
-  'access.lost':'Equipamento sem responder','access.collector':'Recolha da rede parada'};
+  'access.lost':'Equipamento sem responder','access.collector':'Recolha da rede parada',
+  'edge.partial':'Dados parciais dos sites','edge.unknown':'Recolha dos sites indisponível','docker.unknown':'Inventário Docker indisponível','dns.unknown':'Leitura do Pi-hole indisponível'};
 export function ruleName(id){
   const key=rule(id);
   if(ruleNames[key])return ruleNames[key];

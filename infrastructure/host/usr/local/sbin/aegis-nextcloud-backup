@@ -1,0 +1,228 @@
+#!/bin/bash
+# AEGIS V12.4
+set -Eeuo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+umask 077
+action=${1:-status}
+unit=aegis-nextcloud-backup
+bin=/usr/local/sbin/$unit
+base=/var/backups/aegis-nextcloud
+if (( EUID )); then exec sudo -- /bin/bash "$0" "$action"; fi
+verify(){
+python3 - "$base" "$@" <<'PY'
+import os,sys,re,hashlib
+from pathlib import Path
+base,mode=Path(sys.argv[1]),sys.argv[2]
+def private(p):
+    return not p.is_symlink() and p.stat().st_uid==0 and not p.stat().st_mode&0o077
+if not base.is_dir() or not private(base): sys.exit('Pasta sem proteção esperada')
+def valid(d):
+    if not d.is_dir() or not private(d): return False
+    for name in ('SHA256SUMS','database.sql','html.tar'):
+        p=d/name
+        if not p.is_file() or not private(p) or not p.stat().st_size: return False
+    manifest=(d/'SHA256SUMS').read_bytes()
+    checks=b''
+    for name in ('database.sql','html.tar'):
+        with (d/name).open('rb') as f:
+            checks+=f'{hashlib.file_digest(f,"sha256").hexdigest()}  {name}\n'.encode()
+    return checks==manifest
+dirs=sorted((d for d in base.iterdir() if re.fullmatch(r'nextcloud-[0-9]{8}T[0-9]{6}Z-[a-zA-Z0-9]{8}',d.name)),reverse=True)
+if mode=='latest':
+    if not dirs or not valid(dirs[0]): sys.exit('Última cópia ausente ou inválida')
+    print('SHA-256 confirmado ·',dirs[0].name)
+elif mode=='rotate':
+    current=Path(sys.argv[3])
+    if not dirs or current!=dirs[0] or not valid(current): sys.exit('Rotação suspensa · verificar cópia ou relógio')
+    marker='.auto-v124'
+    files={'database.sql','html.tar','SHA256SUMS','tar.log',marker}
+    def managed(d):
+        m=d/marker
+        return d.is_dir() and private(d) and m.is_file() and private(m) and m.read_text()==d.name and {x.name for x in d.iterdir()}==files and all(x.is_file() and private(x) for x in d.iterdir())
+    (current/marker).write_text(current.name)
+    auto=[d for d in dirs if managed(d)]
+    if not auto or auto[0]!=current: sys.exit('Formato automático inesperado')
+    if len(auto)>7:
+        if not all(valid(d) for d in auto[1:7]): sys.exit('Rotação suspensa · integridade')
+        for d in auto[7:]:
+            if not valid(d): sys.exit('Cópia antiga inválida preservada')
+            for name in sorted(files): (d/name).unlink()
+            d.rmdir()
+            print('Expirou',d.name)
+    print('Cópias automáticas mantidas',min(len(auto),7))
+else: sys.exit(2)
+PY
+}
+case "$action" in
+status)
+  systemctl list-timers --all "$unit.timer" --no-pager
+  systemctl show "$unit.service" -p Result -p ExecMainExitTimestamp
+  verify latest
+  exit;;
+disable) systemctl disable --now "$unit.timer"; exit;;
+install)
+  for f in "$bin" "/etc/systemd/system/$unit.service" "/etc/systemd/system/$unit.timer"; do
+    if [[ -e "$f" || -L "$f" ]]; then
+      cmp -s "$0" "$bin" && grep -qx '# AEGIS V12.4' "$f" || { echo "Conflito em $f"; exit 1; }
+    fi
+  done
+  /bin/bash "$0" check
+  verify latest
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  cat >"$work/$unit.service" <<'SERVICE'
+# AEGIS V12.4
+[Unit]
+Description=AEGIS Nextcloud local backup
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=infinity
+TimeoutStopSec=150
+ExecStart=/bin/bash /usr/local/sbin/aegis-nextcloud-backup auto
+SERVICE
+  cat >"$work/$unit.timer" <<'TIMER'
+# AEGIS V12.4
+[Unit]
+Description=AEGIS Nextcloud 05:15 UTC
+[Timer]
+OnCalendar=*-*-* 05:15:00 UTC
+Persistent=false
+[Install]
+WantedBy=timers.target
+TIMER
+  systemd-analyze verify "$work/$unit.service" "$work/$unit.timer"
+  if ! cmp -s "$0" "$bin"; then install -m 700 "$0" "$bin"; fi
+  install -m 644 "$work/$unit."{service,timer} /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable --now "$unit.timer"
+  systemctl is-active "$unit.timer"
+  systemctl list-timers --all "$unit.timer" --no-pager
+  exit;;
+auto|check) mode=$action;;
+*) echo 'Usa install, status, check ou disable'; exit 2;;
+esac
+app=nextcloud-app-1
+db=nextcloud-db-1
+step=preparação
+owned=0
+tmp=
+occ(){ timeout -k 5 45 docker exec -u www-data "$app" php occ "$@" 2>/dev/null; }
+healthy(){
+  occ status --output=json | python3 -c 'import json,sys
+s=json.load(sys.stdin)
+sys.exit(0 if s.get("installed") is True and s.get("maintenance") is False and not s.get("needsDbUpgrade") else 1)' 2>/dev/null
+}
+resume(){
+  occ maintenance:mode --off >/dev/null && healthy && owned=0
+}
+finish(){
+  local code=$?
+  trap - EXIT
+  trap '' HUP INT TERM
+  if (( owned )); then
+    if ! resume; then
+      echo 'URGENTE · não confirmei a saída de manutenção. Verifica o Nextcloud.'
+      echo 'sudo docker exec -u www-data nextcloud-app-1 php occ maintenance:mode --off'
+      code=1
+    else echo 'Nextcloud fora de manutenção.'; fi
+  fi
+  if (( code )); then
+    echo "Falha na etapa · $step"
+    if [[ -n $tmp ]]; then echo "Pasta privada a verificar · $tmp"; fi
+  fi
+  exit "$code"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+[[ ! -L "$base" ]]
+mkdir -p -m 700 "$base"
+[[ $(stat -c '%u:%a' "$base") == 0:700 ]]
+exec 9>"$base/.lock"
+flock -n 9
+step='estado e caminhos Nextcloud'
+healthy
+[[ $(occ config:system:get datadirectory) == /var/www/html/data ]]
+[[ $(occ config:system:get dbtype) == mysql ]]
+name=$(occ config:system:get dbname)
+prefix=$(occ config:system:get dbtableprefix)
+[[ $name =~ ^[a-zA-Z0-9_]+$ && $prefix =~ ^[a-zA-Z0-9_]*$ ]]
+timeout 20 docker exec "$app" sh -ec 'cd /var/www/html
+command -v tar >/dev/null
+test -s config/config.php || exit 1
+test -f data/.ncdata || test -f data/.ocdata || exit 1
+for d in data config custom_apps themes config/config.php; do test ! -L "$d"; done'
+step='espaço livre'
+kb=$(timeout 120 docker exec "$app" du -sk /var/www/html | cut -f1)
+dbkb=$(timeout 120 docker exec "$db" du -sk /var/lib/mysql | cut -f1)
+free=$(df -Pk "$base" | awk 'END{print $4}')
+[[ $kb:$dbkb:$free =~ ^[0-9]+:[0-9]+:[0-9]+$ ]]
+(( free > 2*(kb+dbkb)+5242880 ))
+sql(){
+  timeout -k 10 600 docker exec "$db" sh -ec '
+    user=${MARIADB_USER:-${MYSQL_USER:-}}
+    pass=${MARIADB_PASSWORD:-${MYSQL_PASSWORD:-}}
+    file=${MARIADB_PASSWORD_FILE:-${MYSQL_PASSWORD_FILE:-}}
+    if [ -n "$file" ]; then pass=$(cat "$file"); fi
+    test -n "$user" && test -n "$pass" || exit 1
+    export MYSQL_PWD="$pass"
+    if [ "$1" = check ]; then
+      command -v mariadb-dump >/dev/null
+      exec mariadb --user="$user" --database="$2" -NBe "SELECT COUNT(*) FROM \`$3appconfig\`"
+    fi
+    exec mariadb-dump --user="$user" --single-transaction --quick --hex-blob --default-character-set=utf8mb4 "$2"
+  ' sh "$1" "$name" "$prefix" 2>/dev/null
+}
+step='acesso MariaDB com utilizador da aplicação'
+rows=$(sql check)
+[[ $rows =~ ^[1-9][0-9]*$ ]]
+echo 'Pré-verificação OK · Nextcloud, espaço e MariaDB'
+if [[ $mode == check ]]; then echo 'Sem cópia criada.'; exit 0; fi
+tmp=$(mktemp -d "$base/.partial-XXXXXXXX")
+dest="$base/nextcloud-$(date -u +%Y%m%dT%H%M%SZ)-${tmp##*-}"
+step='ativação de manutenção'
+healthy
+echo 'A entrar em manutenção. Mantém o terminal aberto.'
+owned=1
+occ maintenance:mode --on >/dev/null
+occ status --output=json | python3 -c 'import sys,json; sys.exit(0 if json.load(sys.stdin).get("maintenance") is True else 1)'
+step='exportação SQL'
+sql dump > "$tmp/database.sql"
+step='arquivo web'
+timeout -k 10 900 docker exec "$app" tar -C /var/www/html -cf - . > "$tmp/html.tar" 2>"$tmp/tar.log"
+step='saída de manutenção'
+resume
+echo 'Nextcloud fora de manutenção. A verificar a cópia.'
+step='validação do conteúdo'
+cd "$tmp"
+python3 - "$prefix" <<'PY'
+import sys,tarfile
+wanted={b"CREATE TABLE `"+sys.argv[1].encode()+n+b"`" for n in (b"appconfig",b"filecache")}
+insert=False
+with open("database.sql","rb") as f:
+    for line in f:
+        wanted={p for p in wanted if not line.startswith(p)}
+        insert |= line.startswith(b"INSERT INTO ")
+if wanted or not insert: sys.exit("SQL incompleto")
+needed={"./config/config.php","./data/.ocdata","./version.php"}
+with tarfile.open("html.tar","r|") as t:
+    for m in t:
+        if m.isfile() and m.name=="./data/.ncdata": needed.discard("./data/.ocdata")
+        if m.isfile() and (m.size or m.name=="./data/.ocdata"):
+            needed.discard(m.name)
+if needed: sys.exit("Arquivo incompleto")
+PY
+step='verificação SHA-256'
+sha256sum database.sql html.tar > SHA256SUMS
+sync -f .
+sha256sum -c SHA256SUMS
+du -sh database.sql html.tar
+mv -T "$tmp" "$dest"
+tmp=
+echo "Cópia local · $dest"
+echo 'Restauro e destino independente por validar. Não partilhes o conteúdo da pasta.'
+verify rotate "$dest"

@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react';
-import {canvas,place,type Spot} from './netmap.mjs';
+import {place,type Spot} from './netmap.mjs';
 import {states,title,type Device,type Service} from './nexus-view';
 
 type Point={x:number;y:number};
-const saved='aegis-nexus-map';
+const saved='aegis-nexus-map',phone='(max-width: 700px)';
 // O código no fim distingue pares com o mesmo nome: corta-se antes dele.
 function short(name:string){
   if(name.length<=16)return name;
@@ -11,9 +11,9 @@ function short(name:string){
   return name.slice(0,15-code.length)+'…'+code;
 }
 const home={x:0,y:0,zoom:1};
-function restore():Record<string,Point>{
+function restore(tall:boolean):Record<string,Point>{
   try{
-    const raw=JSON.parse(localStorage.getItem(saved)??'{}');
+    const raw=JSON.parse(localStorage.getItem(saved+(tall?'-tall':''))??'{}');
     return Object.fromEntries(Object.entries(raw as Record<string,Point>).filter(([,p])=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)));
   }catch{return {};}
 }
@@ -21,7 +21,8 @@ function restore():Record<string,Point>{
 export default function NexusMap({devices,services,selected,select,shown,visible,children}:{devices:Device[];services:Service[];selected:number|null;
   select:(id:number|null)=>void;shown:Set<number>;visible:(service:string)=>boolean;children:ReactNode}){
   const [camera,setCamera]=useState(home);
-  const [moved,setMoved]=useState(restore);
+  const [tall,setTall]=useState(()=>matchMedia(phone).matches);
+  const [moved,setMoved]=useState(()=>restore(tall));
   const [full,setFull]=useState(false);
   const frame=useRef<HTMLDivElement>(null),svg=useRef<SVGSVGElement>(null);
   const drag=useRef<{key:string|null;start:Point;origin:Point;active:boolean}|null>(null);
@@ -30,12 +31,17 @@ export default function NexusMap({devices,services,selected,select,shown,visible
     document.addEventListener('fullscreenchange',change);
     return ()=>document.removeEventListener('fullscreenchange',change);
   },[]);
+  useEffect(()=>{
+    const media=matchMedia(phone),change=()=>{setTall(media.matches);setMoved(restore(media.matches));setCamera(home);};
+    media.addEventListener('change',change);
+    return ()=>media.removeEventListener('change',change);
+  },[]);
   function keep(next:Record<string,Point>){
     setMoved(next);
-    try{localStorage.setItem(saved,JSON.stringify(next));}catch{}
+    try{localStorage.setItem(saved+(tall?'-tall':''),JSON.stringify(next));}catch{}
   }
   const byId=new Map(devices.map(d=>[d.id,d]));
-  const {nodes,links,hidden}=place({devices,services});
+  const {nodes,links,hidden,size:canvas}=place({devices,services,tall});
   const at=new Map(nodes.map(n=>[n.key,{...n,...moved[n.key]}]));
   const width=canvas.width/camera.zoom,height=canvas.height/camera.zoom;
   // Mantém o mapa sempre dentro da janela.
@@ -87,7 +93,7 @@ export default function NexusMap({devices,services,selected,select,shown,visible
         <button onClick={()=>{setCamera(home);keep({});}}>Repor</button>
         <button onClick={()=>(full?document.exitFullscreen():frame.current!.requestFullscreen?.())?.catch(()=>{})}>{full?'Sair do ecrã inteiro':'Ecrã inteiro'}</button>
       </div>
-      <div className="nx-scroll"><svg ref={svg} className="nx-svg" viewBox={[camera.x,camera.y,width,height].join(' ')} role="group" aria-label="Mapa da rede"
+      <div className="nx-scroll"><svg ref={svg} className={tall?'nx-svg nx-tall':'nx-svg'} viewBox={[camera.x,camera.y,width,height].join(' ')} role="group" aria-label="Mapa da rede"
         style={full?{touchAction:'none'}:undefined} onPointerDown={e=>down(e,null)} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{drag.current=null;}}>
         {links.map(([a,b,kind])=>{
           const p=at.get(a)!,q=at.get(b)!,d=byId.get(q.device??-1),alive=d?d.state:q.up?'confirmada':'antiga';
@@ -105,8 +111,8 @@ export default function NexusMap({devices,services,selected,select,shown,visible
             <title>{name+' · '+state}</title>
             <circle cx={n.x} cy={n.y} r={Math.max(n.size,22)} className="nx-hit"/>
             <circle cx={n.x} cy={n.y} r={n.size}/>
-            <text x={n.side?n.x+16:n.x} y={n.side?n.y+6:n.y+n.size+20} className={n.side?'side':''}>{n.side?name:short(name)}</text>
-            {d?.ips[0]&&<text x={n.x} y={n.y+n.size+38} className="nx-ip">{d.ips.find(i=>!i.includes(':'))??''}</text>}
+            <text x={n.side?n.x+16:n.x} y={n.side?n.y+6:n.y+n.size+20} className={n.side?'side':''}>{n.side&&!d?name:short(name)}</text>
+            {d?.ips[0]&&!n.side&&<text x={n.x} y={n.y+n.size+38} className="nx-ip">{d.ips.find(i=>!i.includes(':'))??''}</text>}
           </g>;
         })}
       </svg></div>

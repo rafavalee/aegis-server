@@ -13,6 +13,9 @@ API='https://api.cloudflare.com/client/v4/graphql'
 class Direct(HTTPRedirectHandler):
     def redirect_request(self,*args): return None
 
+# Uma só visita à loja gera 100 a 230 pedidos em 15 minutos. Em 24 h de dados reais, o máximo foi 226.
+SPIKE=500
+
 def request(url,body=None,token=None):
     req=Request(url,headers={'User-Agent':'AEGIS-availability/1.0'})
     if token:
@@ -223,7 +226,7 @@ def history(db,r):
             if anchor-point>=900 and r['end']-point<=86400:
                 prior.append(samples[point]);anchor=point
         m['baseline']=statistics.median(prior) if len(prior)>=4 else None
-        m['spike']=None if m['baseline'] is None else m['recent']['requests']>=max(100,3*m['baseline'])
+        m['spike']=None if m['baseline'] is None else m['recent']['requests']>=max(SPIKE,3*m['baseline'])
     return r
 
 if __name__=='__main__':

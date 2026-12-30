@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { entries, find, type Entry } from './search.mjs';
 
 export const modules = [
   {id:'live', name:'Overview', detail:'Visão geral', icon:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z'},
@@ -22,14 +23,27 @@ export function Symbol({path}:{path:string}) {
 export function Command({allowed, open, close, navigate, changeTheme}:{allowed:View[];open:boolean;close:()=>void;navigate:(view:View)=>void;changeTheme:()=>void}) {
   const [query, setQuery] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  const [data, setData] = useState<Entry[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const get = async (view:View, url:string) => {
+      if (!allowed.includes(view)) return null;
+      try { const r = await fetch(url, {signal:controller.signal}); return r.ok ? await r.json() : null; } catch { return null; }
+    };
+    Promise.all([get('link','/api/nexus/inventario'), get('pihole','/api/shield/incidents'), get('intel','/api/intelligence/relatorios')])
+      .then(([inventory,shield,reports]) => { if (!controller.signal.aborted) setData(entries({inventory,shield,reports})); });
+    return () => controller.abort();
+  }, [open]);
   useEffect(() => {
     const element = dialog.current;
     if (open && element && !element.open) { setQuery(''); element.showModal(); }
     if (!open && element?.open) element.close();
   }, [open]);
-  const actions = [...modules.filter(item=>allowed.includes(item.id)).map(item=>({name:item.name,detail:item.detail, run:()=>navigate(item.id)})),
-    {name:'Alternar aparência',detail:'Obsidian / Porcelain',run:changeTheme}];
-  const matches = actions.filter(item=>(item.name+' '+item.detail).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const actions = [...modules.filter(item=>allowed.includes(item.id)).map(item=>({key:item.id as string,name:item.name as string,detail:item.detail as string, run:()=>navigate(item.id)})),
+    {key:'tema',name:'Alternar aparência',detail:'Obsidian / Porcelain',run:changeTheme}];
+  const matches = [...actions.filter(item=>(item.name+' '+item.detail).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),
+    ...find(data, query).map(e=>({key:e.key,name:e.name,detail:[e.kind,e.detail].filter(Boolean).join(' · '),run:()=>navigate(e.view)}))];
   const invoke = (action:typeof actions[number]) => { action.run(); close(); };
   return <dialog ref={dialog} className="command" aria-label="Comandos Aegis" onCancel={close}
     onKeyDown={event=>{
@@ -41,10 +55,10 @@ export function Command({allowed, open, close, navigate, changeTheme}:{allowed:V
       buttons[index < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length-1) : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
     }}>
     <form onSubmit={event=>{event.preventDefault();if(matches[0]) invoke(matches[0]);}}>
-      <input autoFocus value={query} onChange={event=>setQuery(event.target.value)} placeholder="Pesquisar no Aegis" aria-label="Pesquisar comandos"/>
+      <input autoFocus value={query} onChange={event=>setQuery(event.target.value)} placeholder="Página, equipamento, container ou incidente" aria-label="Pesquisar comandos"/>
       <button type="button" onClick={close}>Fechar</button>
     </form>
-    <div className="command-list">{matches.map(item=><button type="button" key={item.name} onClick={()=>invoke(item)}>
+    <div className="command-list">{matches.map(item=><button type="button" key={item.key} onClick={()=>invoke(item)}>
       <strong>{item.name}</strong><span>{item.detail}</span></button>)}
       {!matches.length && <p>Sem resultados.</p>}
     </div>

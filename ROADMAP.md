@@ -13,7 +13,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [x] Fix collector settings handling and add Python tests to CI.
 - [x] Install the collector and dashboard changes on the server.
 - [x] Restore and verify the newly backed up state on the same host.
-- [ ] Restore that state into services on a clean host.
+- [ ] Restore that state into services on a clean host. Done for the dashboard in a virtual machine, still open for the other services.
 - [x] IoT device diagnostics and MQTT security validation.
 - [x] Broker restart and server Wi-Fi loss: readings came back without intervention.
 
@@ -45,12 +45,29 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [ ] Service recovery with real execution. Depends on what the simulation records show.
 - [x] Preventive maintenance checks, verified with the server preview. Experimental.
 
+### V18 · Sovereign Platform
+- [x] `aegis init` and installation checker, used on a clean Debian virtual machine.
+- [x] Rebuild the dashboard and its history from the PC backup in a virtual machine: 5 min 13 s after Debian was installed.
+- [ ] Rebuild the remaining services, and repeat on physical hardware.
+- [x] Atmosphere units, broker configuration and first-time installer in Git. Tested with a real broker on loopback, not on a new server.
+
+### 30 December · Installed as a trial
+Installed on the server on 30 December. An item is ticked only after it is seen working there. Items marked as prepared are not installed.
+
+- [x] Server posture report, isolated Atmosphere restore drill and simulated ESP32 firmware tests.
+- [ ] Global search in the browser, the image scan, and the firewall script with automatic undo (the existing firewall already denies by default).
+- [ ] V14.7 and V14.8: duplicates, device types, filters, weekly routine, upright map for phones.
+- [ ] V15: 7, 30 and 90 day comparison, availability, monthly report, disk and database forecast, disk ageing.
+- [ ] V16: application portal with favourites, Vault search, preview, download and older versions. Prepared: Immich, calendar, contacts and notes.
+- [ ] V17: planned maintenance, quiet hours, calendar, comparison after each deploy. Prepared: one approved recovery action at a time, from the terminal.
+- [ ] V18: installable app, modules, extensions, demonstration, integration tests, guides, draft releases. Prepared: read-only agent for other machines.
+
 ### Planned
 | Version | Theme | Scope |
 | --- | --- | --- |
 | V15 | Intelligence, remaining | Measured accuracy of the diagnosis against labelled trials, optional local models |
 | V16 | Private Ecosystem, remaining | Immich, MFA for the other services, portal with single sign-on and users shared across services |
-| V18 | Sovereign Platform | Multiple servers, reproducible installation, modular configuration, central management, full documentation, open source distribution |
+| V18 | Sovereign Platform | Multiple servers, configurable host name and user, central management, open source distribution |
 
 ## Submission priorities
 
@@ -67,7 +84,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [ ] Verify protected backup milestones and V3 off-host restoration, including application login.
 - [ ] Rebuild on a clean host and measure recovery time and data age.
 - [ ] Complete Nextcloud backup and restore once external storage is available.
-- [ ] Keep the collector units, broker configuration and certificates procedure of V13.4 in Git.
+- [x] Keep the collector units, broker configuration and certificates procedure of V13.4 in Git.
 - [ ] Triage image findings and review database privileges and credential rotation.
 - [ ] Repeat the correlation trials and report false merges and missed merges.
 

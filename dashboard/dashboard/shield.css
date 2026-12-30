@@ -2,6 +2,7 @@
 .shield-check [data-level] {display:grid;grid-template-columns:minmax(9rem,22%) 1fr;gap:8px;margin:16px 0;padding:6px 14px;border-inline-start:3px solid currentColor}
 .shield-check [data-level=urgent] {border-color:#dc6269}
 .shield-check [data-level=review] {border-color:#d19a3f}
+.shield-check [data-level=good] {border-color:var(--green)}
 .shield-check small {display:block;margin-top:5px;line-height:1.55}
 @media(max-width:620px){.shield-check [data-level]{grid-template-columns:1fr}}
 .shield-history {border-top:1px solid var(--rule);margin-top:16px;padding-top:14px;overflow-wrap:anywhere}

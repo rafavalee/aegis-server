@@ -1,5 +1,6 @@
 // V14.1 Nexus: inventário único da rede. Junta provas de várias fontes sem alterar decisões manuais.
 // Uma entrada antiga na cache ARP identifica um equipamento, mas não prova que está ligado.
+import {confidence,duplicates,guessType,routine,TYPES} from './devices.mjs';
 const MINUTE=60,DAY=86400;
 // No primeiro dia o Nexus está a aprender a casa: nada conta como novo.
 const LEARN=DAY,KEEP=30*DAY,KEEP_PRESENCE=7*DAY,KEEP_COUNT=35*DAY,LOST=3600;
@@ -41,6 +42,7 @@ export function openInventory(db){
       router INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS nx_presence(device INTEGER PRIMARY KEY, present INTEGER NOT NULL, absent INTEGER) STRICT;
     CREATE TABLE IF NOT EXISTS nx_event(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, device INTEGER NOT NULL, kind TEXT NOT NULL, detail TEXT) STRICT;
+    CREATE TABLE IF NOT EXISTS nx_type(device INTEGER PRIMARY KEY, type TEXT NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS nx_start(id INTEGER PRIMARY KEY CHECK(id=1), at INTEGER NOT NULL) STRICT;`);
   const q=Object.fromEntries(Object.entries({
     find:'SELECT device FROM nx_identity WHERE source=? AND ref=?',
@@ -68,8 +70,10 @@ export function openInventory(db){
     counts:'SELECT hour,samples,total,peak,router FROM nx_count WHERE hour>? ORDER BY hour',
     forget:"DELETE FROM nx_source WHERE source IN ('vizinhos','descoberta')",
     devices:'SELECT * FROM nx_device ORDER BY id',identities:'SELECT * FROM nx_identity ORDER BY source',
-    addresses:'SELECT device,ip FROM nx_address WHERE last>? ORDER BY last DESC, ip',
-    listed:"SELECT i.ref,d.seen FROM nx_identity i JOIN nx_device d ON d.id=i.device WHERE i.source='mac'",
+    addresses:'SELECT device,ip,last FROM nx_address ORDER BY last DESC, ip',types:'SELECT device,type FROM nx_type',
+    setType:'INSERT OR REPLACE INTO nx_type VALUES (?,?)',dropType:'DELETE FROM nx_type WHERE device=?',
+    joinedTo:'SELECT count(*) AS n FROM nx_class WHERE same=?',
+    listed:"SELECT i.ref,i.device,d.seen FROM nx_identity i JOIN nx_device d ON d.id=i.device WHERE i.source='mac'",
     classes:'SELECT * FROM nx_class',device:'SELECT * FROM nx_device WHERE id=?',class:'SELECT * FROM nx_class WHERE device=?',
     classify:'INSERT OR REPLACE INTO nx_class VALUES (?,?,?,?,?,?,?,?)',
     known4:"SELECT count(*) AS n,coalesce(sum(ip=?),0) AS same FROM nx_address WHERE device=? AND ip NOT LIKE '%:%'",
@@ -144,10 +148,13 @@ export function openInventory(db){
     db.prepare('DELETE FROM nx_count WHERE hour<?').run(Math.floor((now-KEEP_COUNT)/3600));
     db.prepare('DELETE FROM nx_address WHERE last<?').run(now-30*DAY);
     // Horários revelam hábitos de quem vive em casa: só fica o necessário para a percentagem de 24 horas.
-    db.prepare('DELETE FROM nx_hour WHERE hour<?').run(Math.floor((now-2*DAY)/3600));
+    // Onde o registo está ligado, cinco semanas permitem ver a rotina.
+    const kept=[...new Map(q.classes.all().map(c=>[c.device,c]))].filter(([,c])=>c.track===1).map(([id])=>id);
+    db.prepare('DELETE FROM nx_hour WHERE hour<? AND (hour<? OR device NOT IN (SELECT value FROM json_each(?)))').run(Math.floor((now-2*DAY)/3600),Math.floor((now-KEEP_COUNT)/3600),JSON.stringify(kept));
     db.prepare('DELETE FROM nx_identity WHERE last<? AND device NOT IN (SELECT device FROM nx_class)').run(now-90*DAY);
     db.prepare("DELETE FROM nx_event WHERE at<? OR (at<? AND kind IN ('presente','ausente'))").run(now-KEEP,now-KEEP_PRESENCE);
     db.exec(`DELETE FROM nx_device WHERE id NOT IN (SELECT device FROM nx_identity);
+      DELETE FROM nx_type WHERE device NOT IN (SELECT id FROM nx_device);
       DELETE FROM nx_address WHERE device NOT IN (SELECT id FROM nx_device);
       DELETE FROM nx_hour WHERE device NOT IN (SELECT id FROM nx_device);
       DELETE FROM nx_presence WHERE device NOT IN (SELECT id FROM nx_device);
@@ -183,12 +190,19 @@ export function openInventory(db){
         !TRUST.includes(trust)||typeof track!=='boolean')return 400;
       const alert=body.alert===undefined?old?.alert===1:body.alert;
       if(typeof alert!=='boolean'||alert&&d.kind!=='fisico')return 400;
-      // Só uma identidade lógica se junta a um equipamento físico. Assim nunca há ciclos.
-      if(same!==null&&(d.kind==='fisico'||!Number.isSafeInteger(same)||q.device.get(same)?.kind!=='fisico'))return 400;
+      const type=body.type===undefined?undefined:body.type;
+      if(type!==undefined&&type!==null&&!Object.hasOwn(TYPES,type))return 400;
+      // Junta-se sempre a um equipamento físico que não esteja junto a outro. Com um só nível nunca há ciclos.
+      if(same!==null){
+        if(!Number.isSafeInteger(same)||same===id||q.device.get(same)?.kind!=='fisico'||(q.class.get(same)?.same??null)!==null)return 400;
+        const role=q.identities.all().some(i=>i.role&&i.device===id);
+        if(d.kind==='fisico'&&(role||q.joinedTo.get(id).n))return 400;
+      }
       if((old?.revision??0)!==revision)return 409;
       db.exec('BEGIN IMMEDIATE');
       try{
         q.classify.run(id,name.trim()||null,trust,track?1:0,revision+1,now,same,alert?1:0);
+        if(type===null)q.dropType.run(id);else if(type)q.setType.run(id,type);
         if((old?.trust??'unknown')!==trust)q.event.run(now,id,'classificado',trust);
         if(!track){
           db.prepare("DELETE FROM nx_event WHERE device=? AND kind IN ('presente','ausente')").run(id);
@@ -212,7 +226,7 @@ export function openInventory(db){
       const started=q.started.get()?.at;
       if(!started)return null;
       const group=(rows,key='device')=>Map.groupBy(rows,r=>r[key]);
-      const ids=group(q.identities.all()),ips=group(q.addresses.all(now-DAY));
+      const ids=group(q.identities.all()),ips=group(q.addresses.all()),types=new Map(q.types.all().map(t=>[t.device,t.type]));
       const totals=new Map(q.totals.all(Math.floor(now/3600)-24).map(t=>[t.device,t]));
       const sources=q.sources.all().map(s=>({...s,fresh:s.source==='router'?now-(s.ok??0)<7*DAY:now-(s.ok??0)<=(s.source==='descoberta'?ESTIMATE:FRESH)}));
       const working=name=>sources.find(s=>s.source===name)?.fresh===true;
@@ -223,20 +237,35 @@ export function openInventory(db){
         const all=ids.get(d.id)??[],pick=k=>all.find(i=>i[k])?.[k]??null,t=totals.get(d.id);
         const state=!working(origin[d.kind])?'sem_dados':d.offline?'offline':d.confirm_until>=now?'confirmada':
           d.estimate_until>=now?'estimada':d.seen?'antiga':'nunca';
-        return {id:d.id,kind:d.kind,name:c?.name??pick('label'),autoName:pick('label'),
+        const long=c?.track===1?q.hours.all(d.id,hour-35*24).map(h=>[h.hour,(h.confirmed+h.estimated)/h.samples]):null;
+        const addresses=ips.get(d.id)??[],on=['confirmada','estimada'].includes(state)?true:['antiga','offline'].includes(state)?false:null;
+        const from=[...(all.some(i=>i.source==='mac'&&refs.has(i.ref))?['router']:[]),...(d.seen!==null?[origin[d.kind]]:[])];
+        const device={id:d.id,kind:d.kind,name:c?.name??pick('label'),autoName:pick('label'),
           trust:c?.trust??(d.kind==='fisico'&&!role?'unknown':'trusted'),revision:c?.revision??0,same:c?.same??null,alert:c?.alert===1,also:[],track:tracked(d,c),
           hours:tracked(d,c)?q.hours.all(d.id,hour-24).map(h=>[h.hour,(h.confirmed+h.estimated)/h.samples]):null,vendor:pick('vendor'),end:pick('tail'),private:all.some(i=>i.private),
-          link:pick('link'),role,ips:(ips.get(d.id)??[]).map(a=>a.ip),first:d.first,seen:d.seen,state,
+          link:pick('link'),role,ips:addresses.filter(a=>a.last>now-DAY).map(a=>a.ip),lastIp:addresses.find(a=>!a.ip.includes(':'))?.ip??null,from,type:types.get(d.id)??null,routine:routine(long,now,on),first:d.first,seen:d.seen,state,
           isNew:d.kind==='fisico'&&d.seen!==null&&d.first>started+LEARN&&now-d.first<DAY,
           samples:t?.samples??0,present:t?(t.confirmed+t.estimated)/t.samples:null};
+        return {...device,guess:guessType(device)};
       });
       // Estar online na tailnet não prova que o equipamento está em casa: os estados ficam separados.
       const physical=new Map(devices.filter(d=>d.kind==='fisico').map(d=>[d.id,d]));
       const joined=devices.filter(d=>{const p=physical.get(d.same);p?.also.push(d);return !p;});
-      const listed=q.listed.all().filter(r=>refs.has(r.ref));
-      return {at:last||null,started,sources,devices:joined,events:q.events.all(),
+      // O mesmo equipamento com dois endereços: vale a prova mais recente dos dois.
+      const rank=['confirmada','estimada','antiga','offline','nunca','sem_dados'];
+      for(const d of joined)for(const a of d.also)if(a.kind==='fisico'){
+        if(rank.indexOf(a.state)<rank.indexOf(d.state))d.state=a.state;
+        d.seen=Math.max(d.seen??0,a.seen??0)||null;d.first=Math.min(d.first,a.first);d.isNew=false;
+        d.ips=[...new Set([...d.ips,...a.ips])];
+        if(a.present!==null)d.present=Math.min(1,(d.present??0)+a.present);
+        d.samples=Math.max(d.samples,a.samples);
+      }
+      for(const d of joined)d.confidence=confidence(d);
+      const listed=q.listed.all().filter(r=>refs.has(r.ref)),hidden=new Map(devices.map(d=>[d.id,d]));
+      return {at:last||null,started,sources,devices:joined,duplicates:duplicates(joined),events:q.events.all(),
         settled:settle.fisico!=null&&now>=settle.fisico,counts:q.counts.all(Math.floor((now-KEEP_COUNT)/3600)),coverage:refs.size?{total:refs.size,at:routerAt,
-        seen:listed.filter(r=>r.seen!==null&&now-r.seen<DAY).length}:null};
+        seen:listed.filter(r=>r.seen!==null&&now-r.seen<DAY).length,
+        missing:listed.filter(r=>r.seen===null||now-r.seen>=DAY).map(r=>({id:hidden.get(r.device)?.same??r.device,name:hidden.get(r.device)?.name??hidden.get(r.device)?.vendor??'Sem nome',seen:r.seen}))}:null};
     }
   };
 }

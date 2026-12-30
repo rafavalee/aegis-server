@@ -4,7 +4,7 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
-import {allows,areaOf,AREAS,readAccounts} from './dashboard/accounts.mjs';
+import {allows,areaOf,moduleOf,AREAS,readAccounts} from './dashboard/accounts.mjs';
 import {installAuth} from './dashboard/auth.mjs';
 import {passwordHash} from './dashboard/password.mjs';
 import {base32,totpCode} from './dashboard/totp.mjs';
@@ -20,10 +20,13 @@ test('Accounts · read only, by area, and closed by default',()=>{
   assert.equal(allows(null,'POST','/api/vault/x'),true);
   const all=viewer(...Object.keys(AREAS));
   assert.equal(allows(all,'GET','/api/vault/estado'),false);
+  assert.equal(allows(all,'GET','/api/vault/ficheiro'),false);
+  assert.ok(allows(viewer('link'),'GET','/api/portal')&&!allows(viewer('link'),'POST','/api/portal')&&!allows(viewer('core'),'GET','/api/portal'));
+  assert.deepEqual(['/api/vault/x','/API/Vault','/api/room-device','/api/vaultx','/api/avisos'].map(moduleOf),['vault','vault','atmosphere',null,null]);
   assert.equal(allows(all,'POST','/api/shield/incidents/x/actions'),false);
 });
 test('Accounts · every API route of the server is owned by an area or by the main account',()=>{
-  const mainOnly=new Set(['vault','avisos','eu']),seen=new Set();
+  const mainOnly=new Set(['vault','avisos','eu','modulos']),seen=new Set();
   for(const f of ['server.mjs','device.mjs','vault.mjs','auth.mjs'])
     for(const [,path] of readFileSync(new URL('./dashboard/'+f,import.meta.url),'utf8').matchAll(/app\.(?:get|post)\('(\/api\/[^']+)'/g)){
       const name=path.split('/')[2];seen.add(name);

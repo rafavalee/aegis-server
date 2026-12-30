@@ -1,5 +1,58 @@
 # Changelog
 
+## 2026-12-30 · Code that ran only on the server
+
+- `infrastructure/host` holds the scripts and systemd units that were installed on the server and missing here: the Nextcloud backup, snapshot retention, service probes and two older Chérie jobs. They are copies of the installed files and contain no credentials.
+
+## 2026-12-30 · Nexus, periods, maintenance and installable app · Installed as a trial
+
+- V14.7 and V14.8: suggests duplicates and joins two addresses of one device by hand, guesses the device type, filters by state, source and type, explains how sure it is of each identity and lists router devices that were not seen. Devices with tracking on keep five weeks of hours to show a weekly routine and unusual hours.
+- V15: hourly averages for 400 days, comparison of 7, 30 and 90 days, busy hours, availability per service, monthly report and CSV export. Slower answers, rising 5xx errors, container restarts and sudden disk use become suggestions. Incomplete site data has its own diagnosis.
+- V17: maintenance mode, quiet hours, Telegram areas, delivery times, a global stop and hours for each rule. Urgent notices always pass. Autonomy still runs nothing.
+- V18: pages load on demand, which cuts the first download from 154 to about 97 kB compressed. The app can be installed and says when there is no connection. It caches no private data.
+- The network map has an upright layout for phones and no longer overlaps tailnet names. Reports open as a page that can be printed or saved as PDF.
+- Security headers now include a content security policy. A stricter referrer policy broke the login form in a real browser and was changed before release.
+- Vault searches by name, previews images and text, downloads files and lists older versions. It is still read-only, and only for the main account.
+- The application portal shows the state of each application and the 30-day availability of the public sites, with favourites and a saved order.
+- Capacity: disk forecast, growth of each database, Docker space and disk ageing, one reading per day. Maintenance can be planned, and a calendar gives due dates from what the server observed. Each deploy is compared with the hours before it.
+- Pages can be turned off, and then their API stops answering. Site names used by the dashboard are in one file.
+- Extensions: a documented JSON contract lets another collector show its state without giving it access to the dashboard. Example and installer included, not installed by the patch.
+- Prepared, not installed by the patch: Immich 4.0.1 with encrypted backup and restore drill, Nextcloud calendar, contacts and notes, a terminal tool that runs one approved recovery action at a time, a read-only agent for other machines, and a Chérie database restore for a virtual machine.
+- Core shows other machines when the fleet collector is installed. The portal shows Immich when it is running.
+- Core shows what the dashboard itself uses. Tags create a draft release on GitHub. Accounts accept the profiles `convidado`, `familiar` and `tecnico`.
+- A demonstration with invented data, integration tests that run in CI and a small load test.
+- New guides: API, administration, privacy, incident response and contributing.
+- The posture collector must be reinstalled to show versions and restarts. The patch does this.
+
+## 2026-12-30 · Closing gaps from V1 to V13 · Installed
+
+- Shield has a Server tab: disk space and health, accounts, SSH, firewall, address, Docker networks, ports open to the whole network, what each container can write to and the age of each credential. A root collector publishes names, counts and states only.
+- Global search finds devices, containers, incidents and reports, not only pages. It uses data the page already receives and respects viewer accounts.
+- Light calibration can use the current ESP32 reading as dark or bright.
+- A restore drill rebuilds Atmosphere from the encrypted backup in a temporary folder: certificates, credentials, history and collector, with a real broker on loopback.
+- The ESP32 firmware is compiled and exercised in tests with a simulated screen, button, sensor and clock. This proves its logic, not the wiring.
+- The firewall script turns itself off after three minutes unless a second SSH session confirms it. The image scan never gives the scanner the Docker socket.
+- A single read-only audit checks the server against the roadmap, runs the drill and the Python suites, and lists installed code that is not in Git.
+- New guides: Atmosphere, credentials and rotation, and full recovery. The recovery guide marks which stages were rehearsed.
+
+## 2026-12-30 · Backup of the active history
+
+- The state backup now asks Docker which history folder the active dashboard has mounted. It used to pick the folder written last, which a running preview could win.
+- If that folder cannot be identified, or has not been written for an hour, the backup fails and says so instead of saving the wrong history. Installed on 30 December.
+
+## 2026-12-29 · Traffic peak limit
+
+- A site needs at least 500 requests in 15 minutes, up from 100, before Shield reports a peak. On real data a single visit crossed the old limit.
+
+## 2026-12-29 · V18 Reproducible installation, first slice · Experimental
+
+- CLI 1.5.0 adds `aegis init`, which creates the first version on a new server. Until now the CLI could only start from a container of V11.5.5, so a rebuild was not possible. It can start from the history in a backup, and leaves nothing active if it fails.
+- A read-only checker reports what a Debian server has, what is missing and the next step. It covers 25 components with their order, files, units and known gaps.
+- The Docker inventory and the service probes have their own installers.
+- On the running server, the checker found 23 of 25 components in place. One is a manual review and the other exposed a file name that differed from Git.
+- Atmosphere has a first-time installer. It creates a new private CA, certificate and credentials on the server, so nothing secret is in Git. Tests start a real broker with the generated files and check what it accepts and refuses.
+- Rehearsed on a clean Debian virtual machine: from GitHub and the PC backup to an active dashboard with its history in 5 min 13 s, excluding the Debian installation. See the [record](infrastructure/platform/ENSAIO.md).
+
 ## 2026-12-29 · V16 Viewer accounts and Nextcloud state · Experimental
 
 - Read-only accounts with permission by area, created on the server terminal. The main account, its password and its second factor are unchanged.

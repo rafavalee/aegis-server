@@ -1,5 +1,6 @@
 import type {Finding} from './shield.ts';
-export const hosts=['rafaelvale.dev','share.rafaelvale.dev','cheriejewelrystore.com'];
+import {SITES as hosts} from './site.mjs';
+export {hosts};
 type Tunnel={ref:string;status:'healthy'|'down'|'degraded'|'inactive'};
 export type Report={at:number;local:number;routes:Record<string,Tunnel[]>};
 export function perimeter(raw:Report|null,now:number,last=0){

@@ -9,9 +9,9 @@ trap 'rm -rf -- "$tmp"' EXIT
 cat > "$tmp/aegis" <<'CLI'
 #!/usr/bin/python3 -I
 """AEGIS deployment CLI. Single host, fixed loopback ports."""
-import argparse,calendar,fcntl,http.client,json,os,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
+import argparse,calendar,fcntl,getpass,hashlib,http.client,json,os,re,secrets,signal,socket,sqlite3,subprocess as sp,sys,tempfile,time
 from pathlib import Path
-V='1.4.0'
+V='1.5.0'
 H=Path.home()
 R=H/'aegis-deployment'
 G=H/'aegis-github'
@@ -282,6 +282,70 @@ def diagnostic(key):
         print('Diagnóstico',info['Name'],'estado',st['Status'],'exit',st['ExitCode'],'OOM',st['OOMKilled'],'sinais',codes)
         print('Log privado',dest,'(não partilhar sem rever)')
     except Exception:print('Não foi possível recolher o diagnóstico.')
+def secret(path,ask):
+    # Só pede o que falta. Escreve num ficheiro novo, legível apenas pelo dono.
+    if path.is_file() and path.stat().st_size:return
+    value=ask()
+    with open(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as f:f.write(value)
+def ask_login():
+    print('Cria a palavra-passe do dashboard, com pelo menos 16 caracteres.')
+    first=getpass.getpass('Palavra-passe: ')
+    need(len(first)>=16 and len(first.encode())<=512,'Usa pelo menos 16 caracteres.')
+    need(first==getpass.getpass('Repete: '),'Não coincidem.')
+    salt=secrets.token_bytes(16)
+    return salt.hex()+':'+hashlib.scrypt(first.encode(),salt=salt,n=32768,r=8,p=1,dklen=32,maxmem=64*1024*1024).hex()+'\n'
+def sensor():
+    for name in sorted(Path('/sys/class/hwmon').glob('hwmon*/temp*_label')):
+        try:
+            if name.read_text().strip()=='Package id 0':return Path(str(name)[:-6]+'_input').resolve()
+        except OSError:pass
+def sources(conf):
+    # O que o dashboard lê. As fontes opcionais em falta apontam para um ficheiro sem dados.
+    empty=conf/'sem-dados'
+    cloud=conf/'nextcloud.credentials'
+    aegis=H/'aegis'
+    return {'/ensaios':aegis/'ensaios','/monitoring':aegis/'monitoring/data','/reports':aegis/'telemetry','/edge':Path('/var/lib/aegis-edge/public'),
+        '/shield':Path('/var/lib/aegis-shield'),'/perimeter':Path('/var/lib/aegis-perimeter'),'/aegis-host/meminfo':Path('/proc/meminfo'),
+        '/aegis-host/stat':Path('/proc/stat'),'/aegis-host/uptime':Path('/proc/uptime'),'/aegis-host/rootfs':Path('/etc/debian_version'),
+        '/aegis-host/temperature':sensor() or empty,'/run/secrets/aegis.hash':conf/'aegis.hash','/run/secrets/pihole':conf/'pihole.password',
+        '/run/secrets/nextcloud':cloud if cloud.is_file() else empty}
+def init(ref,origin,pihole,history):
+    need(not S.exists() and not managed(),'Já existe uma instalação. Usa aegis deploy.')
+    need(BASE not in docker('ps','-a','--format','{{.Names}}').split(),'Existe a instalação original. Usa aegis status.')
+    need(origin and re.fullmatch(r'https://[A-Za-z0-9.-]+:8452',origin),'Indica --origin https://NOME.ts.net:8452')
+    need(pihole and re.fullmatch(r'[0-9]{1,3}(\.[0-9]{1,3}){3}',pihole),'Indica --pihole com o IPv4 onde o Pi-hole responde por DNS.')
+    src=Path(history).resolve() if history else None
+    need(not src or all((src/x).is_file() for x in FILES),'A pasta de --history não tem shield.sqlite e host.sqlite.')
+    free(8110);free(8111)
+    conf=H/'.config/aegis';conf.mkdir(mode=0o700,parents=True,exist_ok=True)
+    secret(conf/'sem-dados',lambda:'\n')
+    secret(conf/'aegis.hash',ask_login)
+    secret(conf/'pihole.password',lambda:getpass.getpass('Palavra-passe de aplicação do Pi-hole (oculta): ').strip())
+    paths=sources(conf)
+    for k in ('/ensaios','/monitoring','/reports'):paths[k].mkdir(mode=0o700,parents=True,exist_ok=True)
+    for path in (Path('/var/lib/aegis-edge'),paths['/edge'],paths['/perimeter']):
+        if not path.exists():cmd('sudo','-n','install','-d','-o','1000','-g','1000','-m','700',str(path))
+    if not paths['/shield'].exists():cmd('sudo','-n','install','-d','-o','root','-g','1000','-m','750',str(paths['/shield']))
+    docker('pull','--quiet','node:24-bookworm-slim')
+    base={'Image':docker('image','inspect','--format','{{.Id}}','node:24-bookworm-slim'),
+        'Config':{'Env':['AEGIS_ORIGIN='+origin,'AEGIS_PIHOLE='+pihole]},'Mounts':[{'Destination':k,'Source':str(v)} for k,v in paths.items()]}
+    image=build(base,ref)
+    live=R/('history-'+uid())
+    if src:snapshot(src,live);print('Histórico restaurado de',src)
+    else:live.mkdir(mode=0o700)
+    key=create(base,image,live,'release')
+    try:
+        at=time.time()
+        start(key);ready(key,8110,at)
+    except BaseException:
+        diagnostic(key)
+        stop(key);docker('rm',key)
+        print('Nada ficou ativo. Corrige o problema e repete aegis init.')
+        raise
+    save(dict(active=key,previous=None))
+    event('primeira instalação',key)
+    print('Versão ativa',get(key)['Name'],origin)
+    print('Falta publicar o acesso privado: sudo tailscale serve --bg --https=8452 http://127.0.0.1:8110')
 def preview(base,image,keep):
     free(8111)
     path=R/('preview-'+uid())
@@ -337,9 +401,10 @@ def images_in_use(ids):
     return used
 def main():
     parser=argparse.ArgumentParser(description='AEGIS • Debian / dashboard')
-    parser.add_argument('action',choices='status doctor verify deploy rollback backup logs cleanup version preview close recover test history'.split())
+    parser.add_argument('action',choices='init status doctor verify deploy rollback backup logs cleanup version preview close recover test history'.split())
     parser.add_argument('ref',nargs='?',default='HEAD')
     parser.add_argument('--confirm',action='store_true')
+    for x in ('--origin','--pihole','--history'):parser.add_argument(x,help='só para init')
     a=parser.parse_args();op=a.action
     if op=='history':
         file=R/'history.jsonl'
@@ -355,7 +420,10 @@ def main():
     lock=(R/'lock').open('a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     sp.run(['sudo','-v'],check=True)
+    if op=='init':
+        init(a.ref,a.origin,a.pihole,a.history);return
     if not S.exists():
+        need(BASE in docker('ps','-a','--format','{{.Names}}').split(),'Servidor novo. Começa por aegis init.')
         b=inspect(BASE)
         need(b['State']['Running'] and b['Image'].startswith('sha256:328162038dd4'),'Rever versão inicial')
         get(b['Id']);save(dict(active=b['Id'],previous=None))
@@ -411,9 +479,9 @@ CLI
 sudo -v
 if [[ -e "$target" || -L "$target" ]]; then
   if ! cmp -s "$tmp/aegis" "$target"; then
-    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "0ef5a09a94a7220b26720511ee018533b8fa333bd5966302860c5bee1c8822d9" ]] || { echo "CLI diferente da 1.3.0 original. Preservada."; exit 1; }
+    [[ -f "$target" && ! -L "$target" && "$(sha256sum "$target" | cut -d' ' -f1)" == "c03b91982a29dfd7e3f292ed97c16b30e9cdb2e2d391546bf85fffd5164d7ff4" ]] || { echo "CLI diferente da 1.4.0 original. Preservada."; exit 1; }
     mkdir -p "$HOME/aegis-deployment"
-    cp -n "$target" "$HOME/aegis-deployment/aegis-1.3.0.bak"
+    cp -n "$target" "$HOME/aegis-deployment/aegis-1.4.0.bak"
     staged=$(sudo mktemp /usr/local/bin/.aegis.XXXXXXXX)
     sudo install -o root -g root -m 755 "$tmp/aegis" "$staged"
     sudo mv -T "$staged" "$target"
@@ -422,6 +490,10 @@ elif command -v aegis >/dev/null; then
   echo "Já existe outro comando aegis. Preservado."; exit 1
 else
   sudo install -o root -g root -m 755 "$tmp/aegis" "$target"
+fi
+if [[ ! -e "$HOME/aegis-deployment/state.json" ]] && ! sudo docker container inspect aegis-dashboard-v11-5-5-preview >/dev/null 2>&1; then
+  echo 'CLI instalada num servidor novo. Segue infrastructure/platform/README.md'
+  exit 0
 fi
 "$target" doctor
 "$target" backup

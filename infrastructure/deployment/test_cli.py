@@ -1,4 +1,4 @@
-import io, re, unittest
+import contextlib, io, json, re, sqlite3, tempfile, unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -107,6 +107,81 @@ class Verify(unittest.TestCase):
         self.assertIn('docker.socket.', out)
         self.assertNotIn('nome-privado', out)
         self.assertNotIn('edge.http0', out)
+
+
+class Init(unittest.TestCase):
+    """Primeira instalação num servidor sem nada, com o Docker simulado."""
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.home = Path(self.dir.name)
+        self.cli = cli = {'__name__': 'aegis_cli'}
+        exec(compile(source, 'aegis', 'exec'), cli)
+        root = self.home / 'aegis-deployment'
+        root.mkdir()
+        self.calls, self.fail = [], False
+        def docker(*args):
+            self.calls.append(args)
+            return 'a' * 64 if args[0] == 'create' else ''
+        def ready(*_):
+            if self.fail:
+                raise RuntimeError('sem DNS')
+        cli.update(H=self.home, R=root, S=root / 'state.json', docker=docker, managed=lambda: [], free=lambda p: None, build=lambda b, r: 'sha256:x',
+                   ready=ready, start=lambda k: None, stop=lambda k: True, diagnostic=lambda k: None, event=lambda *a: None,
+                   get=lambda k: dict(Name='/aegis-release-x'), cmd=lambda *a: self.calls.append(a) or '')
+        answers = iter(['frase de teste longa', 'frase de teste longa', 'chave-pihole'])
+        cli['getpass'] = type('G', (), dict(getpass=staticmethod(lambda _: next(answers))))
+        paths = cli['sources']
+        def local(conf):
+            out = paths(conf)
+            for k in ('/edge', '/shield', '/perimeter'):
+                out[k] = self.home / k[1:]
+                out[k].mkdir(exist_ok=True)
+            return out
+        cli['sources'] = local
+
+    def run_init(self, **kw):
+        with redirect_stdout(io.StringIO()) as out:
+            self.cli['init'](*{**dict(ref='HEAD', origin='https://x.ts.net:8452', pihole='192.0.2.1', history=None), **kw}.values())
+        return out.getvalue()
+
+    def test_creates_the_first_version_with_every_mount(self):
+        self.run_init()
+        create = next(c for c in self.calls if c[0] == 'create')
+        mounted = {p.split(',')[2][4:] for p in create if p.startswith('type=bind')}
+        self.assertEqual(mounted, self.cli['RO'] | {'/history'})
+        self.assertTrue(all(p.endswith(',readonly') for p in create if p.startswith('type=bind') and 'dst=/history' not in p))
+        self.assertEqual(json.loads(self.cli['S'].read_text()), dict(active='a' * 64, previous=None))
+        conf = self.home / '.config/aegis'
+        self.assertRegex((conf / 'aegis.hash').read_text(), '^[0-9a-f]{32}:[0-9a-f]{64}$')
+        self.assertTrue(all(f.stat().st_mode & 0o077 == 0 for f in conf.iterdir()))
+        self.assertNotIn('frase de teste', str(self.calls))
+
+    def test_restores_the_history_of_a_backup(self):
+        old = self.home / 'antigo'
+        old.mkdir()
+        for name, table in (('shield.sqlite', 'shield_v1'), ('host.sqlite', 'host_samples')):
+            with contextlib.closing(sqlite3.connect(old / name)) as db, db:
+                db.execute(f'CREATE TABLE {table}(id)')
+        self.assertIn('Histórico restaurado', self.run_init(history=str(old)))
+        self.assertEqual(len(list(self.cli['R'].glob('history-*/*.sqlite'))), 2)
+
+    def test_failure_leaves_nothing_active_and_bad_input_does_nothing(self):
+        self.fail = True
+        with self.assertRaisesRegex(RuntimeError, 'sem DNS'):
+            self.run_init()
+        self.assertIn(('rm', 'a' * 64), self.calls)
+        self.assertFalse(self.cli['S'].exists())
+        self.calls.clear()
+        for bad in (dict(origin='http://x:8452'), dict(origin=None), dict(pihole='nome'), dict(history=str(self.home))):
+            with self.assertRaises(RuntimeError):
+                self.run_init(**bad)
+        self.assertFalse([c for c in self.calls if c[0] == 'create'])
+
+    def test_refuses_an_existing_installation(self):
+        self.cli['S'].write_text('{}')
+        with self.assertRaisesRegex(RuntimeError, 'Já existe'):
+            self.run_init()
 
 
 class Cleanup(unittest.TestCase):

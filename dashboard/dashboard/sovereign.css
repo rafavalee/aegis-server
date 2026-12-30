@@ -162,6 +162,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 .nx-zoom {display:flex;flex-wrap:wrap;gap:6px;padding:10px}
 .nx-scroll {overflow-x:auto}
 .nx-svg {display:block;width:100%;min-width:760px;height:auto;cursor:grab;user-select:none}
+.nx-svg.nx-tall {min-width:0}
 .nx-frame:fullscreen .nx-svg {max-height:calc(100dvh - 130px)}
 .nx-svg line {stroke:var(--soft);stroke-width:1.2;stroke-dasharray:7 6;opacity:.45}
 .nx-svg line.nx-confirmada {stroke:var(--accent);stroke-dasharray:none;opacity:.8}
@@ -271,6 +272,66 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {o
 .nt .nt-new.nt-aviso span::before {content:'Aviso · ';color:var(--warning)}
 @media (max-width:640px) {.au-rule {grid-template-columns:1fr}.nt li button {flex-direction:column;gap:2px}}
 /* O servidor recusa qualquer alteração destas contas. Aqui só se escondem os controlos. */
-.readonly .nx-panel form,.readonly .nx-also button,.readonly .au-rule form,.readonly .device138,.readonly .shield-case > button,.readonly .shield-case label,.readonly .shield-case .shield-filters {display:none}
+.readonly .nx-panel form,.readonly .pt-star,.readonly .pt-move,.readonly .nx-also button,.readonly .au-rule form,.readonly .device138,.readonly .shield-case > button,.readonly .shield-case label,.readonly .shield-case .shield-filters {display:none}
 .readonly .au-rule input {pointer-events:none}
 @media(max-width:480px) {.workspace-bar > div {flex-wrap:wrap;min-width:0}.workspace-bar .command-trigger,.workspace-bar select {padding-inline:8px;font-size:.85rem}}
+.nx-routine h4 {margin:14px 0 6px;font-size:.8rem}
+.nx-routine ul,.nx-why {list-style:none;padding:0;margin:0;font-size:.8rem}
+.nx-routine li {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;padding:2px 0}
+.nx-routine i {height:8px;min-width:1px;background:var(--accent);border-radius:2px}
+.nx-routine b {text-align:right;font:500 .75rem var(--mono)}
+.nx-why li {padding:4px 0}
+.nexus details summary,.nx-panel details summary {cursor:pointer;font-size:.85rem;padding:8px 0}
+.nx-same {width:100%}
+.nx-same small {display:block;color:var(--soft)}
+.command .pf {display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:16px 18px;border:0;border-bottom:1px solid var(--rule)}
+.command .pf section {display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:8px}
+.command .pf h3 {margin:0;font-size:1rem}
+.command .pf p,.command .pf ul {margin:0;padding:0}
+.command .pf ul {list-style:none;font:.8rem/1.7 var(--mono)}
+.command .pf form,.command .pf .pf-hours {display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:0;border:0;width:100%}
+.command .pf form label {display:grid;gap:4px;font-size:.85rem}
+.command .pf input:not([type=checkbox]),.command .pf select {width:auto;min-height:42px;max-width:100%;padding:6px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:inherit;font:inherit}
+.command .pf input[type=checkbox] {flex:none;width:18px;min-height:18px;margin:0;padding:0}
+.command .pf .pf-areas {display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 12px;width:100%;padding:0;border:0}
+.command .pf .nx-check {display:flex;justify-content:flex-start;gap:9px;align-items:center;min-height:40px;font-size:.9rem}
+.command .pf button {width:auto;min-height:42px;padding:6px 14px}
+.command .pf small {color:var(--soft)}
+@media(max-width:620px){.command.nt header,.command.nt header > div {flex-wrap:wrap}}
+.au-rule {min-width:0}
+.au-rule form {flex-wrap:wrap}
+.au-rule select {max-width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:inherit;font:inherit}
+.au-rule .nx-check strong {min-width:0;overflow-wrap:anywhere}
+
+.portal {list-style:none;margin:0;padding:0;width:100%}
+.portal li {display:grid;grid-template-columns:auto minmax(0,2fr) minmax(0,1.3fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.readonly .portal li {grid-template-columns:minmax(0,2fr) minmax(0,1.3fr)}
+.portal small {display:block}
+.portal a {color:inherit}
+.portal .pt-up {color:var(--accent)}
+.portal .pt-down {color:var(--warning)}
+.portal button {min-width:42px;min-height:42px;border:1px solid var(--rule);border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.portal button:disabled {opacity:.35;cursor:default}
+.portal .pt-star[aria-pressed=true] {color:var(--accent);border-color:var(--accent)}
+.pt-move {display:flex;gap:6px}
+.vault-files > ul {width:100%}
+.fl-row {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:center}
+.fl-row small {display:block}
+.fl-actions {display:flex;flex-wrap:wrap;gap:6px}
+.fl-actions a {display:inline-block;padding:5px 9px;border:1px solid var(--rule);border-radius:6px;background:var(--raised);color:inherit;text-decoration:none}
+.fl-versions {font:.85rem/1.8 var(--mono)}
+.fl-versions a {color:inherit}
+.fl-view {max-width:min(960px,94vw);width:max-content;max-height:90dvh;overflow:auto}
+.fl-view header {display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 16px;overflow-wrap:anywhere}
+.fl-view img {display:block;max-width:100%;max-height:75dvh;margin:auto}
+.fl-view pre {margin:0;padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;font:.85rem/1.5 var(--mono)}
+.fl-view > p {padding:0 16px 16px}
+.cp-spark {width:100%;height:24px}
+.cp-spark polyline {fill:none;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.ag-list {list-style:none;margin:0;padding:0;width:100%}
+.ag-list li {display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.ag-list small {display:block}
+.ag-due,.ag-unknown {color:var(--warning)}
+.ag-ok {color:var(--soft)}
+.ag-release {width:100%}
+@media (max-width:640px) {.portal li {grid-template-columns:auto minmax(0,1fr) auto}.portal li > span:nth-of-type(2) {grid-column:2;grid-row:2}.readonly .portal li {grid-template-columns:minmax(0,1fr)}.readonly .portal li > span:nth-of-type(2) {grid-column:1}.ag-list li {grid-template-columns:1fr}}

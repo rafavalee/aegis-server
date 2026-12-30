@@ -1,0 +1,7 @@
+[Unit]
+Description=AEGIS status of other machines every 5 minutes
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+[Install]
+WantedBy=timers.target

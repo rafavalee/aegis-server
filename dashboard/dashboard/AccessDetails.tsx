@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import Nexus from './Nexus';
 import Inventory from './Inventory';
 import Apps from './Apps';
+import Files from './Files';
 
-type Entry = {name:string; path:string; folder:boolean};
 type Activity = {id:number; time:string; subject:string};
 type Device = {name:string;address:string;online:boolean|null};
 type Topology = {measuredAt:string;state:string;self:Device|null;peers:Device[]};
@@ -13,23 +13,6 @@ async function read<T>(url:string, signal:AbortSignal):Promise<T> {
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Dados indisponíveis.');
   return result;
-}
-
-function parseFolder(xml:string, folder:string):Entry[] {
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
-  if (doc.documentElement.namespaceURI !== 'DAV:' || doc.documentElement.localName !== 'multistatus') throw new Error('Resposta WebDAV inválida.');
-  const entries:Entry[] = [];
-  for (const row of Array.from(doc.getElementsByTagNameNS('DAV:', 'response'))) {
-    const href = row.getElementsByTagNameNS('DAV:', 'href')[0]?.textContent;
-    if (!href) continue;
-    const url = new URL(href, 'http://localhost');
-    const parts = url.pathname.split('/').filter(Boolean);
-    if (parts.length < 4 || parts.slice(0,3).join('/') !== 'remote.php/dav/files') continue;
-    const path = parts.slice(4).map(decodeURIComponent).join('/');
-    if (!path || path === folder) continue;
-    entries.push({path, name:path.split('/').at(-1)!, folder:row.getElementsByTagNameNS('DAV:','collection').length > 0});
-  }
-  return entries.sort((a,b)=>Number(b.folder)-Number(a.folder) || a.name.localeCompare(b.name,'pt-PT'));
 }
 
 type CloudState={space:{used:number;free:number|null;unlimited:boolean}|null;server:{version:string;maintenance:boolean;needsUpgrade:boolean}|null;
@@ -63,40 +46,17 @@ function Cloud(){
 }
 
 function Vault() {
-  const [folder,setFolder] = useState('');
-  const [entries,setEntries] = useState<Entry[]>();
   const [activity,setActivity] = useState<Activity[]>();
-  const [filesError,setFilesError] = useState('');
   const [activityError,setActivityError] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    read<{xml:string}>('/api/vault/ficheiros?path='+encodeURIComponent(folder),controller.signal)
-      .then(value=>setEntries(parseFolder(value.xml,folder)))
-      .catch(error=>{if(!controller.signal.aborted)setFilesError(error.message);});
-    return ()=>controller.abort();
-  }, [folder]);
   useEffect(() => {
     const controller = new AbortController();
     read<Activity[]>('/api/vault/atividade',controller.signal).then(setActivity)
       .catch(error=>{if(!controller.signal.aborted)setActivityError(error.message);});
     return ()=>controller.abort();
   }, []);
-  function openFolder(path:string) {
-    if (path === folder) return;
-    setEntries(undefined); setFilesError(''); setFolder(path);
-  }
   return <>
     <Cloud/>
-    <section className="access-panel vault-files">
-      <h2>Ficheiros</h2>
-      <code>/{folder}</code>
-      {folder && <button onClick={()=>openFolder(folder.split('/').slice(0,-1).join('/'))}>Subir um nível</button>}
-      {filesError && <p role="status">{filesError}</p>}
-      {!entries && !filesError && <p>A consultar a pasta…</p>}
-      {entries && (entries.length ? <ul>{entries.map(item=><li key={item.path}>
-        {item.folder ? <button onClick={()=>openFolder(item.path)}>{item.name} →</button> : item.name}
-      </li>)}</ul> : <p>Pasta vazia.</p>)}
-    </section>
+    <Files/>
     <section className="access-panel vault-files">
       <h2>Atividade recente</h2>
       {activityError && <p role="status">{activityError}</p>}

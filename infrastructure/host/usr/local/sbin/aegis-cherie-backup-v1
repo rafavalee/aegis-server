@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+state=/var/lib/aegis-cherie-backup
+export_dir=/var/lib/aegis-cherie-export
+export RESTIC_REPOSITORY="$state/restic"
+export RESTIC_PASSWORD_FILE=/etc/aegis-recovery/cherie-restic.password
+test -s "$RESTIC_PASSWORD_FILE"
+install -d -m 700 "$state" "$state/staging"
+install -d -m 750 -o root -g "$(id -gn aegis)" "$export_dir"
+exec 9>"$state/backup.lock"
+flock -n 9
+
+staging="$state/staging"
+dump=$(mktemp "$staging/.dump.XXXXXXXX")
+archive=$(mktemp "$export_dir/.archive.XXXXXXXX")
+hash=$(mktemp "$export_dir/.sha256.XXXXXXXX")
+cleanup() { rm -f -- "$dump" "$archive" "$hash" "$staging/database.dump"; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+docker exec cherie-studio-dev-db-1 sh -ec '
+  user=${POSTGRES_USER:-postgres}
+  db=${POSTGRES_DB:-$user}
+  exec pg_dump --username="$user" --dbname="$db" --format=custom
+' > "$dump"
+test -s "$dump"
+docker exec -i cherie-studio-dev-db-1 pg_restore --list < "$dump" >/dev/null
+mv -- "$dump" "$staging/database.dump"
+
+if [[ ! -f "$RESTIC_REPOSITORY/config" ]]; then
+  restic init
+fi
+
+cd "$staging"
+sha256sum database.dump > SHA256SUMS
+restic backup --tag cherie-daily database.dump SHA256SUMS
+restic check --read-data
+tar -czf "$archive" -C "$state" restic
+sha256sum "$archive" | cut -d ' ' -f1 > "$hash"
+chgrp "$(id -gn aegis)" "$archive" "$hash"
+chmod 640 "$archive" "$hash"
+mv -f -- "$archive" "$export_dir/cherie-latest.tar.gz"
+mv -f -- "$hash" "$export_dir/cherie-latest.sha256"
+printf 'Verified encrypted backup published at %s\n' "$(date -u +%FT%TZ)"

@@ -1,0 +1,14 @@
+listener 8883 @IP@
+protocol mqtt
+allow_anonymous false
+use_username_as_clientid true
+password_file @DIR@/passwd
+acl_file @DIR@/acl
+certfile @DIR@/server.crt
+keyfile @DIR@/server.key
+tls_version tlsv1.2
+max_packet_size 1024
+max_connections 8
+persistence false
+retain_available false
+log_dest stderr
