@@ -95,12 +95,28 @@ try{
     const v=await file('Documentos/nota-demo.txt','&ver=1');
     assert.match(v.headers.get('content-type'),/^text\/plain/);
     assert.equal((await file('Documentos/foto-demo.png','&ver=1')).headers.get('content-type'),'image/png');
+    const pdf=await file('Documentos/relatorio-demo.pdf','&ver=1');
+    assert.deepEqual(['content-type','content-disposition','x-frame-options'].map(h=>pdf.headers.get(h)),['application/pdf','inline','SAMEORIGIN']);
+    assert.match(pdf.headers.get('content-security-policy'),/default-src 'none'.*frame-ancestors 'self'/);
+    assert.match((await file('Documentos/relatorio-demo.pdf')).headers.get('content-disposition'),/^attachment/);
     assert.equal((await file('Documentos/pagina.html','&ver=1')).status,415);
     assert.equal((await file('Documentos/falta.txt')).status,404);
     for(const bad of ['../x','a//b',''])assert.equal((await file(bad)).status,400,bad);
     const [old]=await get('/api/vault/versoes/42');
     assert.equal(await (await file('Documentos/nota-demo.txt','&id=42&versao='+old.id)).text(),'antiga');
     assert.equal((await file('Documentos/nota-demo.txt','&id=42&versao=..')).status,400);
+  });
+  await check('Vault: um link público ganha fim ou fecha-se, e uma partilha com uma pessoa não se toca',async()=>{
+    const links=async()=>(await get('/api/vault/estado')).shares.review,far=new Date(Date.now()+9*86400000).toISOString().slice(0,10);
+    assert.deepEqual((await links()).map(l=>[l.id,l.expires]),[['7',null]]);
+    assert.equal((await post('/api/vault/partilhas/7','vault',{close:true},{origin:'https://outro.invalid'})).status,403);
+    for(const bad of [{},{until:'2020-01-01'},{until:'amanhã'},{until:far,close:true},{close:'sim'}])assert.equal((await post('/api/vault/partilhas/7','vault',bad)).status,400,JSON.stringify(bad));
+    assert.equal((await post('/api/vault/partilhas/8','vault',{close:true})).status,404);
+    assert.equal((await post('/api/vault/partilhas/7','vault',{until:far})).status,200);
+    assert.equal((await links())[0].expires,far);
+    assert.equal((await post('/api/vault/partilhas/7','vault',{close:true})).status,200);
+    assert.deepEqual(await links(),[]);
+    assert.equal((await post('/api/vault/partilhas/7','vault',{close:true})).status,404);
   });
   await check('Vault: enviar cria ficheiros novos e nunca substitui',async()=>{
     const put=(path,body,headers={})=>call('/api/vault/ficheiro?path='+encodeURIComponent(path),{method:'PUT',body,headers:{origin:ORIGIN,'content-type':'application/octet-stream','x-aegis-action':'vault',...headers}});

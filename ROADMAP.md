@@ -1,6 +1,6 @@
 # AEGIS · Development roadmap
 
-**29 December 2026** · V14 to V17 features deployed, V17 in simulation · [CLI](docs/DEPLOYMENT.md) 1.4.0 · [Evidence and limitations](docs/STATUS.md)
+**30 December 2026** · V14 to V18 features deployed, recovery with human approval tested once · [CLI](docs/DEPLOYMENT.md) 1.5.0 · [Evidence and limitations](docs/STATUS.md)
 
 The academic submission is due **30 December 2026**. The demonstration and defence follow in January 2027. This plan separates the submission from longer-term work. A checked item records a completed action within its stated scope. The versions below are a plan and may change.
 
@@ -21,7 +21,7 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 - [ ] Presence history and 24-hour availability for tailnet devices. First slice installed, experimental.
 - [x] Visual map of tailnet devices, sensor and containers, connection history and Pi-hole device list. Experimental.
 - [x] V14.0: CLI 1.3.0 with every Node suite, installed on the server.
-- [ ] V14.0: Atmosphere kept out of Telegram. Script installed, first daily message not yet observed.
+- [x] V14.0: Atmosphere kept out of Telegram. The message of 30 December was read by the operator.
 - [ ] V14.0: fixed address for the server, set in Debian with physical access.
 - [x] V14.1: passive device inventory and optional scan, checked on the server. Experimental. The router import was not needed and is untested there.
 - [x] V14.2: interactive map, checked in the browser on the server. Experimental.
@@ -30,8 +30,8 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 
 ### V15 · Intelligence
 - [ ] Anomaly detection and suggestions. Installed, experimental, needs days of data to judge.
-- [ ] Assisted diagnosis with evidence for and against. Installed and corrected after its first real incidents. Accuracy not measured.
-- [ ] Stored daily and weekly reports. Installed, first report not yet observed.
+- [x] Assisted diagnosis with evidence for and against. Four labelled trials, four correct causes. A small sample, not an accuracy rate.
+- [x] Stored daily reports, seen on the server. The weekly one only runs on Mondays.
 
 ### V16 · Private Ecosystem
 - [x] Read-only accounts by area, with permission and removal checked on the server.
@@ -41,8 +41,8 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 
 ### V17 · Autonomy
 - [x] `aegis verify`, used after two deployments, and the notice centre. Experimental.
-- [ ] Rules engine in simulation. Installed, no decision observed yet.
-- [ ] Service recovery with real execution. Depends on what the simulation records show.
+- [x] Rules engine in simulation. First decision observed on 30 December.
+- [x] Service recovery with real execution and human approval. One trial. Execution without approval is not planned.
 - [x] Preventive maintenance checks, verified with the server preview. Experimental.
 
 ### V18 · Sovereign Platform
@@ -55,19 +55,19 @@ The academic submission is due **30 December 2026**. The demonstration and defen
 Installed on the server on 30 December. An item is ticked only after it is seen working there. Items marked as prepared are not installed.
 
 - [x] Server posture report, isolated Atmosphere restore drill and simulated ESP32 firmware tests.
-- [ ] Global search in the browser, the image scan, and the firewall script with automatic undo (the existing firewall already denies by default).
+- [x] Global search and the image scan. The firewall script with automatic undo is not used, because the existing firewall already denies by default.
 - [ ] V14.7 and V14.8: duplicates, device types, filters, weekly routine, upright map for phones.
 - [ ] V15: 7, 30 and 90 day comparison, availability, monthly report, disk and database forecast, disk ageing.
-- [ ] V16: application portal with favourites, Vault search, preview, download and older versions. Prepared: Immich, calendar, contacts and notes.
+- [x] V16: application portal with favourites, Vault search, upload, preview with PDF, download and older versions. Calendar, Contacts, Notes and Immich.
 - [x] V17: one approved recovery action at a time, from the terminal. One full trial with a real fault.
-- [ ] V17: planned maintenance, quiet hours, calendar, comparison after each deploy.
+- [x] V17: planned maintenance, quiet hours, calendar, comparison after each deploy.
 - [ ] V18: installable app, modules, extensions, demonstration, integration tests, guides, draft releases. Prepared: read-only agent for other machines.
 
 ### Planned
 | Version | Theme | Scope |
 | --- | --- | --- |
 | V15 | Intelligence, remaining | Measured accuracy of the diagnosis against labelled trials, optional local models |
-| V16 | Private Ecosystem, remaining | Immich, MFA for the other services, portal with single sign-on and users shared across services |
+| V16 | Private Ecosystem, remaining | MFA for the other services, portal with single sign-on and users shared across services |
 | V18 | Sovereign Platform | Multiple servers, configurable host name and user, central management, open source distribution |
 
 ## Submission priorities
@@ -86,7 +86,7 @@ Installed on the server on 30 December. An item is ticked only after it is seen 
 - [ ] Rebuild on a clean host and measure recovery time and data age.
 - [ ] Complete Nextcloud backup and restore once external storage is available.
 - [x] Keep the collector units, broker configuration and certificates procedure of V13.4 in Git.
-- [ ] Triage image findings and review database privileges and credential rotation.
+- [ ] Triage image findings. Database privileges and credential ages were reviewed on 30 December.
 - [ ] Repeat the correlation trials and report false merges and missed merges.
 
 ## January demonstration

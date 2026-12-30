@@ -61,7 +61,7 @@ app.use('/api', (request, response, next) => modulesOff().includes(moduleOf((req
 app.get('/api/modulos', (_request, response) => response.json({ off: modulesOff() }));
 
 const reportDir = resolve(process.env.AEGIS_REPORT_DIR ?? resolve(process.env.AEGIS_HOST_HISTORY ?? './host.sqlite', '..'));
-vaultRoutes(app, auth.origin);
+vaultRoutes(app, auth.origin, express.json({ limit: '1kb', inflate: false }));
 deviceRoutes(app,express,auth.origin);
 app.get('/api/atmosphere/:period', (req,res)=>atmosphere(req,res));
 app.get('/api/servidor/drills', (_request, response) => response.json(readDrills(reportDir)));

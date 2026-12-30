@@ -6,6 +6,8 @@ const base = 'http://127.0.0.1:8080';
 const fields = '<d:resourcetype/><d:getcontentlength/><d:getlastmodified/><oc:fileid/>', space = 'xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"';
 const properties = `<d:propfind ${space}><d:prop>${fields}</d:prop></d:propfind>`;
 const IMAGES = { png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', gif:'image/gif', webp:'image/webp', avif:'image/avif' }, TEXTS = new Set(['txt','md','csv','log','json','yml','yaml','ini','conf']);
+// Sem sandbox, porque o leitor de PDF do browser não abre dentro dela. Continua sem scripts, sem rede e só dentro do próprio dashboard.
+const PDF_POLICY = "default-src 'none'; object-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'";
 const IMAGE_MAX = 25 * 1024 ** 2, TEXT_MAX = 512 * 1024;
 
 // Um caminho dentro da conta, já separado, ou null. A raiz só serve para listar.
@@ -23,7 +25,8 @@ export function searchBody(user, words) {
 }
 
 const UPLOAD_MAX = 2 * 1024 ** 3;
-export function vaultRoutes(app, origin) {
+// O leitor de JSON vem de fora: os testes do servidor importam este ficheiro sem pacotes instalados.
+export function vaultRoutes(app, origin, body) {
   async function upstream(path, options) {
     const secret = await readFile((process.env.AEGIS_SECRETS_DIR ?? '/run/secrets') + '/nextcloud', 'utf8').catch(() => null);
     if (!secret) throw Object.assign(new Error(), {status:503, publicMessage:'Vault aguarda credencial Nextcloud.'});
@@ -67,8 +70,8 @@ export function vaultRoutes(app, origin) {
     const { path = '', ver, id, versao } = request.query, parts = segments(path);
     const old = id !== undefined || versao !== undefined;
     if (!parts?.length || (ver !== undefined && ver !== '1') || (old && !(/^\d{1,15}$/.test(id) && /^\d{1,12}$/.test(versao)))) return response.status(400).json({ error: 'Caminho inválido.' });
-    const name = parts.at(-1), end = name.includes('.') ? name.split('.').at(-1).toLowerCase() : '', image = IMAGES[end], preview = ver === '1';
-    if (preview && !image && !TEXTS.has(end)) return response.status(415).json({ error: 'Este tipo de ficheiro não tem pré-visualização.' });
+    const name = parts.at(-1), end = name.includes('.') ? name.split('.').at(-1).toLowerCase() : '', image = IMAGES[end], preview = ver === '1', pdf = preview && end === 'pdf';
+    if (preview && !image && !pdf && !TEXTS.has(end)) return response.status(415).json({ error: 'Este tipo de ficheiro não tem pré-visualização.' });
     if (open >= 6) return response.status(429).json({ error: 'Há outras transferências em curso. Tenta daqui a pouco.' });
     open++;
     const abort = new AbortController(), wait = setTimeout(() => abort.abort(), 15000);
@@ -78,9 +81,10 @@ export function vaultRoutes(app, origin) {
       clearTimeout(wait);
       const length = result.headers.get('content-length');
       if (!result.ok || !result.body) { await result.body?.cancel(); return response.status(result.status === 404 ? 404 : 502).json({ error: result.status === 404 ? 'O ficheiro já não existe.' : 'O Nextcloud devolveu HTTP ' + result.status + '.' }); }
-      if (preview && !(/^\d+$/.test(length ?? '') && Number(length) <= (image ? IMAGE_MAX : TEXT_MAX))) { await result.body.cancel(); return response.status(413).json({ error: 'Grande demais para pré-visualizar. Descarrega o ficheiro.' }); }
-      response.set('Content-Security-Policy', "default-src 'none'; sandbox");
-      if (preview) response.type(image ?? 'text/plain');
+      if (preview && !(/^\d+$/.test(length ?? '') && Number(length) <= (image || pdf ? IMAGE_MAX : TEXT_MAX))) { await result.body.cancel(); return response.status(413).json({ error: 'Grande demais para pré-visualizar. Descarrega o ficheiro.' }); }
+      response.set('Content-Security-Policy', pdf ? PDF_POLICY : "default-src 'none'; sandbox");
+      if (pdf) response.set('X-Frame-Options', 'SAMEORIGIN').set('Content-Disposition', 'inline').type('application/pdf');
+      else if (preview) response.type(image ?? 'text/plain');
       else response.attachment(name).type('application/octet-stream');
       if (/^\d+$/.test(length ?? '')) response.set('Content-Length', length);
       await pipeline(Readable.fromWeb(result.body), response);
@@ -121,6 +125,21 @@ export function vaultRoutes(app, origin) {
     if (!space && !server && !shares) return response.status(502).json({error:'O Nextcloud não devolveu o estado.'});
     return response.json({space, server, shares});
   }));
+  // Fechar um link público ou dar-lhe um fim. Só links desta conta: uma partilha com uma pessoa não passa por aqui.
+  app.post('/api/vault/partilhas/:id', (request, response, next) => {
+    if (request.headers.origin !== origin || request.headers['x-aegis-action'] !== 'vault') return response.sendStatus(403);
+    next();
+  }, body, route(async (request, response) => {
+    const { id } = request.params, { close, until } = request.body ?? {}, day = new Date().toISOString().slice(0, 10);
+    const dated = typeof until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(until) && !Number.isNaN(Date.parse(until)) && until > day && until < '2100';
+    if (!/^\d{1,15}$/.test(id) || (close === true) === dated || (close !== undefined && close !== true) || (until !== undefined && !dated)) return response.status(400).json({ error: 'Pedido inválido. A data tem de ser a partir de amanhã.' });
+    const path = () => '/ocs/v2.php/apps/files_sharing/api/v1/shares/' + id + '?format=json', headers = { 'OCS-APIRequest': 'true', Accept: 'application/json' };
+    const found = await upstream(path, { headers }), share = found.ok ? (await found.json()).ocs?.data : null, item = Array.isArray(share) ? share[0] : share;
+    if (item?.share_type !== 3) return response.status(404).json({ error: 'Esse link público já não existe.' });
+    const result = await upstream(path, close ? { method: 'DELETE', headers } : { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' }, body: () => new URLSearchParams({ expireDate: until }).toString() });
+    if (!result.ok) return response.status(502).json({ error: 'O Nextcloud recusou a alteração (HTTP ' + result.status + ').' });
+    return response.sendStatus(200);
+  }));
   app.get('/api/vault/atividade', route(async (_request,response) => {
     const result = await upstream(() => '/ocs/v2.php/apps/activity/api/v2/activity?format=json&limit=20', {
       headers:{'OCS-APIRequest':'true', Accept:'application/json'},
@@ -154,5 +173,5 @@ export function shareSummary(v, now = Date.now()) {
   const open = links.filter(s => !s.password && !s.share_with);
   const expired = s => s.expiration && Date.parse(String(s.expiration).replace(' ', 'T')) < now;
   return {total:list.length, links:links.length, unprotected:open.length, noExpiry:links.filter(s => !s.expiration).length,
-    review:open.filter(s => !expired(s)).slice(0,10).map(s => ({path:String(s.path ?? '').slice(0,200), expires:s.expiration ? String(s.expiration).slice(0,10) : null}))};
+    review:open.filter(s => !expired(s)).slice(0,10).map(s => ({id:/^\d{1,15}$/.test(String(s.id)) ? String(s.id) : null, path:String(s.path ?? '').slice(0,200), expires:s.expiration ? String(s.expiration).slice(0,10) : null}))};
 }

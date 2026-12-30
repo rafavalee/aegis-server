@@ -7,7 +7,9 @@ DOCKER = ['docker', '--host=unix:///var/run/docker.sock']
 ENV = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C.UTF-8'}
 PG_ROLES = "SELECT rolname,rolsuper,rolcreaterole,rolcreatedb,rolbypassrls,rolcanlogin FROM pg_roles WHERE rolname !~ '^pg_' ORDER BY 1"
 PG_TRUST = "SELECT type,address,auth_method FROM pg_hba_file_rules WHERE auth_method IN ('trust','password') AND type<>'local' AND coalesce(address,'') NOT IN ('127.0.0.1','::1')"
+# Uma conta bloqueada não entra. No MariaDB o bloqueio está em global_priv, e por isso a consulta corre primeiro com ele.
 MY_USERS = "SELECT User,Host,Super_priv,Grant_priv,File_priv,authentication_string='' FROM mysql.user"
+MY_OPEN = MY_USERS + " JOIN mysql.global_priv USING(Host,User) WHERE coalesce(JSON_VALUE(Priv,'$.account_locked'),0)<>1"
 
 
 def run(*args, runner=subprocess.run):
@@ -57,7 +59,10 @@ def review(item, sh=run):
     secret = next((k for k in ('MARIADB_ROOT_PASSWORD', 'MYSQL_ROOT_PASSWORD') if k in env), None)
     if not secret:
         return out + [('?', f'{name}: a palavra-passe de administração não está disponível no container')]
-    users = run_in(f'MYSQL_PWD="${secret}" exec $(command -v mariadb || command -v mysql) -N -B -uroot -e "{MY_USERS}"')
+    ask = lambda q: run_in(f'MYSQL_PWD="${secret}" exec $(command -v mariadb || command -v mysql) -N -B -uroot -e "{q}"')
+    users = ask(MY_OPEN)
+    if users is None:
+        users = ask(MY_USERS)
     return out + (mariadb(name, rows(users, '\t')) if users is not None else [('?', f'{name}: não respondeu')])
 
 

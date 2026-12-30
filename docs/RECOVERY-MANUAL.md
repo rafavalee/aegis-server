@@ -100,9 +100,22 @@ Para ensaiar só a base numa máquina virtual: `bash infrastructure/recovery/dri
 
 ### 7. Nextcloud
 
-Ordem: modo de manutenção, ficheiros e configuração, base MariaDB, permissões, `occ maintenance:mode --off` e `occ files:scan --all`. Usa a mesma versão principal da cópia.
+A cópia é uma pasta `nextcloud-DATA-ID` com `database.sql`, `html.tar` e `SHA256SUMS`. Usa a mesma versão principal do Nextcloud e do MariaDB: as imagens exatas estão em `infrastructure/host/images.txt`. Dentro da pasta do Compose, com o `.env` reposto:
 
-**Lacuna:** o código do backup e do ensaio do Nextcloud está só no servidor. A auditoria recolhe-o para revisão. Até entrar no Git, esta etapa depende da cópia de estado.
+```bash
+C=/caminho/nextcloud-DATA-ID
+(cd "$C" && sudo sha256sum -c SHA256SUMS)
+sudo docker compose up -d db redis && sudo docker compose create app
+sudo cat "$C/database.sql" | sudo docker exec -i nextcloud-db-1 sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -u"$MARIADB_USER" "$MARIADB_DATABASE"'
+sudo cat "$C/html.tar" | sudo docker cp - nextcloud-app-1:/var/www/html
+sudo docker compose up -d app
+sudo docker exec -u www-data nextcloud-app-1 php occ maintenance:mode --off
+sudo docker exec -u www-data nextcloud-app-1 php occ files:scan --all
+```
+
+A cópia é feita em modo de manutenção, por isso o Nextcloud volta fechado até ao penúltimo comando. Entra e abre um ficheiro antes de confiar nele.
+
+Para ensaiar a cópia no servidor, sem tocar na produção: `sudo python3 -I infrastructure/recovery/drills/nextcloud.py --registar`. Importa a base para um container temporário sem rede e confirma que cada ficheiro que ela conhece está no arquivo, com o mesmo tamanho. A sequência completa acima ainda não foi ensaiada noutra máquina.
 
 ### 8. Acesso público e avisos
 
@@ -110,7 +123,7 @@ Ordem: modo de manutenção, ficheiros e configuração, base MariaDB, permissõ
 - Telegram, túneis e analytics: repõe as credenciais ou cria novas. Ver [CREDENTIALS.md](CREDENTIALS.md).
 - Só publica depois de os logins privados funcionarem.
 
-O Immich, se estiver instalado, tem as suas próprias instruções em [infrastructure/immich](../infrastructure/immich/README.md).
+O Immich tem as suas próprias instruções em [infrastructure/immich](../infrastructure/immich/README.md).
 
 ### 9. Fechar
 

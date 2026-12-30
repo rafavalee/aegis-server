@@ -441,4 +441,11 @@ function Shell({me}:{me:Me}) {
 // Sem service worker, a aplicação funciona na mesma: só perde a página de falta de ligação.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
+// Quando a sessão acaba, cada painel diria que não tem dados. Volta antes à página de entrada.
+const request = window.fetch.bind(window);
+window.fetch = async (...args) => {
+  const response = await request(...args);
+  if (response.status === 401 && new URL(response.url, location.href).pathname.startsWith('/api/')) location.replace('/login');
+  return response;
+};
 createRoot(document.getElementById('root')!).render(<App />);

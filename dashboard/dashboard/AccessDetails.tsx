@@ -17,15 +17,38 @@ async function read<T>(url:string, signal:AbortSignal):Promise<T> {
 }
 
 type CloudState={space:{used:number;free:number|null;unlimited:boolean}|null;server:{version:string;maintenance:boolean;needsUpgrade:boolean}|null;
-  shares:{total:number;links:number;unprotected:number;noExpiry:number;review:{path:string;expires:string|null}[]}|null};
+  shares:{total:number;links:number;unprotected:number;noExpiry:number;review:{id:string|null;path:string;expires:string|null}[]}|null};
 const size=(n:number)=>{const g=n>=1024**3;return (n/1024**(g?3:2)).toLocaleString('pt-PT',{maximumFractionDigits:1})+(g?' GiB':' MiB');};
+type Link={id:string|null;path:string;expires:string|null};
+const tomorrow=()=>new Date(Date.now()+86400000).toISOString().slice(0,10);
+function PublicLink({link,changed}:{link:Link;changed:()=>void}){
+  const [sure,ask]=useState(false);
+  const [until,setUntil]=useState('');
+  const [message,say]=useState('');
+  async function send(body:object){
+    say('');
+    try{
+      const r=await fetch('/api/vault/partilhas/'+link.id,{method:'POST',headers:{'Content-Type':'application/json','X-Aegis-Action':'vault'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+      if(r.ok)return changed();
+      say((await r.json().catch(()=>null))?.error??'Não foi possível alterar.');
+    }catch{say('Não foi possível alterar.');}
+    ask(false);
+  }
+  return <li>{link.path} <small>{link.expires?'até '+link.expires.split('-').reverse().join('/'):'sem data de fim'}</small>
+    {link.id&&<div className="fl-actions">
+      <label>Acaba em <input type="date" min={tomorrow()} value={until} onChange={e=>setUntil(e.target.value)} aria-label={'Data de fim de '+link.path}/></label>
+      <button type="button" disabled={!until} onClick={()=>send({until})}>Guardar data</button>
+      {sure?<><button type="button" onClick={()=>send({close:true})}>Sim, fechar o link</button><button type="button" onClick={()=>ask(false)}>Não</button></>:<button type="button" onClick={()=>ask(true)} aria-label={'Fechar o link de '+link.path}>Fechar link</button>}</div>}
+    {message&&<p role="status">{message}</p>}</li>;
+}
 function Cloud(){
+  const [turn,again]=useState(0);
   const [state,set]=useState<CloudState|null>();
   useEffect(()=>{
     const controller=new AbortController();
     read<CloudState>('/api/vault/estado',controller.signal).then(set).catch(()=>{if(!controller.signal.aborted)set(null);});
     return ()=>controller.abort();
-  },[]);
+  },[turn]);
   return <section className="access-panel nexus">
     <h2>Estado do Nextcloud</h2>
     {state===undefined&&<p>A consultar…</p>}
@@ -39,9 +62,9 @@ function Cloud(){
       </div>
       {state.server&&<p>Versão {state.server.version||'desconhecida'}{state.server.maintenance&&' · em manutenção'}{state.server.needsUpgrade&&' · precisa de concluir uma atualização'}</p>}
       {state.shares&&(state.shares.review.length?<><h3>Links públicos sem palavra-passe</h3>
-        <ul className="nexus-changes">{state.shares.review.map((s,i)=><li key={s.path+i}>{s.path} <small>{s.expires?'até '+s.expires.split('-').reverse().join('/'):'sem data de fim'}</small></li>)}</ul></>:
+        <ul className="nexus-changes">{state.shares.review.map((s,i)=><PublicLink key={(s.id??s.path+i)+s.expires} link={s} changed={()=>again(n=>n+1)}/>)}</ul></>:
         <p>Nenhum link público ativo sem palavra-passe.</p>)}
-      <small>Só leitura. Contam as partilhas feitas pela tua conta.</small>
+      <small>Contam as partilhas feitas pela tua conta. Fechar um link não apaga o ficheiro: quem tiver o endereço deixa de o abrir.</small>
     </>}
   </section>;
 }

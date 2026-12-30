@@ -26,24 +26,26 @@ export function parse(xml:string,folder:string|null):Entry[]{
 const size=(n:number|null)=>{if(n===null)return '';const i=n<1024?0:n<1024**2?1:n<1024**3?2:3;return (n/1024**i).toLocaleString('pt-PT',{maximumFractionDigits:i?1:0})+' '+['B','KiB','MiB','GiB'][i];};
 const time=(ms:number|null)=>ms===null?'':new Date(ms).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'});
 const IMAGE=/\.(png|jpe?g|gif|webp|avif)$/i,TEXT=/\.(txt|md|csv|log|json|ya?ml|ini|conf)$/i;
+// Num telemóvel o browser pode não ter leitor de PDF. Aí fica só o botão de descarregar.
+const PDF=/\.pdf$/i,readable=(name:string)=>IMAGE.test(name)||TEXT.test(name)||PDF.test(name)&&navigator.pdfViewerEnabled;
 const url=(path:string,extra='')=>'/api/vault/ficheiro?path='+encodeURIComponent(path)+extra;
 
 function Preview({file,close}:{file:Entry;close:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const [text,setText]=useState<string>();
   const [error,setError]=useState('');
-  const image=IMAGE.test(file.name);
+  const image=IMAGE.test(file.name),pdf=PDF.test(file.name);
   useEffect(()=>{
     const d=dialog.current;
     d?.showModal();
     const controller=new AbortController();
-    if(!image)fetch(url(file.path,'&ver=1'),{signal:controller.signal}).then(async r=>{if(r.ok)setText(await r.text());else setError((await r.json().catch(()=>null))?.error??'Não foi possível abrir.');})
+    if(!image&&!pdf)fetch(url(file.path,'&ver=1'),{signal:controller.signal}).then(async r=>{if(r.ok)setText(await r.text());else setError((await r.json().catch(()=>null))?.error??'Não foi possível abrir.');})
       .catch(()=>{if(!controller.signal.aborted)setError('Não foi possível abrir.');});
     return ()=>{controller.abort();d?.close();};
   },[]);
   return <dialog ref={dialog} className="command fl-view" aria-label={file.name} onCancel={close}>
     <header><strong>{file.name}</strong><button type="button" onClick={close}>Fechar</button></header>
-    {error?<p role="status">{error}</p>:image?<img src={url(file.path,'&ver=1')} alt={file.name} onError={()=>setError('Não foi possível mostrar. Pode ser grande demais.')}/>:text===undefined?<p>A abrir…</p>:<pre>{text}</pre>}
+    {error?<p role="status">{error}</p>:image?<img src={url(file.path,'&ver=1')} alt={file.name} onError={()=>setError('Não foi possível mostrar. Pode ser grande demais.')}/>:pdf?<iframe src={url(file.path,'&ver=1')} title={file.name}/>:text===undefined?<p>A abrir…</p>:<pre>{text}</pre>}
   </dialog>;
 }
 
@@ -56,7 +58,7 @@ function Row({file,open,view,where}:{where:boolean;file:Entry;open:(path:string)
   }
   if(file.folder)return <li><button type="button" onClick={()=>open(file.path)}>{file.name} →</button></li>;
   return <li><div className="fl-row"><span>{file.name}<small>{[where&&'/'+file.path.split('/').slice(0,-1).join('/'),size(file.bytes),time(file.at)].filter(Boolean).join(' · ')}</small></span>
-    <span className="fl-actions">{(IMAGE.test(file.name)||TEXT.test(file.name))&&<button type="button" onClick={()=>view(file)} aria-label={'Ver '+file.name}>Ver</button>}
+    <span className="fl-actions">{readable(file.name)&&<button type="button" onClick={()=>view(file)} aria-label={'Ver '+file.name}>Ver</button>}
       <a href={url(file.path)} download aria-label={'Descarregar '+file.name}>Descarregar</a>
       {file.id&&<button type="button" aria-expanded={!!versions} onClick={history} aria-label={'Versões de '+file.name}>Versões</button>}</span></div>
     {typeof versions==='string'&&<p role="status">{versions}</p>}

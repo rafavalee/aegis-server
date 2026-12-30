@@ -11,6 +11,7 @@ cd ~/aegis-github/infrastructure/nextcloud
 bash apps.sh ver
 bash apps.sh instalar   # guarda a base antes
 bash apps.sh repor      # desliga, sem apagar dados
+bash apps.sh instalar passwords music   # outras aplicações, pelo nome
 ```
 
 ## Ligar o telemóvel

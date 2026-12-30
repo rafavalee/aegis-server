@@ -2,7 +2,7 @@
 
 Galeria privada para as fotografias do telemóvel. Versão 4.0.1, só acessível pela tailnet, em `https://aegis-server.TAILNET.ts.net:8454`.
 
-**Estado:** preparado e testado com substitutos. Ainda não instalado no servidor.
+**Estado:** instalado a 30 de dezembro de 2026. Primeira cópia restaurada e comparada byte a byte, e envio do telemóvel confirmado.
 
 ## O que tens de saber antes
 

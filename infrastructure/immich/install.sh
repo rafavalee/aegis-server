@@ -39,7 +39,8 @@ instalar)
   install -m 600 compose.yaml "$H/compose.yaml"
   if [[ ! -s $H/.env ]]; then printf 'DB_PASSWORD=%s\nML=false\n' "$(openssl rand -hex 24)" >"$H/.env"; fi
   dc config -q
-  dc pull
+  # Uma imagem de cada vez: o registo do GitHub recusa muitos pedidos em simultâneo.
+  for try in 1 2 3; do dc --parallel 1 pull && break; (( try < 3 )) || { echo 'As imagens não chegaram. Nada foi arrancado. Repete daqui a uns minutos.'; exit 1; }; sleep 20; done
   dc up -d
   wait_up
   echo 'Segue-se: bash install.sh backup, e só depois bash install.sh publicar'

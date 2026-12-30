@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-30 · Stricter backup check, public links, priorities and image fixes
+
+- An outside review showed that `verify-state.py` accepted a copy whose required files were empty. It now opens each required database, checks its tables and that it has records, reads the certificate, the active version and the broker configuration, and requires Nexus devices when Nexus is installed. The case is a regression test.
+- The Vault can close a public link or give it an end date. Shares with a person are never touched.
+- A notice area can have priority and arrive during quiet hours. Planned maintenance still holds it.
+- `atualizar.sh corrigir` applies system package fixes on top of an image whose publisher has not rebuilt it yet, with the same checks and way back.
+- `base-root.sh` locks the MariaDB administrator that could enter from other containers. The review of databases ignores locked accounts.
+- `nome-privado.sh` lets the server resolve its own private name.
+- `arrumar-ramos.sh` updates the local main branch and stores old trial branches in a file before removing them.
+- An image update asks for a new reading of available updates.
+- Immich 4.0.1 installed, private to the tailnet, with a daily encrypted copy. Its installer now downloads one image at a time, because the registry refused several at once.
+
+## 2026-12-30 · PDF preview, resource limits and Nextcloud restore drill
+
+- The Vault opens PDF files inside the dashboard, without scripts or network access. Browsers without a reader keep only the download.
+- When the session ends, the page returns to the login instead of showing empty panels.
+- `limites.sh` gives each container a memory and process ceiling without restarting it, and can undo it.
+- New restore drill for Nextcloud. It imports the last copy into a temporary database without network and checks every known file against the archive, by path and size.
+- The check of the state backup also counts what it holds from Nexus.
+- `atualizar.sh` copies the data of Portainer before updating it and puts it back when returning to the previous version.
+- The recovery manual has the full Nextcloud sequence. Not yet rehearsed on another machine.
+
 ## 2026-12-30 · Clearer messages, accounts in the access log
 
 - Telegram names the known services instead of showing a code, and a swap is one line: `Docker · Redis · reiniciado ou atualizado`. A container outside the fixed list still shows only a reference.

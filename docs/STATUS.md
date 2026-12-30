@@ -13,7 +13,7 @@ Three trial installations on the server. Read-only audit after the third: 104 ch
 | Controlled recovery, end to end | One trial. The portfolio was stopped on purpose, the incident opened after about 6 min, the proposal came at 1005 s, a person approved it and the site was confirmed at 1044 s. The incident closed 281 s later. [Record](../experiments/autonomy/README.md) |
 | Nextcloud apps | Calendar, Contacts and Notes installed. Calendar sync confirmed on a phone. |
 | Telegram without room data | The message of 08:00 was read by the operator and has no temperature, humidity or light. |
-| Image updates | Redis updated and checked. The gateway already had the latest published image, which still lists five critical findings. |
+| Image updates | Redis updated and checked. The gateway already had the latest published image, which still lists five critical findings, all with a package fix. `atualizar.sh corrigir` applies them. Exposure was not assessed one by one. |
 | Certificates and link | First readings: public sites valid for 66 and 73 days, private access 57, MQTT 728. No loss to the router, 1 ms from the DNS filter. |
 | Dependencies, uptime and extensions | Installed as the fifth trial of the day: 201 Node tests passed on the server, 1 skipped, and 21 checks with no failures. |
 | Review in the browser | The nine pages were used against the server. Search, filters, order, device details, periods, reports, maintenance, quiet hours, silence per service, rules, file search and versions behaved as expected. Eight defects were found and fixed in the sixth trial: 204 Node tests on the server, 21 checks without failures, fixes seen in the browser. |
@@ -21,9 +21,20 @@ Three trial installations on the server. Read-only audit after the third: 104 ch
 | CLI 1.5.0 | Installed. `aegis verify` reported keep, with 21 checks and no failures in 5 minutes. |
 | Nexus analysis, periods, capacity, portal and maintenance | Installed. 195 Node tests passed on the server, 1 skipped. `aegis verify` reported keep, with 21 checks and no failures. The pages have not all been reviewed in the browser yet. |
 | Server address | Assigned by DHCP. A reservation on the router is pending. Pi-hole waits for this exact address on the Wi-Fi interface at boot, so moving to cable needs that unit changed first. |
-| Private name on the server itself | The server does not resolve its own tailnet name. Nextcloud answers 200 on its tailnet address. |
+| Private name on the server itself | The server does not resolve its own tailnet name. Nextcloud answers 200 on its tailnet address. Fixed in the ninth trial with `nome-privado.sh`. |
+| Account names in the access log and readable Telegram messages | Installed as the seventh trial and seen in the browser and in Telegram. |
+| PDF preview and login after the session ends | Installed as the eighth trial: 206 Node tests on the server, 21 checks with no failures. A three-page PDF opened in the browser. |
+| Nextcloud and MariaDB update | Nextcloud 35.0.3 to 35.0.4 and MariaDB 12.3.3 to 12.3.4, after a verified copy. Both answered afterwards. |
+| State backup check | Until the ninth trial it could pass with empty files. The earlier passes prove that the files were in the copy, not that their content was usable. |
 | Sessions, notices per service, Vault upload and chart style | Installed as the third trial of the day. 196 Node tests passed on the server, 1 skipped. `aegis verify` reported keep, with 21 checks and no failures. Not yet reviewed in the browser. |
-| Prepared, not installed | Immich and the agent for other machines. |
+| Immich 4.0.1 | Installed, reachable only on the tailnet. The first encrypted copy was restored into a container without network and the photo matched byte for byte. The operator confirmed the phone upload. The copy is on the same disk as the photos. |
+| Nextcloud restore drill | Run on the server in 22 s, on the copy made 40 minutes earlier: 146 tables, every known file present with the same size. The instance has only a few files, so this does not measure a large restore. |
+| Portainer | Updated after a copy of its data. |
+| Memory ceilings | Applied to 10 containers without a restart. The others already had one. |
+| Gateway image | System packages updated on top of the published image. The shared address answered 404 before and after, as expected. Not scanned again yet. |
+| MariaDB administrator | Locked for connections from other containers. The application and the local administrator still enter. |
+| State backup, strict check | The last copy passed: 139 files, 5 databases and 19 Nexus devices. |
+| Prepared, not installed | The agent for other machines. |
 
 ## 29 December 2026
 

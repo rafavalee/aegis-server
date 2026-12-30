@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 
 type Window={id:number;start:number;finish:number;note:string};
-type Data={revision:number;muted:string[];quiet:{from:number;to:number}|null;suspended:boolean;services:Record<string,string>;silent:string[];off:string[];modules:Record<string,string>;planned:Window[];areas:Record<string,string>;maintenance:Window|null;windows:Window[];deliveries:{at:number;total:number}[]};
+type Data={revision:number;muted:string[];quiet:{from:number;to:number}|null;suspended:boolean;services:Record<string,string>;silent:string[];always:string[];off:string[];modules:Record<string,string>;planned:Window[];areas:Record<string,string>;maintenance:Window|null;windows:Window[];deliveries:{at:number;total:number}[]};
 const time=(s:number)=>new Date(s*1000).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'});
 const hours=Array.from({length:24},(_,h)=>h);
 
@@ -25,7 +25,7 @@ export default function Preferences(){
     }catch{say('Não foi possível guardar.');}
   }
   if(!data)return <p role="status">{data===null?'Preferências indisponíveis.':'A consultar…'}</p>;
-  const save=(change:Partial<Data>)=>send('preferencias',{revision:data.revision,muted:data.muted,quiet:data.quiet,suspended:data.suspended,off:data.off,services:data.silent,...change},'Guardado.');
+  const save=(change:Partial<Data>)=>send('preferencias',{revision:data.revision,muted:data.muted,quiet:data.quiet,suspended:data.suspended,off:data.off,services:data.silent,always:data.always,...change},'Guardado.');
   const m=data.maintenance;
   return <div className="pf">
     <section><h3>Manutenção</h3>
@@ -37,8 +37,10 @@ export default function Preferences(){
       {!!data.planned.length&&<ul>{data.planned.map(w=><li key={w.id}>{time(w.start)}{w.note&&' · '+w.note} <button type="button" onClick={()=>send('manutencao',{cancel:w.id},'Desmarcada.')}>Desmarcar</button></li>)}</ul>}
       <small>Enquanto dura, o Telegram só recebe avisos urgentes e a Autonomy espera. Os incidentes continuam a ser registados, marcados como manutenção. Acaba sozinha.</small></section>
     <section><h3>Telegram</h3>
-      <div className="pf-areas">{Object.entries(data.areas).map(([k,v])=><label key={k} className="nx-check"><input type="checkbox" checked={!data.muted.includes(k)}
-        onChange={e=>save({muted:e.target.checked?data.muted.filter(x=>x!==k):[...data.muted,k]})}/> {v}</label>)}</div>
+      <div className="pf-areas">{Object.entries(data.areas).map(([k,v])=><label key={k}>{v} <select value={data.muted.includes(k)?'nunca':data.always.includes(k)?'sempre':'normal'}
+        onChange={e=>{const to=e.target.value,without=(list:string[])=>list.filter(x=>x!==k);save({muted:to==='nunca'?[...without(data.muted),k]:without(data.muted),always:to==='sempre'?[...without(data.always),k]:without(data.always)});}}>
+        <option value="sempre">Prioridade</option><option value="normal">Normal</option><option value="nunca">Silenciada</option></select></label>)}</div>
+      <small>Com prioridade, os avisos dessa área chegam mesmo nas horas de silêncio.</small>
       <details><summary>Escolher por serviço{data.silent.length?' · '+data.silent.length+(data.silent.length===1?' silenciado':' silenciados'):''}</summary>
         <small>Tira o visto a um serviço para o silenciar.</small>
         <div className="pf-areas">{[...new Set([...Object.keys(data.services),...data.silent])].map(k=><label key={k} className="nx-check"><input type="checkbox" checked={!data.silent.includes(k)}

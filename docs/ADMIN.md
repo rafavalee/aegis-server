@@ -42,6 +42,10 @@ Depois de um rollback, os nomes, notas e classificações feitos na versão reti
 - Shield, Servidor: vê os pontos em **Rever** e a idade das imagens e das credenciais.
 - Instala as atualizações do Debian durante uma manutenção. Reinicia se o resumo o pedir.
 - `sudo python3 -I infrastructure/recovery/drills/atmosphere.py` confirma que o backup ainda se consegue repor.
+- `sudo python3 -I infrastructure/recovery/drills/nextcloud.py --registar` faz o mesmo à cópia do Nextcloud e mostra o resultado em Core.
+- `bash infrastructure/platform/atualizar.sh corrigir CONTAINER` aplica as correções do Alpine ou do Debian quando a imagem publicada ainda não as traz.
+- `bash infrastructure/platform/arrumar-ramos.sh ver` mostra se o `main` do servidor está atrasado e que ramos de ensaio se podem guardar.
+- `bash infrastructure/platform/limites.sh ver` mostra a memória de cada container e o teto. Repete `aplicar` depois de atualizar imagens.
 - Confirma que existe uma cópia recente no PC.
 
 ## Adaptar a outra instalação

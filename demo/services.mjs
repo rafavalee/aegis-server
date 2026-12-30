@@ -14,6 +14,9 @@ function pihole(q,r){
   return u in answers?json(r,answers[u]):json(r,{},404);
 }
 const NOTE='<d:getcontentlength>26</d:getcontentlength><d:getlastmodified>Tue, 29 Dec 2026 10:00:00 GMT</d:getlastmodified><oc:fileid>42</oc:fileid>';
+// Um PDF de uma página, escrito à mão. A tabela de posições fica de fora e os leitores refazem-na.
+const PDF=Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 52>>stream\nBT /F1 18 Tf 30 100 Td (Relatorio inventado) Tj ET  \nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+const link={open:true,until:null};
 const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPhfDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
 export const sent=new Map();
 function nextcloud(q,r){
@@ -31,7 +34,7 @@ function nextcloud(q,r){
     q.on('data',c=>{n+=c.length;}).on('end',()=>{sent.set(name,n);r.writeHead(201);r.end();});return;
   }
   if(q.method==='GET'&&u.includes('/dav/files/')){
-    const body=u.endsWith('/nota-demo.txt')?Buffer.from('Uma nota <b>inventada</b>.'):u.endsWith('/foto-demo.png')?PIXEL:null;
+    const body=u.endsWith('/nota-demo.txt')?Buffer.from('Uma nota <b>inventada</b>.'):u.endsWith('/foto-demo.png')?PIXEL:u.endsWith('/relatorio-demo.pdf')?PDF:null;
     if(!body)return json(r,{},404);
     r.writeHead(200,{'content-length':body.length,'content-type':'text/html'});return r.end(body);
   }
@@ -41,7 +44,14 @@ function nextcloud(q,r){
     return r.end('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'+(q.headers.depth==='0'?entry('',true,'<d:quota-used-bytes>5368709120</d:quota-used-bytes><d:quota-available-bytes>42949672960</d:quota-available-bytes>'):inside)+'</d:multistatus>');
   }
   if(u.startsWith('/status.php'))return json(r,{installed:true,maintenance:false,needsDbUpgrade:false,versionstring:'35.0.3'});
-  if(u.includes('/shares'))return json(r,{ocs:{data:[{share_type:3,path:'/Documentos/relatorio-demo.pdf',password:null,share_with:null,expiration:null}]}});
+  if(u.includes('/shares')){
+    const one={id:'7',share_type:3,path:'/Documentos/relatorio-demo.pdf',password:null,share_with:null,expiration:link.until},person={id:'8',share_type:0,path:'/Fotografias',share_with:'amiga'};
+    const id=/\/shares\/(\d+)/.exec(u)?.[1],list=[...link.open?[one]:[],person],found=id?list.filter(x=>x.id===id):list;
+    if(id&&!found.length)return json(r,{ocs:{data:[]}},404);
+    if(q.method==='DELETE'){link.open=false;return json(r,{ocs:{data:[]}});}
+    if(q.method==='PUT'){let t='';q.on('data',c=>t+=c).on('end',()=>{link.until=new URLSearchParams(t).get('expireDate')+' 00:00:00';json(r,{ocs:{data:[]}});});return;}
+    return json(r,{ocs:{data:found}});
+  }
   if(u.includes('/activity'))return json(r,{ocs:{data:[{activity_id:1,datetime:new Date().toISOString(),subject:'Criaste relatorio-demo.pdf'}]}});
   return json(r,{},404);
 }

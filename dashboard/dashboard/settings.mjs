@@ -5,7 +5,7 @@ export const AREAS={dns:'Pi-hole',backup:'Backups',docker:'Docker',cf:'Túneis',
 const hourOk=n=>Number.isInteger(n)&&n>=0&&n<=23;
 // Só estas páginas se podem desligar. Shield, Core e Link sustentam as outras.
 export const MODULES={vault:'Vault',atmosphere:'Atmosphere',intel:'Intelligence',autonomy:'Autonomy',ensaios:'Ensaios'};
-const defaults={muted:[],quiet:null,suspended:false,off:[],services:[]};
+const defaults={muted:[],quiet:null,suspended:false,off:[],services:[],always:[]};
 const service=s=>typeof s==='string'&&/^(site:[0-9]|container:[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159})$/.test(s);
 // Que serviço está por trás de um incidente. O resto continua a depender da área.
 export const serviceOf=id=>{const web=/^edge\.(?:http|errors|peak)(\d)$/.exec(id),box=/^docker\.[a-z]+\.(.+)$/.exec(id);return web?'site:'+web[1]:box?'container:'+box[1]:null;};
@@ -24,12 +24,12 @@ export function openSettings(db){
   return {
     read,windows,current,
     change(body){
-      const old=read(),{revision,muted,quiet,suspended,off=old.off,services=old.services}=body??{};
+      const old=read(),{revision,muted,quiet,suspended,off=old.off,services=old.services,always=old.always}=body??{};
       if(revision!==old.revision)return Number.isInteger(revision)?409:400;
-      if(!subset(muted,AREAS)||!subset(off,MODULES)||typeof suspended!=='boolean')return 400;
+      if(!subset(muted,AREAS)||!subset(always,AREAS)||!subset(off,MODULES)||typeof suspended!=='boolean')return 400;
       if(!Array.isArray(services)||services.length>100||new Set(services).size!==services.length||!services.every(service))return 400;
       if(quiet!==null&&!(hourOk(quiet?.from)&&hourOk(quiet?.to)&&quiet.from!==quiet.to))return 400;
-      db.prepare('INSERT OR REPLACE INTO st_value VALUES (1,?,?)').run(JSON.stringify({muted,quiet:quiet&&{from:quiet.from,to:quiet.to},suspended,off,services}),old.revision+1);
+      db.prepare('INSERT OR REPLACE INTO st_value VALUES (1,?,?)').run(JSON.stringify({muted,quiet:quiet&&{from:quiet.from,to:quiet.to},suspended,off,services,always:always.filter(a=>!muted.includes(a))}),old.revision+1);
       return 200;
     },
     // Começa agora, fica marcada ou acaba já. Uma manutenção esquecida acaba sozinha.
@@ -66,8 +66,10 @@ const area=id=>id.split('.')[0];
 export function filterFeed(feed,settings,maintenance,now){
   if(!settings)return feed;
   const hold=Boolean(maintenance)||isQuiet(settings.quiet,now);
+  // Uma área com prioridade passa as horas de silêncio. A manutenção continua a reter, porque aí a falha é esperada.
+  const passes=r=>!maintenance&&settings.always?.includes(area(r.id))&&!settings.services?.includes(serviceOf(r.id));
   return {...feed,
-    rows:feed.rows.filter(r=>r.level==='urgent'||!hold&&(r.state==='resolved'||!settings.muted.includes(area(r.id))&&!settings.services?.includes(serviceOf(r.id)))),
-    changes:hold||settings.muted.includes('docker')?[]:feed.changes};
+    rows:feed.rows.filter(r=>r.level==='urgent'||passes(r)||!hold&&(r.state==='resolved'||!settings.muted.includes(area(r.id))&&!settings.services?.includes(serviceOf(r.id)))),
+    changes:settings.muted.includes('docker')||hold&&(maintenance||!settings.always?.includes('docker'))?[]:feed.changes};
 }
 export const during=(windows,t)=>windows.find(w=>w.start<=t&&t<w.finish)??null;

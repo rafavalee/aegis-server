@@ -1,4 +1,4 @@
-import json, os, runpy, sqlite3, tarfile, tempfile, time, unittest
+import json, os, runpy, sqlite3, subprocess, tarfile, tempfile, time, unittest
 from pathlib import Path
 
 lib = runpy.run_path(str(Path(__file__).with_name('export-state.py')))
@@ -30,7 +30,7 @@ class State(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         c = sqlite3.connect(path)
         c.execute('PRAGMA journal_mode=WAL')
-        c.execute('CREATE TABLE t(x)')
+        c.executescript('CREATE TABLE samples(ts);INSERT INTO samples VALUES(1)' if name.endswith('room.db') else 'CREATE TABLE shield_v1(id);INSERT INTO shield_v1 VALUES(1)')
         c.commit()
         c.close()
         return path
@@ -78,12 +78,78 @@ class State(unittest.TestCase):
             self.export()
         self.assertFalse(self.out.exists())
 
-    def test_restored_state_is_verified(self):
-        verify = runpy.run_path(str(Path(__file__).with_name('verify-state.py')))
+    NEXUS = ('CREATE TABLE nx_device(id);CREATE TABLE nx_identity(ref);CREATE TABLE nx_event(at);CREATE TABLE nx_source(source,ok);'
+             "INSERT INTO nx_device VALUES(1),(2);INSERT INTO nx_identity VALUES('a');INSERT INTO nx_source VALUES('lan',900),('dns',NULL)")
+
+    def verify(self):
+        """Exporta, extrai e verifica, como no comando verdadeiro. O certificado de teste é verdadeiro."""
         self.export()
-        work = self.out.parent / 'work'
+        verify, work = runpy.run_path(str(Path(__file__).with_name('verify-state.py'))), Path(tempfile.mkdtemp(dir=self.out.parent))
+        return verify['check'](self.out, work), verify['nexus'](work)
+
+    def good(self, days='30'):
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-subj', '/CN=t', '-days', days, '-keyout', '/dev/null',
+                        '-out', str(self.root / 'etc/aegis-atmosphere/ca.crt')], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def script(self, text):
+        c = sqlite3.connect(self.root / 'home/aegis/aegis-deployment/history-new/shield.sqlite')
+        c.executescript(text)
+        c.close()
+
+    def test_restored_state_is_verified(self):
+        self.good()
+        (files, databases), nexus = self.verify()
+        self.assertEqual((databases, nexus), (2, None))
+
+    def test_the_restored_nexus_is_counted(self):
+        self.good()
+        self.script(self.NEXUS)
+        self.write('var/lib/aegis-nexus/devices.json')
+        self.assertEqual(self.verify()[1], (2, 1, 0, 900, True))
+
+    def broken(self, text):
+        with self.assertRaisesRegex(RuntimeError, text):
+            self.verify()
+
+    def test_empty_files_with_the_right_names_do_not_pass(self):
+        # O caso encontrado na revisão externa de 30 de dezembro: quatro ficheiros vazios davam PASS.
+        work = self.out.parent / 'vazio'
+        names = [*lib['REQUIRED'], 'home/aegis/aegis-deployment/history-new/shield.sqlite']
+        with tarfile.open(self.out, 'w:gz') as tar:
+            for name in names:
+                tar.addfile(tarfile.TarInfo('state/' + name))
         work.mkdir()
-        self.assertEqual(verify['check'](self.out, work)[1], 2)
+        with self.assertRaisesRegex(RuntimeError, 'Vazios'):
+            runpy.run_path(str(Path(__file__).with_name('verify-state.py')))['check'](self.out, work)
+
+    def test_wrong_content_is_named(self):
+        self.good()
+        room, shield = self.root / lib['REQUIRED'][0], self.root / 'home/aegis/aegis-deployment/history-new/shield.sqlite'
+        good = room.read_bytes()
+        room.write_bytes(b'isto nao e uma base' * 40)
+        self.broken('Não é uma base SQLite: room.db')
+        room.write_bytes(good)
+        c = sqlite3.connect(room); c.execute('DELETE FROM samples'); c.commit(); c.close()
+        self.broken('não tem leituras')
+        room.write_bytes(good)
+        self.script('ALTER TABLE shield_v1 RENAME TO outra')
+        self.broken('sem as tabelas: shield_v1')
+        self.script('ALTER TABLE outra RENAME TO shield_v1')
+        self.write('var/lib/aegis-access/estragada.sqlite')
+        self.broken('estragada')
+
+    def test_an_installed_nexus_must_be_in_the_copy(self):
+        self.good()
+        self.write('var/lib/aegis-nexus/devices.json')
+        self.broken('sem as tabelas: nx_device')
+        self.script(self.NEXUS + ';DELETE FROM nx_device')
+        self.broken('não tem equipamentos')
+
+    def test_certificate_and_active_version_are_checked(self):
+        self.broken('Certificado ilegível')
+        self.good()
+        self.write('etc/mosquitto/atmosphere/mosquitto.conf')
+        self.broken('sem listener')
 
 
 if __name__ == '__main__':

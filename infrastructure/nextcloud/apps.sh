@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Calendário, contactos e notas no Nextcloud. ver | instalar | repor
+# Para outras aplicações, escreve os nomes: bash apps.sh instalar passwords music
 # Guarda a base antes de mexer. Repor desliga as aplicações sem apagar o que lá escreveste.
 set -Eeuo pipefail
 umask 077
-APPS=(calendar contacts notes)
+APPS=(calendar contacts notes); (( $# < 2 )) || APPS=("${@:2}")
+for a in "${APPS[@]}"; do [[ $a =~ ^[a-z][a-z0-9_]{1,63}$ ]] || { echo "Nome inválido: $a"; exit 2; }; done
 D=$HOME/aegis/recovery/nextcloud-apps
 [[ $(id -un) == aegis ]] || { echo 'Corre com o utilizador aegis, sem sudo.'; exit 1; }
 sudo -v

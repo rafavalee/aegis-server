@@ -111,4 +111,6 @@ trap - ERR
 lost=$(comm -23 "${TMPDIR:-/tmp}/apps-antes.$$" <(apps) || true); rm -f "${TMPDIR:-/tmp}/apps-antes.$$"
 [[ -z $lost ]] || echo "ATENÇÃO: ficaram desligadas: $(tr '\n' ' ' <<<"$lost")"
 [[ $(curl -s -o /dev/null -m 10 -w '%{http_code}' -H 'Host: localhost:8080' "$WEB/remote.php/dav/" || true) == 401 ]] && echo 'Calendários e contactos respondem e pedem sessão.'
+# O painel de atualizações lê uma vez por dia. Pede já uma leitura nova, se a extensão existir.
+sudo systemctl start --no-block aegis-ext-imagens.service 2>/dev/null || true
 echo "ATUALIZADO. Cópia de antes: $BACKUPS/$copy"

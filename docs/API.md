@@ -51,7 +51,7 @@ Só na rede privada. Cada rota também responde em `/api/v1/…`: usa esse ender
 | `/api/autonomy/agenda` | autonomy | Calendário de manutenção e comparação entre versões |
 | `/api/ensaios`, `/api/ensaios/ID` | ensaios | Ensaios de correlação |
 | `/api/vault/pesquisa?q=`, `/api/vault/versoes/ID` | Principal | Procura por nome e versões de um ficheiro |
-| `/api/vault/ficheiro?path=` | Principal | O ficheiro. `ver=1` mostra imagens e texto, `id` e `versao` pedem uma versão antiga |
+| `/api/vault/ficheiro?path=` | Principal | O ficheiro. `ver=1` mostra imagens, texto e PDF, `id` e `versao` pedem uma versão antiga |
 | `/api/vault/ficheiros?path=`, `/api/vault/atividade`, `/api/vault/estado` | Principal | Nextcloud, só leitura |
 | `/api/avisos`, `/api/avisos/preferencias` | Principal | Central de avisos, manutenção e entregas |
 
@@ -59,6 +59,7 @@ Só na rede privada. Cada rota também responde em `/api/v1/…`: usa esse ender
 
 | Rota | `X-Aegis-Action` | Corpo |
 | --- | --- | --- |
+| `POST /api/vault/partilhas/:id` | `vault` | `{"until":"AAAA-MM-DD"}` dá um fim ao link público, `{"close":true}` fecha-o |
 | `PUT /api/vault/ficheiro?path=` | `vault` | O ficheiro, como `application/octet-stream`, até 2 GiB. `409` se já existir |
 | `POST /api/nexus/dispositivos/ID` | `nexus` | `revision, name, trust, track, same, alert, type` |
 | `POST /api/shield/incidents/UID/actions` | `shield` | `kind, revision, text` |

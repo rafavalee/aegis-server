@@ -14,15 +14,17 @@ const good={revision:0,muted:['docker'],quiet:{from:23,to:8},suspended:false};
 
 test('Settings · validated, versioned and safe when empty or broken',()=>{
   const {db,s}=open();
-  assert.deepEqual(s.read(),{muted:[],quiet:null,suspended:false,off:[],services:[],revision:0});
-  for(const bad of [null,{},{...good,muted:['x']},{...good,muted:['docker','docker']},{...good,muted:['__proto__']},{...good,quiet:{from:23,to:23}},{...good,quiet:{from:24,to:1}},{...good,suspended:1},{...good,services:['x']},{...good,services:['site:0','site:0']},{...good,off:['core']},{...good,off:['vault','vault']}])
+  assert.deepEqual(s.read(),{muted:[],quiet:null,suspended:false,off:[],services:[],always:[],revision:0});
+  for(const bad of [null,{},{...good,muted:['x']},{...good,muted:['docker','docker']},{...good,muted:['__proto__']},{...good,quiet:{from:23,to:23}},{...good,quiet:{from:24,to:1}},{...good,suspended:1},{...good,services:['x']},{...good,services:['site:0','site:0']},{...good,off:['core']},{...good,off:['vault','vault']},{...good,always:['x']},{...good,muted:null}])
     assert.equal(s.change(bad),400);
   assert.equal(s.change(good),200);
   assert.equal(s.change(good),409);
-  assert.deepEqual(s.read(),{...good,off:[],services:[],revision:1});
+  assert.deepEqual(s.read(),{...good,off:[],services:[],always:[],revision:1});
   assert.equal(s.change({...good,revision:1,off:['vault']}),200);
   assert.equal(s.change({...good,revision:2}),200);
   assert.deepEqual(s.read().off,['vault'],'um pedido antigo não volta a ligar um módulo');
+  assert.equal(s.change({...good,revision:3,always:['dns','docker'],muted:['docker']}),200);
+  assert.deepEqual(s.read().always,['dns'],'uma área silenciada não tem prioridade');
   db.exec("UPDATE st_value SET body='{'");
   assert.equal(s.read().quiet,null);
 });
@@ -71,6 +73,11 @@ test('Settings · Telegram holds only what is not urgent',()=>{
   assert.deepEqual(ids({...base,quiet:{from:11,to:13}},null),['dns.disabledurgentactive']);
   assert.equal(filterFeed(feed,null,null,T),feed);
   assert.deepEqual(ids({...base,services:['container:x']},null),['dns.disabledurgentactive','access.devicesreviewactive','access.devicesreviewresolved']);
+  const night={...base,quiet:{from:11,to:13},always:['docker']};
+  assert.deepEqual(ids(night,null),['dns.disabledurgentactive','docker.socket.xreviewactive']);
+  assert.deepEqual([filterFeed(feed,night,null,T).changes.length,filterFeed(feed,night,{id:1},T).changes.length],[1,0]);
+  assert.deepEqual(ids(night,{id:1}),['dns.disabledurgentactive'],'a manutenção retém também o que tem prioridade');
+  assert.deepEqual(ids({...night,services:['container:x']},null),['dns.disabledurgentactive']);
   assert.deepEqual(['edge.errors1','docker.socket.a.b','edge.partial','dns.disabled'].map(serviceOf),['site:1','container:a.b',null,null]);
 });
 test('Settings · a delivery is recorded once',()=>{
