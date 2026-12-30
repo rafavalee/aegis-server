@@ -36,6 +36,13 @@ Three trial installations on the server. Read-only audit after the third: 104 ch
 | State backup, strict check | The last copy passed: 139 files, 5 databases and 19 Nexus devices. |
 | Restore drill of every backup | Run on the server by its own service: Nextcloud, Chérie, Immich and Atmosphere restored in isolation in 64.7 s, all passed. Same host and same disk, so it does not prove recovery after losing the machine. |
 | Usual traffic by hour and requests for help | Installed as the tenth trial: 208 Node tests on the server, 21 checks with no failures. Traffic needs three days of records. No request for help has been needed yet. |
+| Accounts, change log, own health, tags and folders | Installed as the eleventh trial: 214 Node tests on the server, 1 skipped, 21 checks with no failures. The pages were seen in the browser with real data, 15 collectors on time. Creating an account, a folder or a tag has not been confirmed on the server yet. |
+| Recovery executor in isolation | Run on the server with real Docker and disposable containers: 10 of 10. It stopped after one approval, refused the third action in 24 hours and never accepted a database. |
+| Isolation between containers | 17 containers tested from inside. One finding: `aegis-share-gateway-1` can reach the database and Redis of Nextcloud, because they share a network. Both still ask for a password. Not separated yet. |
+| Passwords and Music | Installed in Nextcloud 35. Not used yet. |
+| Copies of Nextcloud and Immich for the PC | Prepared and encrypted on the server. The transfer to the PC was interrupted and is not confirmed. |
+| Loss of the server's Wi-Fi | Real incident. At 20:37:58 the card (`rtl8723be`) dropped the router, tried three times within a second and stopped. The host kept running and measuring. The three public sites were unreachable until a manual reboot at 20:49. It coincided with a large transfer, which does not prove the cause. The diagnosis pointed to the Internet link as the probable cause. |
+| Wi-Fi watchdog | Installed after the incident. Power saving is off and the link is checked every minute. Reconnection was tested with substitutes only, not with the real card. Cable is the lasting fix. |
 | Guided installer | Written and tested against a simulated server. Not yet run on a new machine. |
 | Prepared, not installed | The agent for other machines. |
 

@@ -23,6 +23,7 @@ As palavras-passe dos backups são diferentes: trocá-las não protege cópias a
 | Cloudflare, analytics | `/etc/aegis-edge/analytics` | `bash dashboard/setup-edge.sh --rotate` |
 | Atmosphere, ESP32 e coletor | `/etc/mosquitto/atmosphere/passwd` | Exige novo firmware. Ver o README do Atmosphere |
 | Backups cifrados | `/etc/aegis-recovery/` | `restic key add`, testar a nova, guardar fora do servidor e só depois `restic key remove` |
+| Cópias para o PC | `/etc/aegis-recovery/nextcloud-pc.key` | Igual às outras cópias. Sem ela, a cópia do Nextcloud no PC não abre: guarda-a fora do servidor |
 | MariaDB, PostgreSQL e Studio | `.env` de cada aplicação | Mudar primeiro na base, depois no `.env`, e recriar só essa aplicação. Exige cópia recente |
 | Chaves SSH | `~/.ssh/authorized_keys` | Adiciona a nova, entra com ela noutra janela e só depois apaga a antiga |
 

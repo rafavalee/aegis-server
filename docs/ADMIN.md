@@ -44,6 +44,7 @@ Depois de um rollback, os nomes, notas e classificações feitos na versão reti
 - `sudo python3 -I infrastructure/recovery/drills/atmosphere.py` confirma que o backup ainda se consegue repor.
 - O ensaio de todas as cópias corre sozinho no dia 2. Para o fazer já: `bash infrastructure/recovery/drills/install.sh agora`. O resultado aparece em Core.
 - `bash infrastructure/platform/atualizar.sh corrigir CONTAINER` aplica as correções do Alpine ou do Debian quando a imagem publicada ainda não as traz.
+- `bash infrastructure/wifi/install.sh ver` mostra o estado do Wi-Fi do servidor, a última queda e o que o vigia fez.
 - No PC: `powershell -ExecutionPolicy Bypass -File copiar.ps1` traz as cópias cifradas, e com `-Verificar` volta a ler todas. O ficheiro está em `infrastructure/recovery/pc`.
 - `sudo python3 -I infrastructure/security/isolamento.py` confirma que nenhum container chega à base de outro projeto.
 - `bash infrastructure/platform/arrumar-ramos.sh ver` mostra se o `main` do servidor está atrasado e que ramos de ensaio se podem guardar.

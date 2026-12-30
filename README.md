@@ -64,10 +64,10 @@ Sovereign uses the original contour mark, an obsidian palette with restrained vi
 | **Atmosphere** | An ESP32 sends indoor temperature, humidity and relative light over MQTT with TLS. History, comfort analysis, CSV export and device settings confirmed by the firmware. |
 | **Intelligence** *(experimental)* | Compares the last hour with usual values, shows which service depends on which and learns the usual traffic of each site by hour. Assisted diagnosis ranks possible causes with evidence for and against, and read-only commands to check them. Daily and weekly reports stay on the server. Statistics and rules, with no AI models. |
 | **Autonomy** | Five recovery rules with waiting times, daily limits and reasons to hold back. The dashboard only proposes. A separate terminal tool runs one action at a time, after a person types the name of the target. [First real recovery: 17 min 24 s](experiments/autonomy/README.md). |
-| **Vault** | Browses, searches and previews Nextcloud files, PDF included, adds new files without ever replacing one, and closes public links or gives them an end date. Immich keeps the photos, private to the tailnet. |
+| **Vault** | Browses, searches and previews Nextcloud files, PDF included, adds new files without ever replacing one, creates folders, uses Nextcloud tags, and closes public links or gives them an end date. Immich keeps the photos, private to the tailnet. |
 | **Trials** | Replays laboratory failures with independent detection and dependency correlation, side by side. |
 | **Notifications** | A notice centre in the dashboard. Telegram incident alerts and a daily digest with unusual host metrics, tailnet presence and preventive maintenance checks, never room measurements or device names. Quiet hours, priority areas, planned maintenance, and a request for help when a recovery needs approval. |
-| **Accounts** | One main account with an optional second factor, and optional read-only accounts limited to chosen areas. |
+| **Accounts** | One main account with an optional second factor, and optional read-only accounts limited to chosen areas and applications. A change log says which account changed what. |
 | **Operations** | A command line tool that tests each revision, checks it in a preview, copies the databases, switches and can roll back. `aegis verify` then watches the new version and recommends keeping it or not. A monthly drill restores every backup in isolation. |
 
 [Release status](docs/STATUS.md) separates what was verified on the server from what still needs observation.
@@ -129,7 +129,9 @@ The reboot durations are measured between completed probes. The observer samples
 | **Service integrations** | Nextcloud and Pi-hole credentials are mounted read-only from private host files. The dashboard container runs as a non-root UID with dropped capabilities and reads exported Docker inventory. |
 | **Recovery** | A Nextcloud archive was restored into a separate test stack. The Windows observer logs independently of the server. Automatic Pi-hole recovery was verified after reboot. |
 
-The current application is a private prototype with one main account and optional read-only accounts. Encrypted backups reach a separate PC. On 30 December the last copies of Nextcloud, Chérie, Immich and Atmosphere were restored in isolation on the server in 65 s. Off-site recovery remains open.
+The current application is a private prototype with one main account and optional read-only accounts. Encrypted backups of Chérie and of the infrastructure reach a separate PC. Those of Nextcloud and Immich are prepared, but that transfer is not confirmed yet. On 30 December the last copies of Nextcloud, Chérie, Immich and Atmosphere were restored in isolation on the server in 65 s. Off-site recovery remains open.
+
+The server depends on its Wi-Fi card. On 30 December it lost the network for about 12 minutes and took the public sites with it. A watchdog now tries to bring the link back, and moving to cable is the lasting fix.
 
 ## Getting Started
 

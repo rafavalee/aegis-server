@@ -57,6 +57,11 @@ Installed on the server on 30 December. An item is ticked only after it is seen 
 
 - [x] Server posture report, isolated Atmosphere restore drill and simulated ESP32 firmware tests.
 - [x] Global search and the image scan. The firewall script with automatic undo is not used, because the existing firewall already denies by default.
+- [x] Accounts, change log and own health in the dashboard, seen on the server. Tags and folders in Vault are installed, still to be used.
+- [x] Recovery executor in isolation with real Docker, 10 of 10, and an isolation check from inside each container.
+- [ ] Separate the sharing gateway from the network of the Nextcloud database.
+- [ ] Copies of Nextcloud and Immich confirmed on the PC.
+- [ ] Server on cable. A watchdog covers the Wi-Fi after the loss of 30 December.
 - [ ] V14.7 and V14.8: duplicates, device types, filters, weekly routine, upright map for phones.
 - [ ] V15: 7, 30 and 90 day comparison, availability, monthly report, disk and database forecast, disk ageing.
 - [x] V16: application portal with favourites, Vault search, upload, preview with PDF, download and older versions. Calendar, Contacts, Notes and Immich.

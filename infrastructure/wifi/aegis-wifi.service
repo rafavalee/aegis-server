@@ -1,0 +1,6 @@
+[Unit]
+Description=AEGIS Wi-Fi do servidor
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis-wifi/wifi.py
+TimeoutStartSec=5min
