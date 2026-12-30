@@ -1,0 +1,77 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[portuguese]{babel}
+\input{preambulo}
+\hypersetup{pdftitle={AEGIS - TAC M2 - Nota técnica}, pdfauthor={Rafael Sousa Vale}, pdflang={pt-PT}}
+
+\begin{document}
+\cabecalho{TAC -- M2 -- Nota técnica}{AEGIS: quando três avisos são a mesma falha}
+  {Rafael Sousa Vale -- Licenciatura em Informática, Universidade da Maia -- 2026/2027}
+
+\section{Problema e público-alvo}
+O AEGIS destina-se a quem administra sozinho um servidor em casa, com ficheiros, DNS e sites que outras pessoas usam. Quando algo falha, essa pessoa recebe vários avisos e tem de descobrir se há uma avaria ou várias. Sem uma vista comum, abre cada serviço, compara horas e lê registos por SSH. O risco é duplo: perder tempo com sintomas, ou reparar uma falha e não ver a segunda. O caso é real: o servidor é um portátil ASUS reutilizado, com 8 GB de RAM, que aloja o meu portefólio e uma loja. Não prevejo monetizar.
+
+\section{Proposta de valor}
+O AEGIS reúne as observações num só painel, guarda cada incidente e propõe uma causa provável, com provas a favor e contra. \textbf{Benefício esperado:} menos avisos por falha, sem esconder falhas independentes. Mede-se pelo número de incidentes apresentados para um número conhecido de causas. \textbf{Observado:} numa falha de base de dados, dois incidentes passaram a um. Num dos ensaios, porém, a correlação escondeu uma segunda causa (secção~\ref{sec:testes}). Não medi o tempo poupado ao administrador.
+
+\section{Soluções existentes}
+\textbf{Uptime Kuma}~\cite{uptimekuma} vigia HTTP, TCP, DNS e containers e avisa por muitos canais. É simples de instalar, mas o README não descreve a procura de uma causa comum. \textbf{Zabbix}~\cite{zabbix} permite declarar dependências entre \emph{triggers}: se o router falha, os avisos do que está atrás dele ficam retidos. \textbf{Alertmanager}~\cite{alertmanager} agrupa avisos semelhantes e inibe uns quando outros estão ativos, segundo regras num ficheiro. As duas últimas reduzem o ruído ao não enviar avisos. O AEGIS, para este público, mantém todos os incidentes visíveis e apresenta a relação como hipótese, que o administrador pode contrariar.
+
+\section{Arquitetura e decisão técnica}
+\begin{figure}[!ht]
+  \centering
+  \input{figuras/arquitetura}
+  \caption{Percurso de uma observação. O dashboard lê ficheiros e bases locais e não tem acesso ao Docker.}
+\end{figure}
+
+\textbf{Percurso de um dado.} (1)~\texttt{edge.py} testa um site e recolhe dados da Cloudflare. (2)~O resultado fica num ficheiro JSON que o Shield lê e valida. (3)~\texttt{shield-store.mjs} abre um incidente se a regra se cumprir e guarda-o em SQLite. (4)~\texttt{diagnose.mjs} junta incidentes próximos e ordena as causas possíveis. (5)~O administrador vê o resultado em Intelligence. Se um coletor parar, a fonte aparece como atrasada e nunca como «tudo bem».
+
+\textbf{Decisão central: avisar por serviço ou correlacionar?} Comparei as duas opções com as mesmas observações, gravadas em ensaios de laboratório onde provoquei as falhas (resultados em \texttt{docs/STATUS.md}):
+
+\smallskip
+{\small
+\begin{tabularx}{\linewidth}{@{}Ycc@{}}
+\toprule
+Critério e cenário & A: independente & B: correlação \\
+\midrule
+Avisos redundantes: MariaDB parada, 1 causa & 2 incidentes & \textbf{1 incidente} \\
+Distinguir causas: dois serviços parados, 2 causas & 2 incidentes & 2 incidentes \\
+Distinguir causas: MariaDB parada e HTTP 500 alheio, 2 causas & \textbf{2 incidentes} & 1 incidente, errado \\
+\bottomrule
+\end{tabularx}}
+\smallskip
+
+A opção B reduz o ruído, mas pode fundir falhas independentes. A opção A nunca as funde. O tempo de deteção não desempata, porque ambas partem das mesmas leituras confirmadas. \textbf{Escolhi correlacionar sem apagar:} os incidentes são guardados um a um, como em A, e a correlação é uma camada de diagnóstico por cima. Se errar, a informação original continua visível.
+
+\section{Testes e evidências}\label{sec:testes}
+Os caminhos são relativos à raiz do repositório.
+
+\smallskip
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{23mm}YY>{\raggedright\arraybackslash}p{41mm}@{}}
+\toprule
+Caso & Esperado & Observado & Evidência \\
+\midrule
+Normal & Serviços disponíveis, dados carregados e páginas protegidas por sessão & 25 verificações de integração certas, com serviços simulados & \texttt{demo/smoke.mjs}, corrido no GitHub Actions \\
+Falha & MariaDB em baixo e Nextcloud afetado dão um só incidente; o Pi-hole fica à parte & De 3 incidentes para 2: MariaDB com Nextcloud, e Pi-hole & \texttt{dashboard/}\allowbreak\texttt{experiment.test.mjs}, 1.º teste \\
+Limite & Duas causas quase simultâneas dão dois incidentes & \textbf{Falhou:} a correlação deu um & \texttt{experiments/overlap/}, traço real de 3/12 e teste \\
+Recuperação & Site parado de propósito volta, só depois de eu aprovar & Proposta aos 1005\,s, site confirmado aos 1044\,s, incidente fechado aos 1325\,s & \texttt{experiments/autonomy/}\allowbreak\texttt{README.md}, um ensaio no servidor \\
+\bottomrule
+\end{tabularx}}
+\smallskip
+
+\textbf{Porque falhou o caso-limite.} O analisador trata qualquer HTTP 500 do Nextcloud como possível sintoma da base de dados. No ensaio, esse erro foi injetado à parte. O código HTTP, só por si, não prova a causa. Por isso a correlação não substitui os incidentes. O teste automático conserva este resultado errado, para que uma correção futura se possa medir.
+
+\textbf{Um incidente real.} A 30 de dezembro, às 20:37, a placa Wi-Fi do servidor perdeu o router e deixou de tentar ligar-se. Três sites ficaram inacessíveis, mas o servidor continuou a medir. O AEGIS registou os três incidentes e propôs como causa provável a ligação à Internet ou o túnel partilhado. O acesso só voltou com um reinício manual, às 20:49. Instalei depois um vigia que repõe a ligação. Ensaiei-o na placa real, mas ainda não atuou numa queda espontânea (\texttt{docs/STATUS.md}, \texttt{infrastructure/wifi/}).
+
+\textbf{Limitações.} Há um só ensaio do caso-limite, por isso não apresento taxas de erro. O diagnóstico acertou em 4 de 4 falhas provocadas, uma amostra pequena (\texttt{docs/STATUS.md}). Falta reconstruir todos os serviços noutra máquina. As cópias de segurança estão num PC da mesma casa. O servidor ainda depende do Wi-Fi.
+
+\section{Contributo próprio e uso de IA}
+\textbf{Reutilizado:} Debian, Docker, Nextcloud, MariaDB, Redis, Pi-hole, Portainer, Immich, Tailscale, Cloudflare Tunnel, Mosquitto, React, Express e o relevo animado de React Bits. \textbf{Desenvolvido neste projeto:} a interface, a API, os coletores, as regras do Shield, o diagnóstico, o firmware e a recolha do ESP32, a ferramenta de instalação com reversão e os ensaios. Defini o problema e a arquitetura, montei o hardware, instalei e operei o servidor, provoquei as falhas e decidi o que entrava em produção.
+
+\textbf{Reprodução.} O \texttt{README.md} explica como instalar, abrir a demonstração com dados fictícios (\texttt{demo/}) e repetir os testes (\texttt{npm test} em \texttt{dashboard/}). Não é preciso ter o servidor.
+
+\textbf{IA.} Usei Claude e ChatGPT para impulsionar o desenvolvimento, dada a dimensão do projeto e por tocar em áreas que ainda não domino tão bem. Apoiaram-me no planeamento, na programação, na revisão técnica e na redação desta nota. As decisões foram minhas e verifiquei as sugestões com testes automáticos, ensaios isolados e observação no servidor. \textbf{Exemplo corrigido:} o verificador das cópias, feito com apoio de IA, aceitava ficheiros vazios. Uma revisão levantou a dúvida e o defeito foi reproduzido com quatro ficheiros vazios, que passaram como certos. A versão corrigida recusa-os, exige bases legíveis e tem um teste que impede o regresso do erro. Na cópia real confirmou 139 ficheiros e 5 bases (\texttt{infrastructure/recovery/state/}).
+
+\bibliographystyle{plain}
+{\small\bibliography{referencias}}
+\end{document}

@@ -133,6 +133,27 @@ The current application is a private prototype with one main account and optiona
 
 The server depends on its Wi-Fi card. On 30 December it lost the network for about 12 minutes and took the public sites with it. A watchdog now tries to bring the link back, and moving to cable is the lasting fix.
 
+## Avaliação de TAC · M2
+
+Tudo corre num computador com [Node.js 24](https://nodejs.org), sem servidor e com dados fictícios. A primeira compilação precisa de internet.
+
+```bash
+cd dashboard
+npm ci
+npm run build
+cd ..
+node demo/start.mjs                       # abre http://localhost:8460 com a palavra-passe do terminal
+```
+
+| Caso | Repetir | Resultado |
+| --- | --- | --- |
+| Normal | `node --no-warnings demo/smoke.mjs` | 25 verificações de integração |
+| Falha | `cd dashboard` e `node experiment.mjs` | Três incidentes separados, dois depois da correlação |
+| Limite | `cd dashboard` e `node --test experiment.test.mjs` | Conserva o ensaio em que a correlação juntou duas causas |
+| Recuperação | [Registo do ensaio no servidor](experiments/autonomy/README.md) | Só se repete num servidor instalado |
+
+A nota técnica está em [`relatorio/`](relatorio/README.md). O percurso de um incidente começa em `dashboard/edge.py`, passa por `dashboard/dashboard/shield-store.mjs` e termina em `dashboard/dashboard/diagnose.mjs`.
+
 ## Getting Started
 
 **On a new Debian 13 server:** `python3 -I -B infrastructure/platform/instalar.py` asks what you want and [guides the installation step by step](infrastructure/platform/README.md). Not yet rehearsed on a new machine.
@@ -168,6 +189,7 @@ Read the [CLI operator guide](docs/DEPLOYMENT.md) before launching anything. See
 | scripts/monitoring/ | Host probes |
 | experiments/ | Earlier isolation and controlled fault exercises |
 | docs/ | Engineering evidence, operational limits and Shield specification |
+| relatorio/ | LaTeX source of the TAC M2 technical note, in Portuguese |
 | history/ | Archived dashboard versions, excluded from current release validation |
 
 ## Development roadmap
