@@ -1,16 +1,21 @@
+import {migrate} from './migrations.mjs';
 const types=new Set(['login','failed','limited','logout','expired','replaced','restart']);
 export function audit(db){
-  db.exec('CREATE TABLE IF NOT EXISTS access_v1(seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL)');
-  const put=db.prepare('INSERT INTO access_v1(at,kind) VALUES (?,?)');
+  migrate(db,'access',[
+    'CREATE TABLE IF NOT EXISTS access_v1(seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL)',
+    'ALTER TABLE access_v1 ADD COLUMN who TEXT',
+  ]);
+  const put=db.prepare('INSERT INTO access_v1(at,kind,who) VALUES (?,?,?)');
   const prune=db.prepare('DELETE FROM access_v1 WHERE at<? OR seq<=(SELECT max(seq)-2048 FROM access_v1)');
-  const read=db.prepare('SELECT at,kind FROM access_v1 WHERE at>? AND at<=? ORDER BY seq DESC');
+  const read=db.prepare('SELECT at,kind,who FROM access_v1 WHERE at>? AND at<=? ORDER BY seq DESC');
   let lastLimit=0,broken=false;
   return {
-    add(kind,at){
+    // who é o nome de uma conta que existe. O que foi escrito numa entrada falhada nunca fica: pode ser uma palavra-passe no campo errado.
+    add(kind,at,who=null){
       if(!types.has(kind)||!Number.isFinite(at))return;
       if(kind==='limited'&&at-lastLimit<60)return;
       try{
-        put.run(Math.floor(at),kind);
+        put.run(Math.floor(at),kind,typeof who==='string'&&who.length<=24?who:null);
         prune.run(Math.floor(at-7*86400));
         if(kind==='limited')lastLimit=at;
       }catch{broken=true;}

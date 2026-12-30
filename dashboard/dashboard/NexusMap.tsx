@@ -3,7 +3,7 @@ import {place,type Spot} from './netmap.mjs';
 import {states,title,type Device,type Service} from './nexus-view';
 
 type Point={x:number;y:number};
-const saved='aegis-nexus-map',phone='(max-width: 700px)';
+const saved='aegis-nexus-map-2',phone='(max-width: 700px)';
 // O código no fim distingue pares com o mesmo nome: corta-se antes dele.
 function short(name:string){
   if(name.length<=16)return name;

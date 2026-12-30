@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-30 · Clearer messages, accounts in the access log
+
+- Telegram names the known services instead of showing a code, and a swap is one line: `Docker · Redis · reiniciado ou atualizado`. A container outside the fixed list still shows only a reference.
+- A test container that lives less than three minutes no longer causes a message.
+- A service that stops waits two minutes for its return before the message. A public site that stops answering keeps its own urgent notice.
+- The access log says which account entered, left or lost its session. What was typed in a failed attempt is never stored.
+- Database changes have a number and run once, whole or not at all. The previous version keeps working after a rollback.
+- The Nextcloud updater misread the MariaDB version, so its protection against a new release line did nothing. Fixed before any update was made.
+- New guide for lost access. The README states the plan for the licence.
+
 ## 2026-12-30 · Fixes from a full review in the browser
 
 - Every page was used in a real browser against the server. No page failed and the console had no errors.

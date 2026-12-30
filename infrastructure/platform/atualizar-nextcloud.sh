@@ -23,7 +23,9 @@ compose() {
   local f files=(); IFS=, read -ra f <<<"$FILES"; for f in "${f[@]}"; do files+=(-f "$f"); done
   sudo docker compose --profile '*' -p nextcloud --project-directory "$DIR" "${files[@]}" "$@"
 }
-version() { d image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -nE "s/^$2_VERSION=([0-9.]+).*/\1/p" | head -1; }
+version() { d image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" | version_of "$2"; }
+# O MariaDB escreve 1:12.3.3+maria~ubu2404. O número antes dos dois pontos não é a versão.
+version_of() { sed -nE "s/^$1_VERSION=([0-9]+:)?([0-9]+(\.[0-9]+)+).*/\2/p" | head -1; }
 occ() { d exec -u www-data "$APP" php occ --no-interaction "$@" 2>/dev/null; }
 status() { occ status --output=json | python3 -c 'import json,sys
 v=json.load(sys.stdin);print(v["version"]);sys.exit(not(v["installed"] and not v["maintenance"] and not v.get("needsDbUpgrade")))'; }
@@ -55,6 +57,8 @@ d tag "$APP_OLD" aegis-em-uso/nextcloud-app:agora; d tag "$DB_OLD" aegis-em-uso/
 d pull -q "$APP_REF" >/dev/null && d pull -q "$DB_REF" >/dev/null || die 'Não consegui descarregar as imagens. Os serviços não foram alterados.'
 APP_NEW=$(d image inspect -f '{{.Id}}' "$APP_REF"); DB_NEW=$(d image inspect -f '{{.Id}}' "$DB_REF")
 A1=$(version "$APP_OLD" NEXTCLOUD); A2=$(version "$APP_NEW" NEXTCLOUD); B1=$(version "$DB_OLD" MARIADB); B2=$(version "$DB_NEW" MARIADB)
+# Sem as quatro versões completas não há como garantir que a versão principal se mantém.
+for v in "$A1" "$A2" "$B1" "$B2"; do [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || { d tag "$APP_OLD" "$APP_REF"; d tag "$DB_OLD" "$DB_REF"; die 'Não consegui ler as versões das imagens. Nada foi alterado.'; }; done
 DO_APP= DO_DB=
 if [[ $APP_NEW == "$APP_OLD" ]]; then echo "Nextcloud $A1: já é a imagem mais recente."
 elif same_line "$A1" "$A2" 1; then DO_APP=1; echo "Nextcloud $A1 → $A2"; else echo "Nextcloud $A1 → $A2: muda a versão principal. Fica de fora."; fi

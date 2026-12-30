@@ -8,7 +8,7 @@
 
 [Showcase](#dashboard-showcase) · [Capabilities](#platform-capabilities) · [Architecture](#system-architecture) · [Research](#research-and-experimental-validation) · [Security](#security-architecture) · [Getting started](#getting-started)
 
-[Engineering review](docs/STATUS.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Shield rules](docs/SHIELD.md) · [Recovery](docs/RECOVERY.md) · [Demo](demo/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Administration](docs/ADMIN.md) · [API](docs/API.md) · [Extensions](infrastructure/extensions/README.md) · [Other machines](infrastructure/fleet/README.md) · [Controlled recovery](infrastructure/autonomy/README.md) · [Immich](infrastructure/immich/README.md) · [Privacy](docs/PRIVACY.md) · [Security review](docs/SECURITY-REVIEW.md) · [Incident response](docs/INCIDENT-RESPONSE.md) · [Contributing](CONTRIBUTING.md) · [Recovery manual](docs/RECOVERY-MANUAL.md) · [Credentials](docs/CREDENTIALS.md) · [Service audit](SECURITY.md)
+[Engineering review](docs/STATUS.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Shield rules](docs/SHIELD.md) · [Recovery](docs/RECOVERY.md) · [Demo](demo/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Administration](docs/ADMIN.md) · [API](docs/API.md) · [Extensions](infrastructure/extensions/README.md) · [Other machines](infrastructure/fleet/README.md) · [Controlled recovery](infrastructure/autonomy/README.md) · [Immich](infrastructure/immich/README.md) · [Privacy](docs/PRIVACY.md) · [Security review](docs/SECURITY-REVIEW.md) · [Incident response](docs/INCIDENT-RESPONSE.md) · [Contributing](CONTRIBUTING.md) · [Recovery manual](docs/RECOVERY-MANUAL.md) · [Credentials](docs/CREDENTIALS.md) · [Lost access](docs/ACCESS-RECOVERY.md) · [Service audit](SECURITY.md)
 
 ![AEGIS Overview with the topographic relief, the module cards and live server telemetry](docs/assets/screenshots/overview-v14.webp)
 
@@ -171,3 +171,9 @@ The [roadmap](ROADMAP.md) covers the V13.9 stability work, the V14 network featu
 **AEGIS Server · Sovereign**
 
 *Own the infrastructure. Keep the evidence.*
+
+## Licence
+
+There is no licence yet, on purpose. Until AEGIS is stable, the code can be read here but not reused.
+
+It will then be released under an open licence, together with an installer. A project about not depending on subscriptions should not end up closed.

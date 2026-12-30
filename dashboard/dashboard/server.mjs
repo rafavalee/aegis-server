@@ -50,7 +50,7 @@ app.use((request, response, next) => {
 const usage = meter();
 app.use(usage.middleware);
 const auth = installAuth(app, express.urlencoded({ extended: false, limit: '2kb', parameterLimit: 3 }),
-  process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash',kind=>shield?.audit(kind),()=>shield?.accounts()??[]);
+  process.env.AEGIS_ORIGIN, process.env.AEGIS_AUTH_FILE ?? '/run/secrets/aegis.hash',(kind,who)=>shield?.audit(kind,who),()=>shield?.accounts()??[]);
 app.use('/api', (_request, response, next) => {
   response.set('Cache-Control', 'no-store');
   next();

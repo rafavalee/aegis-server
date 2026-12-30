@@ -165,7 +165,7 @@ export function startShield({file,dns,backup,containers,cloud,edgeData,accessDat
     }
   }
   const ready=poll();
-  return {ready,audit:kind=>store.audit(kind,clock()),change(uid,command){
+  return {ready,audit:(kind,who)=>store.audit(kind,clock(),who),change(uid,command){
     return this.read()?store.change(uid,command,clock()):503;
   },read(){
     const view=store.read();

@@ -1,5 +1,7 @@
 # Resposta a incidentes
 
+Perdeste o acesso? Vai a [Perdi o acesso](ACCESS-RECOVERY.md).
+
 Primeiro limitar o dano, depois perceber, e só no fim corrigir. Regista a hora de cada passo.
 
 ## Quando agir já

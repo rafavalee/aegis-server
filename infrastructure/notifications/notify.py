@@ -31,6 +31,32 @@ def label(rule):
     if rule.startswith('docker.privileged.'):return 'Docker · modo privilegiado'
     return RULES.get(rule)
 
+# Nomes fixos para os serviços conhecidos. Um container fora desta lista só leva uma referência.
+NAMES=[(r'aegis-release-.*','AEGIS'),(r'nextcloud-app-1','Nextcloud'),(r'nextcloud-db-1','MariaDB'),(r'nextcloud-redis-1','Redis'),(r'pihole-pihole-1','Pi-hole'),
+ (r'portainer-portainer-1','Portainer'),(r'rafael-vale-portfolio-portfolio-1','Portfólio'),(r'rafael-vale-portfolio-tunnel-1','Túnel Cloudflare'),
+ (r'aegis-share-gateway-1','Partilhas'),(r'cherie-gateway-gateway-1','Chérie, entrada'),(r'cherie-studio-dev-app-1','Chérie, estúdio'),
+ (r'cherie-studio-dev-catalog-1','Chérie, catálogo'),(r'cherie-studio-dev-catalog-proxy-1','Chérie, imagens'),(r'cherie-studio-dev-db-1','Chérie, base'),(r'immich-server-1','Immich'),(r'immich-database-1','Immich, base'),(r'immich-redis-1','Immich, cache'),(r'immich-immich-machine-learning-1','Immich, reconhecimento')]
+def service(name):
+    for pattern,text in NAMES:
+        if re.fullmatch(pattern,name):return text
+    return 'container ref. '+hashlib.sha256(name.encode()).hexdigest()[:8]
+
+def docker(found,now=float('inf')):
+    """Junta o que é a mesma ação: a saída e a entrada do mesmo serviço em 5 minutos são uma troca. Devolve [(chaves, texto)]."""
+    out,used=[],set()
+    for i,(k,c) in enumerate(found):
+        if k in used:continue
+        text=service(c['name'])
+        pair=next(((k2,c2) for k2,c2 in found[i+1:] if k2 not in used and service(c2['name'])==text and {c['kind'],c2['kind']}=={'added','removed'} and abs(c['at']-c2['at'])<=300),None)
+        used.add(k)
+        if pair:
+            used.add(pair[0])
+            out.append(([k,pair[0]],'Docker · '+text+(' · versão nova instalada' if text=='AEGIS' else ' · reiniciado ou atualizado')))
+        # Uma saída recente pode ser metade de uma troca. Espera dois minutos pela entrada. Um site em baixo tem o seu próprio aviso.
+        elif c['kind']=='removed' and now-c['at']<120:continue
+        else:out.append(([k],'Docker · '+text+' · '+{'added':'a correr','removed':'parou','changed':'configuração alterada'}[c['kind']]))
+    return out
+
 def load(now):
     s=json.loads((ROOT/'state.json').read_text())
     key,path=LIVE.read_text().strip().split()
@@ -123,9 +149,11 @@ def digest(db,v,send,now,care=lambda:''):
         db.execute('UPDATE meta SET n=n+1,last=?',(now,))
 
 def postpone(change,changes,now):
-    # Only pair the transient preview lifecycle. Never filter configuration changes.
+    # Só o ciclo curto de uma preview ou de um container de testes com nome automático do Docker.
+    # Um serviço conhecido e uma alteração de configuração nunca são filtrados.
     name=change['name']
-    if not re.fullmatch(r'aegis-preview-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}',name):return False
+    automatic=re.fullmatch(r'[a-z]+_[a-z]+[0-9]?',name) and service(name).startswith('container ref.')
+    if not automatic and not re.fullmatch(r'aegis-preview-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}',name):return False
     if change['kind'] not in ('added','removed'):return False
     if change['kind']=='added' and now-change['at']<180:return True
     for other in changes:
@@ -158,19 +186,21 @@ def process(db,v,send,now):
         elif r['state']=='resolved' and known(uid) and not known(uid+'-'):
             items[uid+'-']='Encerrado · '+name
     db.commit()
+    found=[]
     for c in v['changes']:
         if not max(started,now-3600)<c['at']<=now+5:continue
         if postpone(c,v['changes'],now):continue
         k=hashlib.sha256(json.dumps([c['at'],c['name'],c['kind']]).encode()).hexdigest()
-        if not known(k):
-            action={'added':'entrada','removed':'saída','changed':'configuração alterada'}[c['kind']]
-            items[k]='Docker · '+action+' · ref. '+hashlib.sha256(c['name'].encode()).hexdigest()[:8]
+        if not known(k):found.append((k,c))
+    groups={}
+    for keys,text in docker(sorted(found,key=lambda x:x[1]['at']),now):
+        items[keys[0]]=text;groups[keys[0]]=keys
     if items:
         batch=list(items)[:20]
         send('AEGIS · Shield · '+time.strftime('%d/%m %H:%M UTC',time.gmtime(now))+'\n'+'\n'.join(items[k] for k in batch))
         urgent={r['uid'] for r in v['rows'] if r['level']=='urgent'}
         with db:
-            db.executemany('INSERT OR REPLACE INTO sent VALUES(?,?)',[(k,now) for k in batch]+[(k+'!',now) for k in batch if k in urgent])
+            db.executemany('INSERT OR REPLACE INTO sent VALUES(?,?)',[(x,now) for k in batch for x in groups.get(k,[k])]+[(k+'!',now) for k in batch if k in urgent])
             db.execute('UPDATE meta SET n=n+1,last=?',(now,))
 
 class Direct(HTTPRedirectHandler):

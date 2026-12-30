@@ -129,6 +129,34 @@ class Consolidation(unittest.TestCase):
         self.v['changes'].append(dict(at=self.t+85,name=name,kind='changed'))
         notify.process(self.db,self.v,self.msg.append,self.t+320)
         self.assertIn('configuração',self.msg[0])
+    def test_a_swap_is_one_line_with_a_fixed_name(self):
+        change=lambda at,name,kind:dict(at=self.t+at,name=name,kind=kind)
+        self.v['changes']=[change(1,'aegis-release-20261230-1','removed'),change(1,'aegis-release-20261230-2','added'),change(5,'nextcloud-redis-1','removed')]
+        notify.process(self.db,self.v,self.msg.append,self.t+30)
+        self.assertEqual(len(self.msg),1)
+        self.assertIn('AEGIS · versão nova instalada',self.msg[0])
+        self.assertNotIn('Redis',self.msg[0])
+        self.v['changes'].append(change(65,'nextcloud-redis-1','added'))
+        for _ in range(2):notify.process(self.db,self.v,self.msg.append,self.t+70)
+        self.assertEqual(len(self.msg),2)
+        self.assertIn('Redis · reiniciado ou atualizado',self.msg[1])
+        self.v['changes'].append(change(100,'pihole-pihole-1','removed'))
+        notify.process(self.db,self.v,self.msg.append,self.t+110)
+        self.assertEqual(len(self.msg),2)
+        notify.process(self.db,self.v,self.msg.append,self.t+230)
+        self.assertIn('Pi-hole · parou',self.msg[2])
+    def test_an_unknown_container_never_shows_its_name(self):
+        self.v['changes']=[dict(at=self.t+1,name='pessoa-secreta',kind='added')]
+        notify.process(self.db,self.v,self.msg.append,self.t+10)
+        self.assertNotIn('secreta',self.msg[0]);self.assertIn('ref.',self.msg[0])
+    def test_a_short_automatic_container_is_silent(self):
+        change=lambda at,name,kind:dict(at=self.t+at,name=name,kind=kind)
+        self.v['changes']=[change(1,'brave_hopper','added'),change(61,'brave_hopper','removed')]
+        for at in (30,70,300):notify.process(self.db,self.v,self.msg.append,self.t+at)
+        self.assertEqual(self.msg,[])
+        self.v['changes']=[change(310,'calm_turing2','added')]
+        notify.process(self.db,self.v,self.msg.append,self.t+500)
+        self.assertEqual(len(self.msg),1)
     def test_long_preview(self):
         self.v['changes']=[dict(at=self.t+1,name='aegis-preview-20261221-210825-2dbd44',kind='added')]
         notify.process(self.db,self.v,self.msg.append,self.t+182)

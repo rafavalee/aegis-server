@@ -7,7 +7,7 @@ const labels={sshOK:'Autenticação aceite',sshEnd:'Sessão encerrada',sshFail:'
 type Kind=keyof typeof labels;
 type Peer={ref:string;host?:string|null;first:number;online:boolean};
 export type Access={at:number;
-  web?:{logins:number;failed:number;recent:number;active:number;partial:boolean;events:{at:number;kind:Kind}[]};
+  web?:{logins:number;failed:number;recent:number;active:number;partial:boolean;events:{at:number;kind:Kind;who?:string|null}[]};
   journal?:{unverified?:number|null;recent:number;partial:boolean;totals:{sshOK:number;sshFail:number;sudoOpen:number;sudoFail:number};events:[number,Kind][]};
   tail?:{peers:Peer[];changes:{at:number;ref:string}[]}};
 const time=(s:number)=>new Date(s*1000).toLocaleString('pt-PT',{timeZone:'UTC'});
@@ -18,7 +18,7 @@ export default function AccessPanel({data,now,open}:{data?:Access;now:number;ope
   const [limit,more]=useState(12);
   if(!data)return <section className="shield-check" role="status">A aguardar dados de acesso.</section>;
   const {web:w,journal:j,tail:t}=data;
-  const events=[...(w?.events??[]),...(j?.events??[]).map(([at,kind])=>({at,kind}))]
+  const events=[...(w?.events??[]),...(j?.events??[]).map(([at,kind])=>({at,kind,who:null}))]
     .filter(e=>filter==='Todos'||source(e.kind)===filter).sort((a,b)=>b.at-a.at);
   return <><section className="shield-check ax">
     <span className="eyebrow">Shield · Observação passiva · {time(now)} UTC</span>
@@ -55,9 +55,9 @@ export default function AccessPanel({data,now,open}:{data?:Access;now:number;ope
     <small>Até 100 eventos web e 100 do diário local. Horas UTC. {data.at?'Recolha do servidor · '+time(data.at):''}</small>
     {(w?.partial||j?.partial)&&<p>Histórico parcial · limite de recolha atingido.</p>}
     {!events.length&&<p>Sem registos disponíveis para este filtro.</p>}
-    {events.slice(0,limit).map(({kind,at},i)=><div key={i} className="ax-event">
+    {events.slice(0,limit).map(({kind,at,who},i)=><div key={i} className="ax-event">
       <time>{time(at)}</time><strong>{source(kind)}</strong>
-      <span className={/fail|limited/i.test(kind)?'ax-warn':''}>{labels[kind]}</span></div>)}
+      <span className={/fail|limited/i.test(kind)?'ax-warn':''}>{labels[kind]}{who&&' · '+who}</span></div>)}
     {events.length>limit&&<button onClick={()=>more(limit+20)}>Mostrar mais</button>}
   </section><Sessions/></>;
 }

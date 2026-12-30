@@ -42,8 +42,9 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}, listAccou
     return loginPage(message, Boolean(record().secret) || others.some(a => a.secret), others.length > 0);
   };
   const sessions = new Map();
-  function event(kind){try{audit(kind);}catch{}}
-  function remove(id,kind){if(sessions.delete(id))event(kind);}
+  const label=session=>session?session.name??'Principal':null;
+  function event(kind,who=null){try{audit(kind,who);}catch{}}
+  function remove(id,kind){const who=label(sessions.get(id));if(sessions.delete(id))event(kind,who);}
   const attempts = [];
   let checking = false;
   function sessionId(request) {
@@ -111,7 +112,7 @@ export function installAuth(app, form, origin, hashFile, audit=()=>{}, listAccou
       const id = randomBytes(32).toString('hex');
       const now = Date.now();
       sessions.set(id, { expires: now + lifetime, name, password, start: now, seen: now, device: device(request.headers['user-agent']) });
-      event('login');
+      event('login',name??'Principal');
       return response.set('Set-Cookie', `${cookie}=${id}; ${loginCookie}; Max-Age=${lifetime / 1000}`).redirect(303, '/');
     } finally {
       checking = false;
